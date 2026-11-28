@@ -308,7 +308,7 @@ export function CartAddedPanel({
                             src={shown.image}
                             alt=""
                             fill
-                            className="object-cover"
+                            className="object-contain"
                             sizes="56px"
                           />
                         ) : (

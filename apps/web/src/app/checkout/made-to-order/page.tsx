@@ -266,7 +266,7 @@ export default function MadeToOrderCheckoutPage() {
                       src={item.image}
                       alt={item.name}
                       fill
-                      className="object-cover"
+                      className="object-contain"
                       sizes="48px"
                     />
                   )}
