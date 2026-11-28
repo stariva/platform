@@ -609,7 +609,7 @@ export default function NewYearPage() {
           </div>
           <div className="mt-10 grid gap-4 lg:grid-cols-12">
             <figure className="overflow-hidden rounded-3xl bg-sand lg:col-span-7">
-              <span className="relative block aspect-[3/2] overflow-hidden bg-espresso/5">
+              <span className="relative block aspect-3/2 overflow-hidden bg-espresso/5">
                 <NewYearVideo
                   src={NEW_YEAR_VIDEOS.wide.src}
                   poster={NEW_YEAR_VIDEOS.wide.poster}
@@ -632,7 +632,7 @@ export default function NewYearPage() {
                   key={video.src}
                   className="overflow-hidden rounded-3xl bg-sand"
                 >
-                  <span className="relative block aspect-[9/16] overflow-hidden bg-espresso/5">
+                  <span className="relative block aspect-9/16 overflow-hidden bg-espresso/5">
                     <NewYearVideo
                       src={video.src}
                       poster={video.poster}
