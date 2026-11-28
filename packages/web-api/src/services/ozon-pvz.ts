@@ -346,9 +346,7 @@ export async function syncOzonPickupPoints(
   );
   // Дубли id в ответе Ozon недопустимы: одинаковый id в двух батчах upsert
   // роняет весь INSERT (ON CONFLICT не может затронуть строку дважды).
-  const uniqueIds = [
-    ...new Set(locations.map((point) => point.map_point_id)),
-  ];
+  const uniqueIds = [...new Set(locations.map((point) => point.map_point_id))];
   const freshIds = uniqueIds.map(String);
   const infos = await fetchPointInfos(uniqueIds, accessToken, signal);
 
