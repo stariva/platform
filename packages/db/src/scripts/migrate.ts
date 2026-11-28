@@ -146,10 +146,27 @@ export async function fixOwnership(
 if (import.meta.main) {
   const connectionString = process.env.POSTGRES_URL;
   if (!connectionString) throw new Error("Missing POSTGRES_URL");
-  const client = new Client({ connectionString });
+  // Миграции в CI идут через kubectl port-forward. При деградации связи с
+  // API-сервером кластера туннель «замерзает»: локальный сокет открыт, но
+  // данные проваливаются в никуда — без таймаутов клиент висит до конца
+  // джобы. connectionTimeoutMillis ловит мёртвый коннект, keepAlive —
+  // полуоткрытый TCP, query_timeout (клиентский, не путать с серверным
+  // statement_timeout) — зависший запрос. Пять минут с запасом хватает на
+  // CONCURRENTLY-индексы по текущим объёмам; при росте таблиц поднять через
+  // MIGRATION_QUERY_TIMEOUT_MS.
+  const client = new Client({
+    connectionString,
+    connectionTimeoutMillis: 10_000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
+    query_timeout: Number(process.env.MIGRATION_QUERY_TIMEOUT_MS ?? 300_000),
+  });
   let failed = false;
   try {
     await client.connect();
+    // Долгое ожидание блокировки на живом сайте хуже быстрого фейла: пока
+    // миграция ждёт ACCESS EXCLUSIVE, за ней в очереди встают запросы сайта.
+    await client.query("SET lock_timeout = '30s'");
     try {
       await migrate(client);
       console.log("Migrations complete");
