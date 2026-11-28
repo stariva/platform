@@ -25,11 +25,11 @@ import {
 import { formatPrice, productHref } from "@/lib/products";
 import { SITE_OPEN_GRAPH, SITE_URL } from "@/lib/site-url";
 import { absoluteImageUrl } from "@/lib/workshops-data";
-import newYearHero from "../../../public/images/new-year/hero-russkaya-skazka-v2.webp";
 import {
   NewYearConfigurator,
   SelectOrnamentButton,
 } from "./_components/new-year-configurator";
+import { NewYearHeroMedia } from "./_components/new-year-hero-media";
 import { NewYearVideo } from "./_components/new-year-video";
 
 export const dynamic = "force-dynamic";
@@ -423,59 +423,58 @@ export default function NewYearPage() {
       />
       <main className="ny-page bg-parchment pt-15 text-espresso lg:pt-17">
         <section className="ny-hero" aria-labelledby="new-year-title">
+          {/* На телефоне порядок задают order-*: заголовок, сразу медиа-коллаж,
+              затем текст и кнопки — коллекция видна на первом экране. */}
           <div className="ny-hero-copy">
-            <nav
-              aria-label="Хлебные крошки"
-              className="mb-5 flex flex-wrap items-center gap-2 text-xs text-taupe"
-            >
-              <Link
-                href="/catalog"
-                className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+            <div className="order-1 flex flex-col items-start">
+              <nav
+                aria-label="Хлебные крошки"
+                className="mb-5 flex flex-wrap items-center gap-2 text-xs text-taupe"
               >
-                Каталог
-              </Link>
-              <span aria-hidden="true">/</span>
-              <span>Новогодние украшения</span>
-            </nav>
-            <p className="ny-eyebrow">Stariva · Новогодние наборы</p>
-            <h1 id="new-year-title" className="ny-hero-title">
-              <span className="sr-only">Новогодние украшения </span>
-              Русская
-              <br />
-              <span>сказка</span>
-            </h1>
-            <p className="mt-5 max-w-md text-base leading-relaxed text-taupe xl:text-lg">
-              Готовые наборы ёлочных украшений с народными орнаментами. Выберите
-              близкий сердцу состав, добавьте подарочную шкатулку — и тёплый
-              семейный подарок собран.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Button asChild size="lg" className="min-h-12 px-4 sm:px-6">
-                <a href="#configurator">Выбрать набор</a>
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="min-h-12 px-4 sm:px-6"
-              >
-                <a href="#ornaments">Фигурки по отдельности</a>
-              </Button>
+                <Link
+                  href="/catalog"
+                  className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+                >
+                  Каталог
+                </Link>
+                <span aria-hidden="true">/</span>
+                <span>Новогодние украшения</span>
+              </nav>
+              <p className="ny-eyebrow">Stariva · Новогодние наборы</p>
+              <h1 id="new-year-title" className="ny-hero-title">
+                <span className="sr-only">Новогодние украшения </span>
+                Русская
+                <br />
+                <span>сказка</span>
+              </h1>
             </div>
-            <p className="mt-6 text-xs tracking-wide text-taupe">
-              Авторская коллекция Ольги Карпычевой · вдохновлена русской домовой
-              резьбой и вышивкой
-            </p>
+            <div className="order-3 flex flex-col items-start">
+              <p className="mt-5 max-w-md text-base leading-relaxed text-taupe xl:text-lg">
+                Готовые наборы ёлочных украшений с народными орнаментами.
+                Выберите близкий сердцу состав, добавьте подарочную шкатулку — и
+                тёплый семейный подарок собран.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Button asChild size="lg" className="min-h-12 px-4 sm:px-6">
+                  <a href="#configurator">Выбрать набор</a>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="min-h-12 px-4 sm:px-6"
+                >
+                  <a href="#ornaments">Фигурки по отдельности</a>
+                </Button>
+              </div>
+              <p className="mt-6 text-xs tracking-wide text-taupe">
+                Авторская коллекция Ольги Карпычевой · вдохновлена русской
+                домовой резьбой и вышивкой
+              </p>
+            </div>
           </div>
-          <figure className="ny-hero-art">
-            <Image
-              src={newYearHero}
-              alt="Шар, резной наличник, балалайка, петух и баранка с красно-молочными узорами на еловых ветвях в тёплом свете гирлянды"
-              fetchPriority="high"
-              placeholder="blur"
-              sizes="(min-width: 1600px) 880px, (min-width: 1024px) 55vw, calc(100vw - 48px)"
-              className="block h-auto w-full"
-            />
+          <figure className="ny-hero-art order-2">
+            <NewYearHeroMedia />
             <figcaption className="sr-only">
               Ёлочный шар, резной наличник, балалайка, петух и баранка.
             </figcaption>
