@@ -22,11 +22,11 @@
   padding: 24px 24px 32px;
   background: var(--sand);
 }
+/* На телефоне колонка прозрачная (contents): её части и медиа-фигура
+   становятся прямыми детьми .ny-hero, и порядок задают order-* утилиты —
+   медиа-коллаж идёт сразу после заголовка. На десктопе колонка снова flex. */
 .ny-hero-copy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
+  display: contents;
 }
 .ny-hero-art {
   min-width: 0;
@@ -90,6 +90,12 @@
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: clamp(32px, 4vw, 64px);
     padding: clamp(32px, 4vw, 64px);
+  }
+  .ny-hero-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
   }
   .ny-hero-art { border-radius: 24px; }
   .ny-section { padding: 88px 48px; }
