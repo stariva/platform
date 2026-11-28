@@ -147,7 +147,7 @@ test("new year set merchandising resolves composition and honest separate-price 
     "snowflake",
     "varezhka",
     "bell",
-    "star",
+    "kokoshnik",
     "house",
     "samovar",
     "bublik",
@@ -208,10 +208,11 @@ test("skazochniy terem set joins both sevens with honest savings", () => {
   assert.equal(merchandising.items.length, 14);
   assert.equal(merchandising.separateTotal, 2100);
   assert.equal(merchandising.savings, 480);
-  assert.deepEqual(
-    newYearSetContents("novogodniy-nabor-skazochniy-terem").length,
-    14,
-  );
+  const contents = newYearSetContents("novogodniy-nabor-skazochniy-terem");
+  assert.equal(contents.length, 14);
+  assert.ok(contents.some((item) => item.name === "Кокошник"));
+  assert.ok(contents.some((item) => item.name === "Коза"));
+  assert.ok(!contents.some((item) => item.name === "Звезда"));
   assert.equal(
     newYearFigurinesPerItem("novogodniy-nabor-skazochniy-terem"),
     14,
