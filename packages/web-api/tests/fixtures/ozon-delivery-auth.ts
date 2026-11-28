@@ -112,10 +112,13 @@ globalThis.fetch = mock(async (url, init) => {
     return new Response(null, { status: pickupPointsStatus });
   }
   refreshCount += 1;
-  const refreshToken = new URLSearchParams(String(init?.body)).get(
-    "refresh_token",
-  );
-  assert.ok(refreshToken);
+  const headers = new Headers(init?.headers);
+  assert.match(headers.get("Content-Type") ?? "", /application\/json/);
+  const payload = JSON.parse(String(init?.body)) as { refresh_token?: unknown };
+  if (typeof payload.refresh_token !== "string") {
+    throw new Error("refresh_token missing from OAuth payload");
+  }
+  const refreshToken = payload.refresh_token;
   requestedRefreshTokens.push(refreshToken);
   events.push(`fetch:${refreshToken}`);
   return Response.json({

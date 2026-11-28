@@ -221,15 +221,18 @@ async function refreshOzonDeliveryAccessToken(): Promise<{
       try {
         res = await fetch(OAUTH_TOKEN_URL, {
           method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+          },
           redirect: "error",
           signal: AbortSignal.timeout(OAUTH_TIMEOUT_MS),
-          body: new URLSearchParams({
+          body: JSON.stringify({
             grant_type: "refresh_token",
             client_id: env.OZON_DELIVERY_CLIENT_ID ?? "",
             client_secret: env.OZON_DELIVERY_CLIENT_SECRET ?? "",
             refresh_token: refreshToken,
-          }).toString(),
+          }),
         });
       } catch (error) {
         throw new Error(`ozon_delivery_oauth_failed_network: ${String(error)}`);
@@ -240,12 +243,19 @@ async function refreshOzonDeliveryAccessToken(): Promise<{
         throw new Error(`ozon_delivery_oauth_failed_${res.status}: ${detail}`);
       }
 
-      const parsed = tokenResponseSchema.safeParse(
-        await res.json().catch(() => null),
-      );
+      const responseBody = await res.text().catch(() => "");
+      let responseJson: unknown = null;
+      try {
+        responseJson = responseBody ? JSON.parse(responseBody) : null;
+      } catch {
+        responseJson = null;
+      }
+      const parsed = tokenResponseSchema.safeParse(responseJson);
       if (!parsed.success) {
+        const contentType = res.headers.get("content-type") ?? "unknown";
+        const traceId = res.headers.get("x-o3-trace-id");
         throw new Error(
-          `ozon_delivery_oauth_bad_response: ${parsed.error.message}`,
+          `ozon_delivery_oauth_bad_response: ${parsed.error.message}; content_type=${contentType}; body_length=${responseBody.length}${traceId ? `; trace_id=${traceId}` : ""}`,
         );
       }
       const data = parsed.data;
