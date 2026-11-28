@@ -33,6 +33,11 @@ RUN bun run build --filter=@stariva/web
 FROM base AS runner
 WORKDIR /app
 RUN addgroup -g 1001 -S nodejs && adduser -S nextjs -u 1001 -G nodejs
+# api.ozon.ru отдаёт сертификат нац. УЦ Минцифры (Russian Trusted CA), которого
+# нет в стандартном хранилище Mozilla — без него fetch падает с
+# "unable to get local issuer certificate". Bun уважает NODE_EXTRA_CA_CERTS
+COPY apps/web/certs/russian-trusted-ca.pem /etc/ssl/russian-trusted-ca.pem
+ENV NODE_EXTRA_CA_CERTS=/etc/ssl/russian-trusted-ca.pem
 COPY --from=builder --chown=nextjs:nodejs /repo/apps/web/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /repo/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder --chown=nextjs:nodejs /repo/apps/web/public ./apps/web/public

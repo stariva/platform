@@ -93,6 +93,7 @@ mock.module("../../src/env", () => ({
 }));
 
 const {
+  accessTokenExpiry,
   getOzonDeliveryAccessToken,
   invalidateOzonDeliveryAccessToken,
   isOzonDeliveryConfigured,
@@ -100,15 +101,43 @@ const {
 } = await import("../../src/services/ozon-delivery-auth");
 const { syncOzonPickupPoints } = await import("../../src/services/ozon-pvz");
 
+// expires_in у Ozon — абсолютный unix timestamp, а не время жизни
+{
+  const nowSec = Math.floor(Date.now() / 1000);
+  const absolute = accessTokenExpiry("not-a-jwt", nowSec + 3600);
+  assert.ok(
+    Math.abs(absolute - (Date.now() + 3_540_000)) < 5_000,
+    `absolute expires_in: expected ~1h ahead, got ${absolute - Date.now()}ms`,
+  );
+  const relative = accessTokenExpiry("not-a-jwt", 3600);
+  assert.ok(
+    Math.abs(relative - (Date.now() + 3_540_000)) < 5_000,
+    `relative expires_in: expected ~1h ahead, got ${relative - Date.now()}ms`,
+  );
+}
+
+const POINT_LIST_URL = "https://api.ozon.ru/v1/delivery/point/list";
 let refreshCount = 0;
 let pickupPointsStatus = 500;
+let testcookieDanced = false;
 const requestedRefreshTokens: string[] = [];
 globalThis.fetch = mock(async (url, init) => {
-  if (String(url) === "https://api.ozon.ru/v1/delivery/point/list") {
-    assert.equal(
-      new Headers(init?.headers).get("Authorization"),
-      `Bearer access-${refreshCount}`,
-    );
+  // Антибот перед ozon.ru: первый запрос без куки отбивается 307 с
+  // Set-Cookie и Location на тот же путь с __rr; клиент обязан повторить
+  // запрос с кукой, сохранив метод, тело и Authorization
+  if (String(url).startsWith(POINT_LIST_URL)) {
+    const headers = new Headers(init?.headers);
+    if (!headers.get("cookie")?.includes("__Secure-ETC=")) {
+      return new Response(null, {
+        status: 307,
+        headers: {
+          location: `${POINT_LIST_URL}?__rr=1`,
+          "set-cookie": "__Secure-ETC=test-value; path=/; HttpOnly",
+        },
+      });
+    }
+    testcookieDanced = true;
+    assert.equal(headers.get("Authorization"), `Bearer access-${refreshCount}`);
     return new Response(null, { status: pickupPointsStatus });
   }
   refreshCount += 1;
@@ -202,6 +231,8 @@ await assert.rejects(
   syncOzonPickupPoints(),
   /ozon_delivery_pvz_request_failed_500/,
 );
+// До финального ответа Ozon запрос прошёл testcookie-проверку: 307 → повтор с кукой
+assert.ok(testcookieDanced);
 assert.equal(await getOzonDeliveryAccessToken(), manualAccessToken);
 pickupPointsStatus = 401;
 await assert.rejects(

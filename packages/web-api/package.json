@@ -15,6 +15,10 @@
       "types": "./dist/services/ozon-delivery-auth.d.ts",
       "default": "./src/services/ozon-delivery-auth.ts"
     },
+    "./ozon-fetch": {
+      "types": "./dist/services/ozon-fetch.d.ts",
+      "default": "./src/services/ozon-fetch.ts"
+    },
     "./preorder-bonus": {
       "types": "./dist/preorder-bonus.d.ts",
       "default": "./src/preorder-bonus.ts"

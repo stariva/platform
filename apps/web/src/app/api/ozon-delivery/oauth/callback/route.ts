@@ -1,3 +1,4 @@
+import { ozonFetch } from "@stariva/web-api/ozon-fetch";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { env } from "@/env";
@@ -62,7 +63,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const res = await fetch("https://xapi.ozon.ru/oauth/token", {
+  const res = await ozonFetch("https://xapi.ozon.ru/oauth/token", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

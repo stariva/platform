@@ -4,6 +4,7 @@ import { createDatabase } from "@stariva/db/client";
 import { ozonDeliveryToken } from "@stariva/db/schema";
 import { z } from "zod";
 import { env } from "../env";
+import { ozonFetch } from "./ozon-fetch";
 
 const OAUTH_TOKEN_URL = "https://xapi.ozon.ru/oauth/token";
 const TOKEN_ROW_ID = "current";
@@ -178,12 +179,26 @@ async function currentRefreshToken(
   return { refreshToken: seeded.refreshToken, insertedSeed: false };
 }
 
-function accessTokenExpiry(
+// expires_in у xapi.ozon.ru — абсолютный unix timestamp в секундах, а не
+// время жизни: независимо зафиксировано на боевом API (см. разборы рабочих
+// интеграций). Относительное значение в секундах не превышает и суток
+// (~1e5), абсолютный unix ts давно перевалил за 1e8 — порог разделяет
+// однозначно, обе трактовки поддерживаем.
+const ABSOLUTE_EXPIRY_THRESHOLD_SEC = 100_000_000;
+
+// Экспорт только для тестов; снаружи нужен не расчёт, а готовый токен.
+export function accessTokenExpiry(
   accessToken: string,
   expiresIn: number | null | undefined,
 ): number {
   const candidates: number[] = [];
-  if (expiresIn) candidates.push(Date.now() + (expiresIn - 60) * 1000);
+  if (expiresIn) {
+    candidates.push(
+      expiresIn >= ABSOLUTE_EXPIRY_THRESHOLD_SEC
+        ? expiresIn * 1000 - 60_000
+        : Date.now() + (expiresIn - 60) * 1000,
+    );
+  }
   const jwtExpiresAt = jwtExpiryMs(accessToken);
   if (jwtExpiresAt !== null) candidates.push(jwtExpiresAt - 60_000);
   return candidates.length > 0
@@ -219,13 +234,12 @@ async function refreshOzonDeliveryAccessToken(): Promise<{
 
       let res: Response;
       try {
-        res = await fetch(OAUTH_TOKEN_URL, {
+        res = await ozonFetch(OAUTH_TOKEN_URL, {
           method: "POST",
           headers: {
             Accept: "application/json",
             "Content-Type": "application/json",
           },
-          redirect: "error",
           signal: AbortSignal.timeout(OAUTH_TIMEOUT_MS),
           body: JSON.stringify({
             grant_type: "refresh_token",

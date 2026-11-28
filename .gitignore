@@ -30,6 +30,8 @@ build
 # misc
 .DS_Store
 *.pem
+# публичный корневой сертификат УЦ Минцифры, не ключ
+!apps/web/certs/russian-trusted-ca.pem
 .playwright-mcp/
 
 # debug

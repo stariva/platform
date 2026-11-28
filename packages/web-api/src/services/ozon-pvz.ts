@@ -8,6 +8,7 @@ import {
   getOzonDeliveryAccessToken,
   invalidateOzonDeliveryAccessToken,
 } from "./ozon-delivery-auth";
+import { ozonFetch } from "./ozon-fetch";
 
 const OZON_DELIVERY_API_URL = "https://api.ozon.ru";
 const PVZ_PAGE_SIZE = 1000;
@@ -87,15 +88,18 @@ async function fetchAllPickupPoints(
       body.page = page;
     }
 
-    const res = await fetch(`${OZON_DELIVERY_API_URL}/v1/delivery/point/list`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${accessToken}`,
+    const res = await ozonFetch(
+      `${OZON_DELIVERY_API_URL}/v1/delivery/point/list`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
       },
-      body: JSON.stringify(body),
-      signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
-    });
+    );
 
     if (!res.ok) {
       if (res.status === 401) invalidateOzonDeliveryAccessToken(accessToken);

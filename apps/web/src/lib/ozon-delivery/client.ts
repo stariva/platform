@@ -1,4 +1,5 @@
 import { logger } from "@stariva/config";
+import { ozonFetch } from "@stariva/web-api/ozon-fetch";
 import { z } from "zod";
 import {
   getOzonDeliveryToken,
@@ -160,7 +161,7 @@ async function requestOzon<T>(
     const token = await withDeadline(getOzonDeliveryToken(), signal, timedOut);
     let res: Response;
     try {
-      res = await fetch(`${BASE_URL}${path}`, {
+      res = await ozonFetch(`${BASE_URL}${path}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
