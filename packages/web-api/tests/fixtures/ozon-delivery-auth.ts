@@ -116,7 +116,7 @@ const { syncOzonPickupPoints } = await import("../../src/services/ozon-pvz");
   );
 }
 
-const POINT_LIST_URL = "https://api.ozon.ru/v1/delivery/point/list";
+const POINT_LIST_URL = "https://api-seller.ozon.ru/v1/delivery/point/list";
 let refreshCount = 0;
 let pickupPointsStatus = 500;
 let testcookieDanced = false;

@@ -9,10 +9,12 @@ import { madeToOrderSweepResult } from "./made-to-order";
  */
 
 // Резерв на завершение SQL и HTTP-ответ: сервер < RPC-клиент < Hatchet.
+// Полная выкачка ПВЗ — десятки тысяч пунктов сотнями батчей point/info,
+// поэтому бюджет измеряется минутами, а не секундами.
 export const OZON_PVZ_SYNC_TIMEOUTS = {
-  serverMs: 85_000,
-  clientMs: 100_000,
-  execution: "120s",
+  serverMs: 240_000,
+  clientMs: 260_000,
+  execution: "300s",
 } as const;
 
 /** На сайте не задан JOBS_SECRET: воркеру тут делать нечего. */

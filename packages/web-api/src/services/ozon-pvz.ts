@@ -10,10 +10,21 @@ import {
 } from "./ozon-delivery-auth";
 import { ozonFetch } from "./ozon-fetch";
 
-const OZON_DELIVERY_API_URL = "https://api.ozon.ru";
-const PVZ_PAGE_SIZE = 1000;
+// Seller API («Ozon Доставка для продавцов») живёт на api-seller.ozon.ru —
+// тот же хост и тот же OAuth-токен, что у чекаута витрины. api.ozon.ru —
+// витринный хост за антиботом: оттуда любой серверный запрос возвращается
+// 403 с JS-challenge, который вне браузера не пройти.
+const OZON_SELLER_API_URL = "https://api-seller.ozon.ru";
 const DB_TIMEOUT_MS = 5_000;
-// Интерактивная транзакция держит блокировку между HTTP-запросами к Ozon.
+// Список точек по всей стране — один ответ на десятки тысяч элементов.
+const LIST_TIMEOUT_MS = 90_000;
+const INFO_TIMEOUT_MS = 30_000;
+// point/info принимает максимум 100 map_point_id за запрос.
+const INFO_BATCH_SIZE = 100;
+// Пунктов десятки тысяч — последовательно подробности не выкачать даже
+// за час, поэтому батчи идут параллельно с умеренной конкуренцией.
+const INFO_CONCURRENCY = 8;
+const INFO_BATCH_ATTEMPTS = 3;
 const syncDb = createDatabase("node", {
   connectionTimeoutMillis: DB_TIMEOUT_MS,
 });
@@ -24,119 +35,223 @@ export interface OzonPvzSyncResult {
   deactivated: number;
 }
 
-// Гибкая схема: реальные поля Ozon Доставки могут отличаться от документации
-const coordinatesSchema = z
+// point/list отдаёт только id и координаты, без пагинации и адресов.
+const pointLocationSchema = z
   .object({
-    lat: z.number().optional().nullable(),
-    lon: z.number().optional().nullable(),
-    longitude: z.number().optional().nullable(),
-    latitude: z.number().optional().nullable(),
-  })
-  .passthrough()
-  .optional()
-  .nullable();
-
-const pvzItemSchema = z
-  .object({
-    delivery_point_id: z.string().optional().nullable(),
-    id: z.string().optional().nullable(),
-    name: z.string().optional().nullable(),
-    address: z.string().optional().nullable(),
-    full_address: z.string().optional().nullable(),
-    city: z.string().optional().nullable(),
-    coordinates: coordinatesSchema,
-    location: coordinatesSchema,
-    working_hours: z.unknown().optional().nullable(),
-    schedule: z.unknown().optional().nullable(),
-    is_active: z.boolean().optional().nullable(),
-    status: z.string().optional().nullable(),
+    map_point_id: z.number().int().positive(),
+    coordinate: z
+      .object({ lat: z.number(), long: z.number() })
+      .passthrough()
+      .optional()
+      .nullable(),
   })
   .passthrough();
 
-const pvzListResponseSchema = z
+const pointListResponseSchema = z
+  .object({ points: z.array(pointLocationSchema) })
+  .passthrough();
+
+// Ozon помечает поля point/info как необязательные, а на реальных данных
+// часть приходит пустыми — схема мягкая, один кривой пункт не должен
+// ронять весь ответ. Зеркало point-info.ts из apps/web.
+const pointInfoSchema = z
   .object({
-    result: z.array(pvzItemSchema).optional().nullable(),
-    items: z.array(pvzItemSchema).optional().nullable(),
-    data: z.array(pvzItemSchema).optional().nullable(),
-    total: z.number().optional().nullable(),
-    has_next: z.boolean().optional().nullable(),
-    cursor: z.string().optional().nullable(),
-    page: z.number().optional().nullable(),
-    per_page: z.number().optional().nullable(),
+    enabled: z.boolean().optional().nullable(),
+    delivery_method: z
+      .object({
+        map_point_id: z.coerce.number().int().positive(),
+        address: z.string().optional().nullable(),
+        address_details: z
+          .object({
+            city: z.string().optional().nullable(),
+            region: z.string().optional().nullable(),
+            street: z.string().optional().nullable(),
+            house: z.string().optional().nullable(),
+          })
+          .passthrough()
+          .optional()
+          .nullable(),
+        coordinates: z
+          .object({ lat: z.number(), long: z.number() })
+          .passthrough()
+          .optional()
+          .nullable(),
+        delivery_type: z
+          .object({
+            id: z.number().optional().nullable(),
+            name: z.string().optional().nullable(),
+          })
+          .passthrough()
+          .optional()
+          .nullable(),
+        description: z.string().optional().nullable(),
+        holidays: z
+          .array(z.object({ begin: z.string(), end: z.string() }).passthrough())
+          .optional()
+          .nullable(),
+        images: z.array(z.string()).optional().nullable(),
+        name: z.string().optional().nullable(),
+        pvz_rating: z.number().optional().nullable(),
+        storage_period: z.number().optional().nullable(),
+        working_hours: z
+          .array(
+            z
+              .object({
+                date: z.string(),
+                periods: z
+                  .array(
+                    z
+                      .object({
+                        min: z
+                          .object({
+                            hours: z.number().optional(),
+                            minutes: z.number().optional(),
+                          })
+                          .passthrough(),
+                        max: z
+                          .object({
+                            hours: z.number().optional(),
+                            minutes: z.number().optional(),
+                          })
+                          .passthrough(),
+                      })
+                      .passthrough(),
+                  )
+                  .optional()
+                  .nullable(),
+              })
+              .passthrough(),
+          )
+          .optional()
+          .nullable(),
+      })
+      .passthrough(),
   })
+  .passthrough();
+
+type PointInfo = z.infer<typeof pointInfoSchema>;
+
+const pointInfoResponseSchema = z
+  .object({ points: z.array(pointInfoSchema) })
   .passthrough();
 
 export { isOzonDeliveryConfigured } from "./ozon-delivery-auth";
 
-/** Загружает все страницы ПВЗ из Ozon Доставки. */
-async function fetchAllPickupPoints(
+function postJson(
+  path: string,
+  accessToken: string,
+  body: unknown,
+  timeoutMs: number,
+  signal: AbortSignal,
+): Promise<Response> {
+  return ozonFetch(`${OZON_SELLER_API_URL}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
+  });
+}
+
+async function ensureOk(res: Response, accessToken: string): Promise<void> {
+  if (res.ok) return;
+  if (res.status === 401) invalidateOzonDeliveryAccessToken(accessToken);
+  const detail = (await res.text().catch(() => "")).slice(0, 500);
+  throw new Error(`ozon_delivery_pvz_request_failed_${res.status}: ${detail}`);
+}
+
+/** Все точки выдачи страны одним запросом: id и координаты, без адресов. */
+async function fetchPickupPointLocations(
   accessToken: string,
   signal: AbortSignal,
-): Promise<z.infer<typeof pvzItemSchema>[]> {
-  const all: z.infer<typeof pvzItemSchema>[] = [];
-  let page = 1;
-  let cursor: string | undefined;
+): Promise<z.infer<typeof pointLocationSchema>[]> {
+  const res = await postJson(
+    "/v1/delivery/point/list",
+    accessToken,
+    {},
+    LIST_TIMEOUT_MS,
+    signal,
+  );
+  await ensureOk(res, accessToken);
+  return pointListResponseSchema.parse(await res.json()).points;
+}
 
-  while (true) {
+async function fetchPointInfoBatch(
+  ids: number[],
+  accessToken: string,
+  signal: AbortSignal,
+): Promise<PointInfo[]> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < INFO_BATCH_ATTEMPTS; attempt++) {
     signal.throwIfAborted();
-    const body: Record<string, unknown> = {
-      per_page: PVZ_PAGE_SIZE,
-    };
-    if (cursor) {
-      body.cursor = cursor;
-    } else {
-      body.page = page;
+    if (attempt > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
     }
-
-    const res = await ozonFetch(
-      `${OZON_DELIVERY_API_URL}/v1/delivery/point/list`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
-      },
-    );
-
-    if (!res.ok) {
-      if (res.status === 401) invalidateOzonDeliveryAccessToken(accessToken);
-      const detail = await res.text().catch(() => "");
-      throw new Error(
-        `ozon_delivery_pvz_request_failed_${res.status}: ${detail}`,
+    let res: Response;
+    try {
+      res = await postJson(
+        "/v1/delivery/point/info",
+        accessToken,
+        { map_point_ids: ids },
+        INFO_TIMEOUT_MS,
+        signal,
       );
+    } catch (error) {
+      // Отмена — не повод для повтора, остальные сетевые сбои — повод
+      if (signal.aborted) throw error;
+      lastError = error;
+      continue;
     }
+    // 429 и 5xx — временные, повторяем; остальные статусы осмысленные
+    if (
+      !res.ok &&
+      (res.status === 429 || res.status >= 500) &&
+      attempt + 1 < INFO_BATCH_ATTEMPTS
+    ) {
+      await res.arrayBuffer().catch(() => {});
+      continue;
+    }
+    await ensureOk(res, accessToken);
+    return pointInfoResponseSchema.parse(await res.json()).points;
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error(
+        `ozon_delivery_pvz_request_failed_network: ${String(lastError)}`,
+      );
+}
 
-    const data = pvzListResponseSchema.parse(await res.json());
-
-    // API может вернуть items в разных полях
-    const items = data.result ?? data.items ?? data.data ?? [];
-    all.push(...items);
-
-    // Определяем нужна ли следующая страница
-    if (data.cursor) {
-      cursor = data.cursor;
-    } else if (data.has_next === true) {
-      page += 1;
-      cursor = undefined;
-    } else if (items.length === PVZ_PAGE_SIZE) {
-      // Нет явного признака конца — пробуем следующую страницу
-      page += 1;
-      cursor = undefined;
-    } else {
-      break;
+/**
+ * Подробности всех пунктов пачками по 100 id с ограниченной конкуренцией.
+ * Сбой любой пачки валит весь синк: иначе её пункты ошибочно деактивировались
+ * бы как исчезнувшие из ответа Ozon.
+ */
+async function fetchPointInfos(
+  ids: number[],
+  accessToken: string,
+  signal: AbortSignal,
+): Promise<PointInfo[]> {
+  const all: PointInfo[] = [];
+  let cursor = 0;
+  async function worker(): Promise<void> {
+    while (cursor < ids.length) {
+      signal.throwIfAborted();
+      const batch = ids.slice(cursor, cursor + INFO_BATCH_SIZE);
+      cursor += INFO_BATCH_SIZE;
+      if (batch.length === 0) return;
+      all.push(...(await fetchPointInfoBatch(batch, accessToken, signal)));
     }
   }
-
+  await Promise.all(Array.from({ length: INFO_CONCURRENCY }, () => worker()));
   return all;
 }
 
-/** Маппинг сырого ответа Ozon в строку БД. */
+/** Маппинг point/info Ozon в строку БД; координаты добираются из point/list. */
 function mapToInsert(
-  item: z.infer<typeof pvzItemSchema>,
-  id: string,
+  info: PointInfo,
+  fallback: { lat: number; long: number } | undefined,
   now: Date,
 ): {
   id: string;
@@ -150,52 +265,49 @@ function mapToInsert(
   isActive: boolean;
   syncedAt: Date;
 } | null {
-  const coords = item.coordinates ?? item.location;
-  const lat = coords?.lat ?? coords?.latitude;
-  const lon = coords?.lon ?? coords?.longitude;
+  const point = info.delivery_method;
+  const lat = point.coordinates?.lat ?? fallback?.lat;
+  const lon = point.coordinates?.long ?? fallback?.long;
   if (lat == null || lon == null) return null;
 
-  const address = item.address ?? item.full_address;
+  const address =
+    point.address?.trim() ||
+    [point.address_details?.city, point.address_details?.street]
+      .map((part) => part?.trim())
+      .filter(Boolean)
+      .join(", ");
   if (!address) return null;
 
-  const name = item.name ?? address;
-  const isActive =
-    item.is_active !== false &&
-    (item.status == null ||
-      item.status === "active" ||
-      item.status === "ACTIVE" ||
-      item.status === "enabled");
-
-  const workingHours = item.working_hours ?? item.schedule ?? null;
-
-  // Всё остальное — в meta
-  const {
-    delivery_point_id,
-    id: _id,
-    name: _name,
-    address: _addr,
-    full_address,
-    city,
-    coordinates,
-    location,
-    working_hours,
-    schedule,
-    is_active,
-    status,
-    ...rest
-  } = item as Record<string, unknown> & z.infer<typeof pvzItemSchema>;
-  const meta = Object.keys(rest).length > 0 ? rest : null;
+  const clean = (value: string | null | undefined) => {
+    const trimmed = value?.trim();
+    return trimmed ? trimmed : undefined;
+  };
+  const meta: Record<string, unknown> = {};
+  if (clean(point.delivery_type?.name)) meta.type = point.delivery_type?.name;
+  if (clean(point.description)) meta.description = point.description;
+  if (point.holidays?.length) meta.holidays = point.holidays;
+  if (point.images?.length) meta.images = point.images;
+  if (point.pvz_rating && point.pvz_rating > 0 && point.pvz_rating <= 5) {
+    meta.rating = point.pvz_rating;
+  }
+  if (
+    point.storage_period &&
+    point.storage_period > 0 &&
+    point.storage_period <= 60
+  ) {
+    meta.storageDays = point.storage_period;
+  }
 
   return {
-    id,
-    name,
+    id: String(point.map_point_id),
+    name: clean(point.name) ?? address,
     address,
-    city: item.city ?? null,
+    city: clean(point.address_details?.city) ?? null,
     lat,
     lon,
-    workingHours,
-    meta,
-    isActive,
+    workingHours: point.working_hours ?? null,
+    meta: Object.keys(meta).length > 0 ? meta : null,
+    isActive: info.enabled !== false,
     syncedAt: now,
   };
 }
@@ -210,6 +322,59 @@ export async function syncOzonPickupPoints(
     : deadline;
   signal.throwIfAborted();
 
+  // Ротация refresh_token живёт в отдельной короткой транзакции с
+  // advisory lock и сохраняется даже при сбое последующей загрузки.
+  const accessToken = await getOzonDeliveryAccessToken();
+  signal.throwIfAborted();
+
+  // HTTP-фаза идёт без транзакции: выкачка подробностей о десятках тысяч
+  // пунктов занимает минуты, держать ради неё интерактивную транзакцию —
+  // лишний риск обрыва соединения с Neon. Advisory lock ниже всё равно не
+  // пускает параллельные записи; совпавшие загрузки просто отвалятся на нём.
+  const locations = await fetchPickupPointLocations(accessToken, signal);
+  const coordsById = new Map(
+    locations.flatMap((point) =>
+      point.coordinate
+        ? [
+            [
+              point.map_point_id,
+              { lat: point.coordinate.lat, long: point.coordinate.long },
+            ] as const,
+          ]
+        : [],
+    ),
+  );
+  // Дубли id в ответе Ozon недопустимы: одинаковый id в двух батчах upsert
+  // роняет весь INSERT (ON CONFLICT не может затронуть строку дважды).
+  const uniqueIds = [
+    ...new Set(locations.map((point) => point.map_point_id)),
+  ];
+  const freshIds = uniqueIds.map(String);
+  const infos = await fetchPointInfos(uniqueIds, accessToken, signal);
+
+  const now = new Date();
+  const seen = new Set<string>();
+  const toUpsert = infos.flatMap((info) => {
+    const mapped = mapToInsert(
+      info,
+      coordsById.get(info.delivery_method.map_point_id),
+      now,
+    );
+    if (!mapped || seen.has(mapped.id)) return [];
+    seen.add(mapped.id);
+    return [mapped];
+  });
+
+  signal.throwIfAborted();
+  // Не деактивируем кэш, если ответ не содержит ни одной пригодной записи.
+  if (toUpsert.length === 0) {
+    logger.warn("ozon.pvz.sync_empty", {
+      locations: locations.length,
+      infos: infos.length,
+    });
+    return { configured: true, upserted: 0, deactivated: 0 };
+  }
+
   const result = await syncDb.transaction(async (tx) => {
     signal.throwIfAborted();
     // Лимит для каждого SQL-запроса, включая ожидание блокировок при записи.
@@ -222,30 +387,7 @@ export async function syncOzonPickupPoints(
     signal.throwIfAborted();
     if (!lock.rows[0]?.acquired) throw new Error("ozon_pvz_sync_in_progress");
 
-    // Ротация refresh_token живёт в отдельной короткой транзакции с
-    // advisory lock и сохраняется даже при сбое последующей загрузки страниц.
-    const accessToken = await getOzonDeliveryAccessToken();
-    signal.throwIfAborted();
-
-    const rawItems = await fetchAllPickupPoints(accessToken, signal);
-    const now = new Date();
-    const freshIds = new Set<string>();
-    const toUpsert = rawItems.flatMap((item) => {
-      const id = item.delivery_point_id ?? item.id;
-      if (!id) return [];
-      freshIds.add(id);
-      const mapped = mapToInsert(item, id, now);
-      return mapped ? [mapped] : [];
-    });
-
-    signal.throwIfAborted();
-    // Не деактивируем кэш, если ответ не содержит ни одной пригодной записи.
-    if (toUpsert.length === 0) {
-      logger.warn("ozon.pvz.sync_empty", { raw: rawItems.length });
-      return { configured: true, upserted: 0, deactivated: 0 };
-    }
-
-    return updatePickupPoints(tx, signal, toUpsert, [...freshIds]);
+    return updatePickupPoints(tx, signal, toUpsert, freshIds);
   });
 
   logger.info("ozon.pvz.synced", {
