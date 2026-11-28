@@ -60,10 +60,12 @@ interface SelectedProductEntry {
   quantity: number;
 }
 
-interface PreviewTile {
+type PreviewTile = {
   key: string;
-  product: NewYearConfiguratorProduct;
-}
+} & (
+  | { product: NewYearConfiguratorProduct }
+  | { id: Parameters<typeof ornamentImage>[0]; name: string }
+);
 
 const purchasable = isNewYearProductPurchasable;
 
@@ -601,7 +603,7 @@ function BoxOption({
   );
 }
 
-function Preview({ tiles }: { tiles: PreviewTile[] }) {
+function Preview({ tiles, limit }: { tiles: PreviewTile[]; limit?: number }) {
   if (tiles.length === 0) {
     return (
       <div
@@ -612,31 +614,43 @@ function Preview({ tiles }: { tiles: PreviewTile[] }) {
       </div>
     );
   }
+  const visibleTiles = limit === undefined ? tiles : tiles.slice(0, limit);
+  const remaining = tiles.length - visibleTiles.length;
   return (
     <div
       data-cart-fly-source
       className="grid grid-cols-4 gap-2 rounded-2xl bg-[var(--ny-paper)] p-3"
     >
-      {tiles.slice(0, 8).map(({ key, product }) => (
-        <span
-          key={key}
-          className="grid aspect-square place-items-center overflow-hidden rounded-xl bg-white/75 p-1.5"
-          title={newYearDisplayName(product)}
-        >
-          {hasProductVisual(product) ? (
-            <ProductImage
-              product={product}
-              sizes="72px"
-              className="max-h-full"
-            />
-          ) : (
-            <GiftIcon className="size-5 text-taupe" aria-hidden="true" />
-          )}
-        </span>
-      ))}
-      {tiles.length > 8 && (
+      {visibleTiles.map((tile) => {
+        const name =
+          "product" in tile ? newYearDisplayName(tile.product) : tile.name;
+        const src =
+          "product" in tile
+            ? newYearProductImage(tile.product)
+            : ornamentImage(tile.id);
+        return (
+          <span
+            key={tile.key}
+            className="relative grid aspect-square place-items-center overflow-hidden rounded-xl bg-white/75"
+            title={name}
+          >
+            {src !== "/placeholder.jpg" ? (
+              <Image
+                src={src}
+                alt={name}
+                fill
+                sizes="72px"
+                className="object-contain p-1.5"
+              />
+            ) : (
+              <GiftIcon className="size-5 text-taupe" aria-hidden="true" />
+            )}
+          </span>
+        );
+      })}
+      {remaining > 0 && (
         <span className="grid aspect-square place-items-center rounded-xl bg-white/75 text-sm font-medium text-taupe">
-          +{tiles.length - 8}
+          +{remaining}
         </span>
       )}
     </div>
@@ -682,6 +696,10 @@ export function NewYearConfigurator({
   const [giftBox, setGiftBox] = useState(false);
   const [added, setAdded] = useState(false);
   const [nudge, setNudge] = useState<string | null>(null);
+  const [selectionAnnouncement, setSelectionAnnouncement] = useState({
+    version: 0,
+    text: "",
+  });
   const [sectionInView, setSectionInView] = useState(false);
   const [summaryInView, setSummaryInView] = useState(false);
   const timer = useRef<number | undefined>(undefined);
@@ -761,23 +779,24 @@ export function NewYearConfigurator({
       if (!slug) return;
       const product = ornaments.find((item) => item.slug === slug);
       if (!product || !purchasable(product)) return;
+      const available = MAX_MADE_TO_ORDER_QUANTITY - quantityInCart(slug);
+      const next = (selectedQuantities[slug] ?? 0) + 1;
+      if (next > available) return;
       setMode("custom");
-      setSelectedQuantities((current) => {
-        const available = Math.max(
-          1,
-          MAX_MADE_TO_ORDER_QUANTITY - quantityInCart(slug),
-        );
-        const next = Math.min((current[slug] ?? 0) + 1, available);
-        return { ...current, [slug]: next };
-      });
-      setNudge(newYearDisplayName(product));
+      setSelectedQuantities((current) => ({ ...current, [slug]: next }));
+      const name = newYearDisplayName(product);
+      setSelectionAnnouncement(({ version }) => ({
+        version: version + 1,
+        text: `«${name}» — в вашем наборе, количество: ${next}`,
+      }));
+      setNudge(name);
       window.clearTimeout(nudgeTimer.current);
       nudgeTimer.current = window.setTimeout(() => setNudge(null), NUDGE_MS);
     };
     window.addEventListener(SELECT_ORNAMENT_EVENT, onSelectOrnament);
     return () =>
       window.removeEventListener(SELECT_ORNAMENT_EVENT, onSelectOrnament);
-  }, [ornaments, quantityInCart]);
+  }, [ornaments, quantityInCart, selectedQuantities]);
 
   const selectedOrnamentEntries = useMemo<SelectedProductEntry[]>(() => {
     const bySlug = new Map(ornaments.map((product) => [product.slug, product]));
@@ -828,10 +847,12 @@ export function NewYearConfigurator({
   // Футляр подбирается автоматически под размер состава: самый маленький,
   // в который фигурки помещаются, иначе самый большой из доступных.
   const fittingBox = useMemo(() => {
-    if (boxes.length === 0) return undefined;
-    const sorted = [...boxes].sort(
-      (a, b) => newYearGiftBoxCapacity(a.slug) - newYearGiftBoxCapacity(b.slug),
-    );
+    const sorted = boxes
+      .filter(purchasable)
+      .sort(
+        (a, b) =>
+          newYearGiftBoxCapacity(a.slug) - newYearGiftBoxCapacity(b.slug),
+      );
     return (
       sorted.find(
         (box) => newYearGiftBoxCapacity(box.slug) >= selectedFigurinesCount,
@@ -863,7 +884,9 @@ export function NewYearConfigurator({
           ? selectedSetMerchandising.items.length > 0
             ? selectedSetMerchandising.items.map((item, index) => ({
                 key: `set-${item.id}-${index}`,
-                product: item.product ?? selectedSet,
+                ...(item.product
+                  ? { product: item.product }
+                  : { id: item.id, name: item.name }),
               }))
             : [{ key: `set-${selectedSet.slug}`, product: selectedSet }]
           : [];
@@ -997,8 +1020,8 @@ export function NewYearConfigurator({
   }
 
   const customProgress = Math.min(
-    1,
-    selectedCustomFigurinesCount / MIN_NEW_YEAR_ORNAMENT_QUANTITY,
+    MIN_NEW_YEAR_ORNAMENT_QUANTITY,
+    Math.max(0, customQuantityAfterAdd),
   );
   const showStickyBar = sectionInView && !summaryInView;
   const barTitle =
@@ -1022,6 +1045,11 @@ export function NewYearConfigurator({
       aria-labelledby="configurator-title"
       data-cart-fly-scope
     >
+      <div role="status" className="sr-only">
+        <span key={selectionAnnouncement.version}>
+          {selectionAnnouncement.text}
+        </span>
+      </div>
       <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="ny-eyebrow">Готовые наборы и свой состав</p>
@@ -1088,12 +1116,14 @@ export function NewYearConfigurator({
                     role="progressbar"
                     aria-valuemin={0}
                     aria-valuemax={MIN_NEW_YEAR_ORNAMENT_QUANTITY}
-                    aria-valuenow={selectedCustomFigurinesCount}
+                    aria-valuenow={customProgress}
                     aria-label="Прогресс набора минимального количества фигурок"
                   >
                     <div
                       className="h-full rounded-full bg-(--ny-accent) transition-all duration-300"
-                      style={{ width: `${customProgress * 100}%` }}
+                      style={{
+                        width: `${(customProgress / MIN_NEW_YEAR_ORNAMENT_QUANTITY) * 100}%`,
+                      }}
                     />
                   </div>
                   {(templateSets.length > 0 ||
@@ -1183,7 +1213,10 @@ export function NewYearConfigurator({
                 : "Готовый набор"}
           </h3>
           <div className="mt-5">
-            <Preview tiles={previewTiles} />
+            <Preview
+              tiles={previewTiles}
+              limit={mode === "custom" ? 8 : undefined}
+            />
           </div>
 
           <div className="mt-5 space-y-2 text-sm">
@@ -1235,7 +1268,7 @@ export function NewYearConfigurator({
             )}
           </div>
 
-          {boxes.length > 0 ? (
+          {fittingBox ? (
             <fieldset className="mt-6">
               <legend className="mb-3 text-sm font-medium text-espresso">
                 Упаковка
@@ -1248,21 +1281,14 @@ export function NewYearConfigurator({
                   price={0}
                   onSelect={() => setGiftBox(false)}
                 />
-                {fittingBox && (
-                  <BoxOption
-                    selected={giftBox}
-                    title={newYearGiftBoxMerchandising(fittingBox.slug).title}
-                    text={
-                      purchasable(fittingBox)
-                        ? `${newYearGiftBoxMerchandising(fittingBox.slug).text} — подобран под ваш состав`
-                        : "Сейчас нет в наличии"
-                    }
-                    price={fittingBox.price}
-                    product={fittingBox}
-                    disabled={!purchasable(fittingBox)}
-                    onSelect={() => setGiftBox((current) => !current)}
-                  />
-                )}
+                <BoxOption
+                  selected={giftBox}
+                  title={newYearGiftBoxMerchandising(fittingBox.slug).title}
+                  text={`${newYearGiftBoxMerchandising(fittingBox.slug).text} — подобран под ваш состав`}
+                  price={fittingBox.price}
+                  product={fittingBox}
+                  onSelect={() => setGiftBox((current) => !current)}
+                />
               </div>
               {selectedBox && boxesNeeded > 1 && (
                 <p className="mt-3 text-xs leading-relaxed text-taupe">
@@ -1335,7 +1361,7 @@ export function NewYearConfigurator({
               </p>
               <p className="text-xs text-taupe tabular-nums">{barHint}</p>
             </div>
-            {fittingBox && purchasable(fittingBox) && (
+            {fittingBox && (
               <button
                 type="button"
                 aria-pressed={giftBox}
@@ -1357,7 +1383,10 @@ export function NewYearConfigurator({
               className="min-h-10 shrink-0 rounded-full bg-espresso px-4 text-sm text-parchment hover:bg-(--ny-accent)"
             >
               {added ? (
-                <CheckIcon className="size-4" aria-hidden="true" />
+                <>
+                  <CheckIcon className="size-4" aria-hidden="true" />
+                  <span className="sr-only">Добавлено в корзину</span>
+                </>
               ) : (
                 "В корзину"
               )}
