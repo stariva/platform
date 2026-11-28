@@ -69,7 +69,7 @@
         "axe-core": "4.14.1",
         "htmlparser2": "^12.0.0",
         "jsdom": "31.0.1",
-        "undici": "8.13.1",
+        "undici": "8.14.0",
         "zod": "4.6.7",
       },
       "devDependencies": {
@@ -192,7 +192,7 @@
         "recharts": "^3.11.0",
         "sonner": "^2.0.8",
         "tailwind-merge": "^3.7.1",
-        "undici": "8.13.1",
+        "undici": "8.14.0",
         "vaul": "^1.1.2",
         "zod": "4.6.7",
       },
@@ -2343,7 +2343,7 @@
 
     "uncrypto": ["uncrypto@0.1.3", "", {}, "sha512-Ql87qFHB3s/De2ClA9e0gsnS6zXG27SkTiSJwjCc9MebbfapQfuPzumMIUMi38ezPZVNFcHI9sUIepeQfw8J8Q=="],
 
-    "undici": ["undici@8.13.1", "", {}, "sha512-Kt7EaPjh0s93lJH/PmW3d5rhkcpUa6fS3jqZ7+YGxNd9L7Xy/i827xe4C2uhhq+pJebM4tQOl5AgHmW11G5Skg=="],
+    "undici": ["undici@8.14.0", "", {}, "sha512-MqM6wqORYo0jb1WFUwFKZTFWFz6VeBMPj9op5Hq+RvlrQjISQCyLEfx5+/iqOLWC/LL1HliJ5t0NP1BgYpXeVQ=="],
 
     "undici-types": ["undici-types@8.9.0", "", {}, "sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg=="],
 
