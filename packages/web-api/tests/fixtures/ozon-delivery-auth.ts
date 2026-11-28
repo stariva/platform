@@ -1,6 +1,6 @@
 import { mock } from "bun:test";
 import assert from "node:assert/strict";
-import { and, eq, type SQL, sql } from "drizzle-orm";
+import { and, eq, lte, type SQL, sql } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 
 let row: { refreshToken: string } | null = { refreshToken: "r1" };
@@ -8,6 +8,9 @@ const events: string[] = [];
 const rotatedTo: string[] = [];
 let failNextRotationUpdate = false;
 let afterRollback: (() => Promise<void>) | undefined;
+const pickupUpsertSizes: number[] = [];
+const pickupUpsertedRows: Array<Record<string, unknown>> = [];
+let pickupDeactivated = 0;
 
 function sqlText(command: unknown): string {
   return new PgDialect().sqlToQuery(command as SQL).sql;
@@ -48,9 +51,14 @@ const tx = {
     },
   }),
   update: () => ({
-    set: (values: { refreshToken: string }) => ({
+    set: (values: { refreshToken?: string; isActive?: boolean }) => ({
       where: () => ({
         returning: async () => {
+          if (typeof values.refreshToken !== "string") {
+            pickupDeactivated += 1;
+            events.push("pvz-deactivate");
+            return [{ id: "deactivated" }];
+          }
           if (failNextRotationUpdate) {
             failNextRotationUpdate = false;
             throw new Error("connection lost after OAuth rotation");
@@ -64,9 +72,17 @@ const tx = {
   }),
 };
 
-mock.module("@stariva/db", () => ({ and, db: {}, eq, sql }));
+mock.module("@stariva/db", () => ({ and, db: {}, eq, lte, sql }));
 mock.module("@stariva/db/client", () => ({
   createDatabase: () => ({
+    insert: () => ({
+      values: (values: Array<Record<string, unknown>>) => {
+        pickupUpsertSizes.push(values.length);
+        pickupUpsertedRows.push(...values);
+        events.push("pvz-upsert");
+        return { onConflictDoUpdate: async () => [] };
+      },
+    }),
     transaction: async (callback: (tx: unknown) => Promise<unknown>) => {
       const snapshot = row;
       try {
@@ -117,6 +133,8 @@ const { syncOzonPickupPoints } = await import("../../src/services/ozon-pvz");
 }
 
 const POINT_LIST_URL = "https://api-seller.ozon.ru/v1/delivery/point/list";
+const POINT_INFO_URL = "https://api-seller.ozon.ru/v1/delivery/point/info";
+const pickupInfoBatchSizes: number[] = [];
 let refreshCount = 0;
 let pickupPointsStatus = 500;
 let testcookieDanced = false;
@@ -138,7 +156,49 @@ globalThis.fetch = mock(async (url, init) => {
     }
     testcookieDanced = true;
     assert.equal(headers.get("Authorization"), `Bearer access-${refreshCount}`);
-    return new Response(null, { status: pickupPointsStatus });
+    if (pickupPointsStatus !== 200) {
+      return new Response(null, { status: pickupPointsStatus });
+    }
+    return Response.json({
+      points: Array.from({ length: 101 }, (_, index) => {
+        const id = 1_000_000 + index;
+        return {
+          map_point_id: id,
+          coordinate: { lat: 55 + index / 10_000, long: 37 + index / 10_000 },
+        };
+      }),
+    });
+  }
+  if (String(url).startsWith(POINT_INFO_URL)) {
+    const headers = new Headers(init?.headers);
+    assert.equal(headers.get("Authorization"), `Bearer access-${refreshCount}`);
+    const payload = JSON.parse(String(init?.body)) as {
+      map_point_ids?: unknown;
+    };
+    assert.ok(Array.isArray(payload.map_point_ids));
+    const ids = payload.map_point_ids as number[];
+    pickupInfoBatchSizes.push(ids.length);
+    return Response.json({
+      points: ids.map((id) => ({
+        enabled: true,
+        delivery_method: {
+          map_point_id: id,
+          address: `Россия, Москва, Тверская улица, ${id % 100}`,
+          address_details: {
+            city: "Москва",
+            region: "Москва",
+            street: "Тверская улица",
+            house: String(id % 100),
+          },
+          coordinates: {
+            lat: 55 + (id % 1000) / 10_000,
+            long: 37 + (id % 1000) / 10_000,
+          },
+          delivery_type: { id: 1, name: "ПВЗ" },
+          name: `Пункт ${id}`,
+        },
+      })),
+    });
   }
   refreshCount += 1;
   const headers = new Headers(init?.headers);
@@ -243,3 +303,27 @@ const refreshedAfter401 = await getOzonDeliveryAccessToken();
 assert.notEqual(refreshedAfter401, manualAccessToken);
 invalidateOzonDeliveryAccessToken(manualAccessToken);
 assert.equal(await getOzonDeliveryAccessToken(), refreshedAfter401);
+
+// Успешный прогон пишет point/info пачками сразу в БД и только затем
+// деактивирует пропавшие пункты: регрессия к одному большому upsert здесь
+// видна по размерам пачек.
+pickupPointsStatus = 200;
+const successfulSync = await syncOzonPickupPoints();
+assert.equal(successfulSync.upserted, 101);
+assert.equal(successfulSync.deactivated, 1);
+assert.equal(pickupDeactivated, 1);
+assert.deepEqual(
+  [...pickupInfoBatchSizes].sort((left, right) => left - right),
+  [1, 100],
+);
+assert.deepEqual(
+  [...pickupUpsertSizes].sort((left, right) => left - right),
+  [1, 100],
+);
+assert.equal(pickupUpsertedRows.length, 101);
+const firstUpsertedMeta = pickupUpsertedRows[0]?.meta as {
+  addressDetails?: { city?: string };
+};
+assert.equal(firstUpsertedMeta.addressDetails?.city, "Москва");
+const deactivateAt = events.lastIndexOf("pvz-deactivate");
+assert.ok(deactivateAt > events.lastIndexOf("pvz-upsert"));

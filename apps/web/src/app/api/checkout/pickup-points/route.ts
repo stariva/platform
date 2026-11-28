@@ -1,13 +1,11 @@
 import { NextResponse } from "next/server";
-import { haversineKm } from "@/lib/geo";
 import { isOzonDeliveryConfigured } from "@/lib/ozon-delivery/auth";
 import {
-  getCachedPickupPoints,
   getCachedPickupPointsInfo,
+  getNearbyPickupPointLocations,
 } from "@/lib/ozon-delivery/pickup-points-cache";
 import type {
   PickupPoint,
-  PickupPointLocation,
   PickupPointsNearbyResponse,
 } from "@/lib/ozon-delivery/types";
 
@@ -49,33 +47,23 @@ export async function GET(request: Request) {
   }
 
   try {
-    // Точек по стране десятки тысяч: считаем расстояния в типизированный
-    // массив и сортируем только попавшие в радиус, а не весь список —
-    // иначе каждый запрос аллоцирует десятки тысяч объектов.
-    const points = await getCachedPickupPoints();
-    const distances = new Float64Array(points.length);
-    let nearestKm = Infinity;
-    for (let i = 0; i < points.length; i++) {
-      const point = points[i] as PickupPointLocation;
-      const distanceKm = haversineKm(lat, lon, point.latitude, point.longitude);
-      distances[i] = distanceKm;
-      if (distanceKm < nearestKm) nearestKm = distanceKm;
-    }
-
+    // Postgres сортирует кэш ПВЗ и возвращает только первые MAX_LOCATIONS
+    // строк: общероссийский список Ozon больше не разворачивается в памяти
+    // web-пода на каждый чекаут.
+    const rows = await getNearbyPickupPointLocations(lat, lon, MAX_LOCATIONS);
+    const nearestKm = rows[0]?.distanceKm ?? Infinity;
     const radiusKm = RADIUS_TIERS_KM.find((radius) => nearestKm <= radius);
-    const limitKm = radiusKm ?? Infinity;
-    const candidates: number[] = [];
-    for (let i = 0; i < points.length; i++) {
-      if ((distances[i] as number) <= limitKm) candidates.push(i);
-    }
-    candidates.sort(
-      (a, b) => (distances[a] as number) - (distances[b] as number),
-    );
-    const selected = candidates
-      .slice(0, radiusKm === undefined ? FALLBACK_LIMIT : MAX_LOCATIONS)
-      .map((i) => points[i] as PickupPointLocation);
+    const selectedRows =
+      radiusKm === undefined
+        ? rows.slice(0, FALLBACK_LIMIT)
+        : rows.filter((row) => row.distanceKm <= radiusKm);
+    const selected = selectedRows.map(({ id, latitude, longitude }) => ({
+      id,
+      latitude,
+      longitude,
+    }));
 
-    // Адреса ближайших — косметика для списка: если point/info лежит,
+    // Адреса ближайших — косметика для списка: если их не удалось прочитать,
     // отдаём карту с координатами без адресов, и пикер покажет пункты с
     // «адрес уточняется», а не пустой экран
     let nearest: PickupPoint[] = [];
@@ -86,7 +74,7 @@ export async function GET(request: Request) {
       ));
     } catch (error) {
       console.warn(
-        "[checkout/pickup-points] Ozon не отдал адреса ближайших пунктов:",
+        "[checkout/pickup-points] Не удалось прочитать адреса ближайших пунктов:",
         error,
       );
     }
