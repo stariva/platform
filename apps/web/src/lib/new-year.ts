@@ -292,7 +292,6 @@ export interface NewYearConfiguratorProduct {
   inStock: boolean;
   stockAvailable: number;
   madeToOrder: boolean;
-  material?: string;
   dimensions?: string;
   color?: string;
 }
@@ -314,7 +313,6 @@ export function toNewYearConfiguratorProduct(
     inStock: product.inStock,
     stockAvailable: product.stockAvailable,
     madeToOrder: product.madeToOrder,
-    material: product.material,
     dimensions: product.dimensions,
     color: product.color,
   };
@@ -422,7 +420,6 @@ export function isNewYearProductPurchasable(
 }
 
 export interface NewYearSharedOrnamentSpecs {
-  material?: string;
   dimensions?: string;
   color?: string;
 }
@@ -441,13 +438,9 @@ function sharedAttribute<TProduct>(
 
 /** Общие характеристики фигурок коллекции, чтобы не дублировать их в каждой карточке. */
 export function sharedNewYearOrnamentSpecs(
-  products: readonly Pick<
-    NewYearConfiguratorProduct,
-    "material" | "dimensions" | "color"
-  >[],
+  products: readonly Pick<NewYearConfiguratorProduct, "dimensions" | "color">[],
 ): NewYearSharedOrnamentSpecs {
   return {
-    material: sharedAttribute(products, (product) => product.material),
     dimensions: sharedAttribute(products, (product) => product.dimensions),
     color: sharedAttribute(products, (product) => product.color),
   };

@@ -453,11 +453,9 @@ function SetCard({
               {savingsGift ? ` — ${savingsGift}` : ""}
             </span>
           )}
-          {(product.material || product.dimensions) && (
+          {product.dimensions && (
             <span className="mt-3 block text-xs leading-relaxed text-taupe">
-              {[product.material, product.dimensions]
-                .filter(Boolean)
-                .join(" · ")}
+              {product.dimensions}
             </span>
           )}
           <span className="mt-auto flex items-end justify-between gap-3 pt-5">

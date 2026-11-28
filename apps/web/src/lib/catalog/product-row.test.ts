@@ -88,7 +88,7 @@ test("passes the showcase texts through", () => {
   assert.deepEqual(product.highlights, ["Заметна с порога", "Без сверления"]);
 });
 
-test("does not invent cotton for printed New Year subcategories", () => {
+test("does not show material for printed New Year subcategories", () => {
   for (const subcategory of [
     "ornaments",
     "ornament_sets",
@@ -97,13 +97,13 @@ test("does not invent cotton for printed New Year subcategories", () => {
     const product = productRowToProduct({ ...row, subcategory });
     assert.equal(product.material, undefined);
   }
-  // Явно заданный в базе материал показываем и для новогодних товаров
+  // Даже явно заданный в базе материал для новогодних товаров не выводим
   const explicit = productRowToProduct({
     ...row,
     subcategory: "ornaments",
     material: "Фотополимер",
   });
-  assert.equal(explicit.material, "Фотополимер");
+  assert.equal(explicit.material, undefined);
   // Для плетёных изделий фолбэк остаётся
   assert.equal(
     productRowToProduct({ ...row, subcategory: "lampshades" }).material,
