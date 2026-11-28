@@ -30,6 +30,7 @@ import {
   NewYearConfigurator,
   SelectOrnamentButton,
 } from "./_components/new-year-configurator";
+import { NewYearVideo } from "./_components/new-year-video";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,33 @@ const NEW_YEAR_EXAMPLES = [
     alt: "Новогодние украшения на столе рядом со свечой, книгой и чашкой какао",
   },
 ] as const;
+
+const NEW_YEAR_VIDEOS = {
+  wide: {
+    src: "/videos/new-year/star-in-hands.mp4",
+    poster: "/videos/new-year/star-in-hands-poster.webp",
+    label:
+      "Красная новогодняя звезда с молочным орнаментом в руках на фоне ёлки",
+    title: "Форма и объём",
+    text: "Горизонтальный ролик показывает фигурку в масштабе и тёплый красный оттенок в домашнем свете.",
+  },
+  vertical: [
+    {
+      src: "/videos/new-year/kozlik-on-tree.mp4",
+      poster: "/videos/new-year/kozlik-on-tree-poster.webp",
+      label:
+        "Красный козлик с молочным цветочным орнаментом висит на еловой ветке",
+      title: "На ветке",
+    },
+    {
+      src: "/videos/new-year/kozlik-in-hands.mp4",
+      poster: "/videos/new-year/kozlik-in-hands-poster.webp",
+      label:
+        "Красный козлик с молочным цветочным орнаментом в руках на фоне подарочной коробки",
+      title: "В руках",
+    },
+  ],
+} as const;
 
 const NEW_YEAR_PACKAGING = [
   {
@@ -560,6 +588,66 @@ export default function NewYearPage() {
                 />
               </figure>
             ))}
+          </div>
+        </section>
+        <section
+          id="video"
+          className="ny-section"
+          aria-labelledby="video-title"
+        >
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <p className="ny-eyebrow">Видео</p>
+              <h2 id="video-title" className="ny-heading">
+                Коллекция в движении
+              </h2>
+            </div>
+            <p className="max-w-md leading-relaxed text-taupe">
+              Короткие ролики показывают объём фигурок, глубину красного цвета и
+              то, как украшения выглядят в руках и на ёлке.
+            </p>
+          </div>
+          <div className="mt-10 grid gap-4 lg:grid-cols-12">
+            <figure className="overflow-hidden rounded-3xl bg-sand lg:col-span-7">
+              <span className="relative block aspect-[3/2] overflow-hidden bg-espresso/5">
+                <NewYearVideo
+                  src={NEW_YEAR_VIDEOS.wide.src}
+                  poster={NEW_YEAR_VIDEOS.wide.poster}
+                  label={NEW_YEAR_VIDEOS.wide.label}
+                  className="absolute inset-0"
+                />
+              </span>
+              <figcaption className="p-5">
+                <h3 className="font-serif text-2xl text-espresso">
+                  {NEW_YEAR_VIDEOS.wide.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-taupe">
+                  {NEW_YEAR_VIDEOS.wide.text}
+                </p>
+              </figcaption>
+            </figure>
+            <div className="grid grid-cols-2 gap-4 self-start lg:col-span-5">
+              {NEW_YEAR_VIDEOS.vertical.map((video) => (
+                <figure
+                  key={video.src}
+                  className="overflow-hidden rounded-3xl bg-sand"
+                >
+                  <span className="relative block aspect-[9/16] overflow-hidden bg-espresso/5">
+                    <NewYearVideo
+                      src={video.src}
+                      poster={video.poster}
+                      label={video.label}
+                      className="absolute inset-0"
+                    />
+                  </span>
+                  <figcaption className="p-3 sm:p-4">
+                    <h3 className="font-serif text-base text-espresso sm:text-xl">
+                      {video.title}
+                    </h3>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
           </div>
         </section>
         <section className="bg-sand">
