@@ -201,12 +201,12 @@ export const ornamentSets = [
     slug: "novogodniy-nabor-zimniy-uyut",
     name: "Зимний уют",
     description:
-      "Семь уютных символов зимы — от снежинки до самовара. Для ёлки или праздничного уголка дома.",
+      "Семь тёплых образов зимнего праздника — от снежинки и варежки до самовара и нарядного кокошника. Для ёлки или уютного уголка дома.",
     ids: [
       "snowflake",
       "varezhka",
       "bell",
-      "star",
+      "kokoshnik",
       "house",
       "samovar",
       "bublik",
@@ -245,7 +245,7 @@ export const ornamentSets = [
       "koza",
       "snowflake",
       "bell",
-      "star",
+      "kokoshnik",
       "varezhka",
     ],
   },

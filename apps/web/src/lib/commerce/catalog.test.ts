@@ -390,7 +390,7 @@ test("instant made-to-order counts ornaments across lines and still allows fixed
     { name: "Снежинка", quantity: 1 },
     { name: "Варежка", quantity: 1 },
     { name: "Колокольчик", quantity: 1 },
-    { name: "Звезда", quantity: 1 },
+    { name: "Кокошник", quantity: 1 },
     { name: "Домик", quantity: 1 },
     { name: "Самовар", quantity: 1 },
     { name: "Баранка", quantity: 1 },
