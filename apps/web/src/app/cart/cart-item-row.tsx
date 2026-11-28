@@ -67,7 +67,7 @@ export function CartItemRow({
           src={item.image}
           alt={item.name}
           fill
-          className="object-cover"
+          className="object-contain"
           sizes="96px"
         />
       ) : (

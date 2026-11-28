@@ -132,7 +132,7 @@ function SummaryBody({
                     src={item.image}
                     alt=""
                     fill
-                    className="object-cover"
+                    className="object-contain"
                     sizes="56px"
                   />
                 ) : (
