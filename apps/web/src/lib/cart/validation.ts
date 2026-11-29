@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NEW_YEAR_SUBCATEGORIES } from "@/lib/new-year";
 
 const fulfillmentTypeSchema = z.enum(["stock", "made_to_order"]);
 
@@ -22,6 +23,8 @@ export const cartValidationLineSchema = z.discriminatedUnion("available", [
     maxQuantity: z.number().int().positive(),
     /** Набор для плетения: к нему на оформлении предлагаем подарок с кодом. */
     kit: z.boolean().optional(),
+    /** Только у новогодних изделий под заказ: по ней считается акция «второй подарок». */
+    newYearSubcategory: z.enum(NEW_YEAR_SUBCATEGORIES).optional(),
     /** Только у изделий под заказ: свой срок изготовления из каталога, если он задан. */
     leadTimeDays: z
       .object({

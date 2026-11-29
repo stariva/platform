@@ -13,6 +13,7 @@ import { hasPurchasedElkaWorkshop } from "@/lib/commerce/elka-kit-offer";
 import { elkaKitPrice } from "@/lib/commerce/elka-kit-price";
 import { MAX_MADE_TO_ORDER_QUANTITY } from "@/lib/commerce/made-to-order-options";
 import { isKit } from "@/lib/in-stock";
+import { newYearSubcategoryFor } from "@/lib/new-year";
 
 export const runtime = "nodejs";
 
@@ -85,6 +86,7 @@ export async function POST(request: NextRequest) {
             reason: "missing",
           };
         }
+        const newYearSubcategory = newYearSubcategoryFor(product);
         return {
           productSlug,
           fulfillmentType,
@@ -93,6 +95,7 @@ export async function POST(request: NextRequest) {
           image: product.images[0] ?? "",
           price,
           maxQuantity: MAX_MADE_TO_ORDER_QUANTITY,
+          ...(newYearSubcategory ? { newYearSubcategory } : {}),
           ...(product.leadTimeDays
             ? { leadTimeDays: product.leadTimeDays }
             : {}),

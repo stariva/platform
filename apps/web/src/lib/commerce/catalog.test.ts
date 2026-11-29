@@ -332,6 +332,7 @@ test("instant made-to-order items need only a seasonal product with a price", as
       quantity: 7,
       name: "Цветочный шар",
       price: 49000,
+      newYearSubcategory: "ornaments",
       options: { size: "Как на фото", color: "Как на фото", measurements: [] },
     },
   ]);
