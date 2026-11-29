@@ -1,6 +1,6 @@
 import { mock } from "bun:test";
 import assert from "node:assert/strict";
-import { and, eq, type SQL, sql } from "drizzle-orm";
+import { and, eq, lte, type SQL, sql } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 
 let row: { refreshToken: string } | null = { refreshToken: "r1" };
@@ -8,69 +8,104 @@ const events: string[] = [];
 const rotatedTo: string[] = [];
 let failNextRotationUpdate = false;
 let afterRollback: (() => Promise<void>) | undefined;
+const pickupUpsertSizes: number[] = [];
+const pickupUpsertedRows: Array<Record<string, unknown>> = [];
+let pickupDeactivated = 0;
+let deactivatedAt: Date | undefined;
+let skipPickupWrites = false;
 
 function sqlText(command: unknown): string {
   return new PgDialect().sqlToQuery(command as SQL).sql;
 }
 
-const tx = {
-  execute: async (command: unknown) => {
-    const text = sqlText(command);
-    if (text.includes("pg_advisory_xact_lock")) events.push("lock");
-    if (text.includes("pg_try_advisory_xact_lock")) {
-      return { rows: [{ acquired: true }] };
-    }
-    return { rows: [] };
-  },
-  select: () => ({
-    from: () => ({
-      where: () => ({
-        limit: async () => (row ? [{ ...row }] : []),
+function makeTx() {
+  let hasStatementTimeout = false;
+  return {
+    execute: async (command: unknown) => {
+      const text = sqlText(command);
+      if (text.includes("set_config('statement_timeout'")) {
+        hasStatementTimeout = true;
+      }
+      if (text.includes("pg_advisory_xact_lock")) events.push("lock");
+      if (text.includes("pg_try_advisory_xact_lock")) {
+        return { rows: [{ acquired: true }] };
+      }
+      return { rows: [] };
+    },
+    select: () => ({
+      from: () => ({
+        where: () => ({
+          limit: async () => (row ? [{ ...row }] : []),
+        }),
       }),
     }),
-  }),
-  insert: () => ({
-    values: (values: { refreshToken: string }) => {
-      const apply = async () => {
-        row = { refreshToken: values.refreshToken };
-        return [];
-      };
-      return {
-        onConflictDoNothing: () => ({
+    insert: () => ({
+      values: (values: { refreshToken: string } | Array<{ id: string }>) => {
+        if (Array.isArray(values)) {
+          return {
+            onConflictDoUpdate: () => ({
+              returning: async () => {
+                assert.ok(hasStatementTimeout);
+                pickupUpsertSizes.push(values.length);
+                pickupUpsertedRows.push(...values);
+                events.push("pvz-upsert");
+                return skipPickupWrites ? [] : values.map(({ id }) => ({ id }));
+              },
+            }),
+          };
+        }
+        const apply = async () => {
+          row = { refreshToken: values.refreshToken };
+          return [];
+        };
+        return {
+          onConflictDoNothing: () => ({
+            returning: async () => {
+              if (row) return [];
+              await apply();
+              return [{ id: "current" }];
+            },
+          }),
+          onConflictDoUpdate: apply,
+        };
+      },
+    }),
+    update: () => ({
+      set: (values: {
+        refreshToken?: string;
+        isActive?: boolean;
+        syncedAt?: Date;
+      }) => ({
+        where: () => ({
           returning: async () => {
-            if (row) return [];
-            await apply();
+            if (typeof values.refreshToken !== "string") {
+              assert.equal(values.isActive, false);
+              deactivatedAt = values.syncedAt;
+              pickupDeactivated += 1;
+              events.push("pvz-deactivate");
+              return [{ id: "deactivated" }];
+            }
+            if (failNextRotationUpdate) {
+              failNextRotationUpdate = false;
+              throw new Error("connection lost after OAuth rotation");
+            }
+            rotatedTo.push(values.refreshToken);
+            row = { refreshToken: values.refreshToken };
             return [{ id: "current" }];
           },
         }),
-        onConflictDoUpdate: apply,
-      };
-    },
-  }),
-  update: () => ({
-    set: (values: { refreshToken: string }) => ({
-      where: () => ({
-        returning: async () => {
-          if (failNextRotationUpdate) {
-            failNextRotationUpdate = false;
-            throw new Error("connection lost after OAuth rotation");
-          }
-          rotatedTo.push(values.refreshToken);
-          row = { refreshToken: values.refreshToken };
-          return [{ id: "current" }];
-        },
       }),
     }),
-  }),
-};
+  };
+}
 
-mock.module("@stariva/db", () => ({ and, db: {}, eq, sql }));
+mock.module("@stariva/db", () => ({ and, db: {}, eq, lte, sql }));
 mock.module("@stariva/db/client", () => ({
   createDatabase: () => ({
     transaction: async (callback: (tx: unknown) => Promise<unknown>) => {
       const snapshot = row;
       try {
-        return await callback(tx);
+        return await callback(makeTx());
       } catch (error) {
         row = snapshot;
         const onRollback = afterRollback;
@@ -117,8 +152,12 @@ const { syncOzonPickupPoints } = await import("../../src/services/ozon-pvz");
 }
 
 const POINT_LIST_URL = "https://api-seller.ozon.ru/v1/delivery/point/list";
+const POINT_INFO_URL = "https://api-seller.ozon.ru/v1/delivery/point/info";
+const pickupInfoBatchSizes: number[] = [];
 let refreshCount = 0;
 let pickupPointsStatus = 500;
+let listOverride: object | undefined;
+let pointListRequestedAt = 0;
 let testcookieDanced = false;
 const requestedRefreshTokens: string[] = [];
 globalThis.fetch = mock(async (url, init) => {
@@ -138,7 +177,53 @@ globalThis.fetch = mock(async (url, init) => {
     }
     testcookieDanced = true;
     assert.equal(headers.get("Authorization"), `Bearer access-${refreshCount}`);
-    return new Response(null, { status: pickupPointsStatus });
+    if (pickupPointsStatus !== 200) {
+      return new Response(null, { status: pickupPointsStatus });
+    }
+    pointListRequestedAt = Date.now();
+    if (listOverride) return Response.json(listOverride);
+    // Make a timestamp assigned after the response observably newer.
+    await Bun.sleep(10);
+    return Response.json({
+      points: Array.from({ length: 101 }, (_, index) => {
+        const id = 1_000_000 + index;
+        return {
+          map_point_id: id,
+          coordinate: { lat: 55 + index / 10_000, long: 37 + index / 10_000 },
+        };
+      }),
+    });
+  }
+  if (String(url).startsWith(POINT_INFO_URL)) {
+    const headers = new Headers(init?.headers);
+    assert.equal(headers.get("Authorization"), `Bearer access-${refreshCount}`);
+    const payload = JSON.parse(String(init?.body)) as {
+      map_point_ids?: unknown;
+    };
+    assert.ok(Array.isArray(payload.map_point_ids));
+    const ids = payload.map_point_ids as number[];
+    pickupInfoBatchSizes.push(ids.length);
+    return Response.json({
+      points: ids.map((id) => ({
+        enabled: true,
+        delivery_method: {
+          map_point_id: id,
+          address: `Россия, Москва, Тверская улица, ${id % 100}`,
+          address_details: {
+            city: "Москва",
+            region: "Москва",
+            street: "Тверская улица",
+            house: String(id % 100),
+          },
+          coordinates: {
+            lat: 55 + (id % 1000) / 10_000,
+            long: 37 + (id % 1000) / 10_000,
+          },
+          delivery_type: { id: 1, name: "ПВЗ" },
+          name: `Пункт ${id}`,
+        },
+      })),
+    });
   }
   refreshCount += 1;
   const headers = new Headers(init?.headers);
@@ -243,3 +328,60 @@ const refreshedAfter401 = await getOzonDeliveryAccessToken();
 assert.notEqual(refreshedAfter401, manualAccessToken);
 invalidateOzonDeliveryAccessToken(manualAccessToken);
 assert.equal(await getOzonDeliveryAccessToken(), refreshedAfter401);
+
+// Успешный прогон пишет point/info пачками сразу в БД и только затем
+// деактивирует пропавшие пункты: регрессия к одному большому upsert здесь
+// видна по размерам пачек.
+pickupPointsStatus = 200;
+for (const malformedList of [
+  { points: {} },
+  { points: [{ map_point_id: 1_000_000 }, { map_point_id: 0 }] },
+]) {
+  listOverride = malformedList;
+  await assert.rejects(
+    syncOzonPickupPoints(),
+    /ozon_delivery_pvz_bad_list_response/,
+  );
+}
+assert.deepEqual(pickupInfoBatchSizes, []);
+assert.deepEqual(pickupUpsertSizes, []);
+assert.equal(pickupDeactivated, 0);
+listOverride = undefined;
+
+const successfulSync = await syncOzonPickupPoints();
+assert.equal(successfulSync.upserted, 101);
+assert.equal(successfulSync.deactivated, 1);
+assert.equal(pickupDeactivated, 1);
+assert.deepEqual(
+  [...pickupInfoBatchSizes].sort((left, right) => left - right),
+  [1, 100],
+);
+assert.deepEqual(
+  [...pickupUpsertSizes].sort((left, right) => left - right),
+  [1, 100],
+);
+assert.equal(pickupUpsertedRows.length, 101);
+const firstUpsertedMeta = pickupUpsertedRows[0]?.meta as {
+  addressDetails?: { city?: string };
+};
+assert.equal(firstUpsertedMeta.addressDetails?.city, "Москва");
+const deactivateAt = events.lastIndexOf("pvz-deactivate");
+assert.ok(deactivateAt > events.lastIndexOf("pvz-upsert"));
+
+const syncVersion = pickupUpsertedRows[0]?.syncedAt;
+assert.ok(syncVersion instanceof Date);
+assert.ok(syncVersion.getTime() <= pointListRequestedAt);
+assert.equal(deactivatedAt?.getTime(), syncVersion.getTime());
+
+// SQL can reject all valid candidates as stale. Their presence still permits
+// deactivation, whose own version predicate protects newer rows.
+skipPickupWrites = true;
+const staleSync = await syncOzonPickupPoints();
+assert.equal(staleSync.upserted, 0);
+assert.equal(staleSync.deactivated, 1);
+
+listOverride = { points: [] };
+const emptySync = await syncOzonPickupPoints();
+assert.equal(emptySync.upserted, 0);
+assert.equal(emptySync.deactivated, 0);
+assert.equal(pickupDeactivated, 2);

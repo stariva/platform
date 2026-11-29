@@ -1,110 +1,116 @@
-import { getPickupPointsInfo, listPickupPoints } from "./client";
+import { asc, db, inArray, sql } from "@stariva/db";
+import { type OzonPickupPoint, ozonPickupPoints } from "@stariva/db/schema";
+import { normalizePointInfo, type OzonPointInfo } from "./point-info";
 import type { PickupPoint, PickupPointLocation } from "./types";
 
-const TTL_MS = 10 * 60 * 1000;
-// Адрес и режим работы пункта меняются редко, а point/info — самый
-// «дорогой» запрос чекаута: держим подробности дольше, чем список точек.
-const DETAILS_TTL_MS = 60 * 60 * 1000;
-// Когда Ozon не отвечает, отдаём прошлые данные: пункты и адреса меняются
-// редко, а без них покупатель не выберет, куда везти. Устаревшие записи
-// живут ещё сутки и работают только как запасной вариант.
-const STALE_GRACE_MS = 24 * 60 * 60 * 1000;
-// После сбоя не дёргаем Ozon заново на каждый запрос, а пользуемся запасом
-const RETRY_AFTER_ERROR_MS = 60 * 1000;
-
-interface LocationsCache {
-  points: PickupPointLocation[];
-  byId: Map<string, PickupPointLocation>;
-  expiresAt: number;
-}
-
-let cache: LocationsCache | null = null;
-let pending: Promise<LocationsCache> | null = null;
-
-async function loadLocations(): Promise<LocationsCache> {
-  if (cache && cache.expiresAt > Date.now()) return cache;
-  if (!pending) {
-    pending = listPickupPoints()
-      .then((points) => {
-        const loaded: LocationsCache = {
-          points,
-          byId: new Map(points.map((point) => [point.id, point])),
-          expiresAt: Date.now() + TTL_MS,
-        };
-        cache = loaded;
-        return loaded;
-      })
-      .catch((error: unknown) => {
-        if (!cache) throw error;
-        console.warn(
-          "[pickup-points] Ozon не отдал список пунктов, берём прошлый:",
-          error,
-        );
-        cache = { ...cache, expiresAt: Date.now() + RETRY_AFTER_ERROR_MS };
-        return cache;
-      })
-      .finally(() => {
-        pending = null;
-      });
-  }
-  return pending;
+export interface NearbyPickupPointLocation extends PickupPointLocation {
+  distanceKm: number;
 }
 
 /**
- * Ozon отдаёт пункты выдачи по всей стране одним запросом без фильтров —
- * кэшируем результат в памяти процесса, чтобы повторный выбор адреса
- * не дёргал Ozon заново на каждый чекаут.
+ * Ближайшие активные ПВЗ из локального кэша в Postgres. Сортировка и усечение
+ * происходят в БД: в память web-пода попадает не больше `limit` строк, а не
+ * общероссийский список Ozon на сотню тысяч точек.
  */
-export async function getCachedPickupPoints(): Promise<PickupPointLocation[]> {
-  return (await loadLocations()).points;
+export async function getNearbyPickupPointLocations(
+  latitude: number,
+  longitude: number,
+  limit: number,
+): Promise<NearbyPickupPointLocation[]> {
+  const distanceKm = sql<number>`6371 * 2 * asin(sqrt(least(1,
+    power(sin(radians(${ozonPickupPoints.lat} - ${latitude}) / 2), 2) +
+    cos(radians(${latitude})) * cos(radians(${ozonPickupPoints.lat})) *
+    power(sin(radians(${ozonPickupPoints.lon} - ${longitude}) / 2), 2)
+  )))`;
+  return db
+    .select({
+      id: ozonPickupPoints.id,
+      latitude: ozonPickupPoints.lat,
+      longitude: ozonPickupPoints.lon,
+      distanceKm,
+    })
+    .from(ozonPickupPoints)
+    .where(sql`${ozonPickupPoints.isActive} = true`)
+    .orderBy(asc(distanceKm))
+    .limit(limit);
 }
 
-type DetailsEntry = { point: PickupPoint | null; expiresAt: number };
-const details = new Map<string, DetailsEntry>();
+type PointMeta = Partial<{
+  type: unknown;
+  description: unknown;
+  addressDetails: unknown;
+  holidays: unknown;
+  images: unknown;
+  rating: unknown;
+  storageDays: unknown;
+}>;
+
+function metaString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
+/** Восстанавливает форму point/info из строки локального кэша. */
+export function normalizeDbPickupPoint(
+  row: OzonPickupPoint,
+): PickupPoint | null {
+  const mapPointId = Number(row.id);
+  if (!Number.isSafeInteger(mapPointId) || mapPointId <= 0) return null;
+  const meta = (row.meta ?? {}) as PointMeta;
+  const details = (meta.addressDetails ?? {}) as Partial<
+    Record<"city" | "region" | "street" | "house", unknown>
+  >;
+  const addressDetails = {
+    city: metaString(details.city) ?? row.city ?? undefined,
+    region: metaString(details.region),
+    street: metaString(details.street),
+    house: metaString(details.house),
+  };
+  const info: OzonPointInfo = {
+    enabled: row.isActive,
+    delivery_method: {
+      map_point_id: mapPointId,
+      address: row.address,
+      address_details: Object.values(addressDetails).some(Boolean)
+        ? addressDetails
+        : undefined,
+      coordinates: { lat: row.lat, long: row.lon },
+      delivery_type:
+        typeof meta.type === "string" ? { name: meta.type } : undefined,
+      description:
+        typeof meta.description === "string" ? meta.description : undefined,
+      holidays: meta.holidays as OzonPointInfo["delivery_method"]["holidays"],
+      images: meta.images as OzonPointInfo["delivery_method"]["images"],
+      name: row.name,
+      pvz_rating: typeof meta.rating === "number" ? meta.rating : undefined,
+      storage_period:
+        typeof meta.storageDays === "number" ? meta.storageDays : undefined,
+      working_hours:
+        row.workingHours as OzonPointInfo["delivery_method"]["working_hours"],
+    },
+  };
+  return normalizePointInfo(info);
+}
 
 /**
- * Подробности пунктов с кэшем по каждому id. `null` в кэше означает,
- * что Ozon вернул пункт выключенным — повторно его не запрашиваем.
+ * Подробности пунктов из локального кэша. `unavailable` — id, которых нет
+ * в кэше или которые синхронизация уже пометила закрытыми.
  */
 export async function getCachedPickupPointsInfo(
   ids: string[],
 ): Promise<{ points: PickupPoint[]; unavailable: string[] }> {
-  const { byId } = await loadLocations();
-  const now = Date.now();
-  for (const [id, entry] of details) {
-    if (entry.expiresAt + STALE_GRACE_MS <= now || !byId.has(id)) {
-      details.delete(id);
-    }
-  }
-  const isFresh = (id: string) => (details.get(id)?.expiresAt ?? 0) > now;
-  const missing = ids.filter((id) => byId.has(id) && !isFresh(id));
-
-  if (missing.length > 0) {
-    try {
-      const fetched = await getPickupPointsInfo(missing, byId);
-      const expiresAt = Date.now() + DETAILS_TTL_MS;
-      for (const point of fetched.points) {
-        if (!byId.has(point.id)) continue;
-        details.set(point.id, { point, expiresAt });
-      }
-      for (const id of fetched.unavailable) {
-        if (!byId.has(id)) continue;
-        details.set(id, { point: null, expiresAt });
-      }
-    } catch (error) {
-      // Запасной вариант — только если устаревшие данные есть по всем пунктам
-      if (!missing.every((id) => details.has(id))) throw error;
-      console.warn(
-        "[pickup-points] Ozon не отдал адреса пунктов, берём прошлые:",
-        error,
-      );
-    }
-  }
+  const uniqueIds = [...new Set(ids)];
+  if (uniqueIds.length === 0) return { points: [], unavailable: [] };
+  const rows = await db
+    .select()
+    .from(ozonPickupPoints)
+    .where(inArray(ozonPickupPoints.id, uniqueIds));
+  const byId = new Map(rows.map((row) => [row.id, row]));
 
   const points: PickupPoint[] = [];
   const unavailable: string[] = [];
-  for (const id of ids) {
-    const point = byId.has(id) ? details.get(id)?.point : null;
+  for (const id of uniqueIds) {
+    const row = byId.get(id);
+    const point = row?.isActive ? normalizeDbPickupPoint(row) : null;
     if (point) points.push(point);
     else unavailable.push(id);
   }
