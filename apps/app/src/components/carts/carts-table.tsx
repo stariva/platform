@@ -68,7 +68,7 @@ export function CartsTable({ rows }: { rows: CartRow[] }) {
             const rest = row.items.length - SHOWN_ITEMS;
             return (
               <TableRow key={row.cartId}>
-                <TableCell className="max-w-[420px] whitespace-normal">
+                <TableCell className="max-w-105 whitespace-normal">
                   <Link
                     href={`/carts/${row.cartId}`}
                     className="block text-sm hover:underline"

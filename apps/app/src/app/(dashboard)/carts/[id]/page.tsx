@@ -235,7 +235,7 @@ export default async function CartPage({
                         ))}
                       </ul>
                     </TableCell>
-                    <TableCell className="max-w-[240px] align-top">
+                    <TableCell className="max-w-60 align-top">
                       <CartSourceBlock source={event.source} />
                     </TableCell>
                     <TableCell className="text-muted-foreground align-top text-xs">
