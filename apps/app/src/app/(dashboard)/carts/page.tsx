@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 const PAGE_SIZE = 50;
 
 const querySchema = z.string().trim().max(100);
-const statusSchema = z.enum(["with_items", "ordered"]);
+const statusSchema = z.enum(["with_items", "ordered", "with_contacts"]);
 const pageSchema = z.coerce
   .number()
   .finite()
@@ -118,6 +118,12 @@ export default async function CartsPage({
             active={filters.status === "ordered"}
           >
             Оформили заказ · {summary.ordered}
+          </FilterLink>
+          <FilterLink
+            href={pageHref({ status: "with_contacts", query: filters.query })}
+            active={filters.status === "with_contacts"}
+          >
+            Оставили контакты · {summary.withContacts}
           </FilterLink>
         </div>
 

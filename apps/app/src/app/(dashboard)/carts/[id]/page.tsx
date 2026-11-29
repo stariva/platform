@@ -152,6 +152,73 @@ export default async function CartPage({
           </CardContent>
         </Card>
 
+        {cart.lead && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                Оформление заказа
+                {cart.lead.orderId ? " · заказ создан" : " · не закончено"}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-1 text-sm">
+              <div>
+                {cart.lead.contactName}, {cart.lead.contactPhone}
+                {cart.lead.contactEmail && `, ${cart.lead.contactEmail}`}
+              </div>
+              {cart.lead.delivery?.address && (
+                <div className="text-muted-foreground">
+                  Доставка: {cart.lead.delivery.pointTitle ?? "пункт выдачи"},{" "}
+                  {cart.lead.delivery.address}
+                  {cart.lead.delivery.cost !== undefined &&
+                    ` · ${rubles.format(cart.lead.delivery.cost / 100)}`}
+                </div>
+              )}
+              {cart.lead.comment && (
+                <div className="text-muted-foreground">
+                  Комментарий: {cart.lead.comment}
+                </div>
+              )}
+              {cart.lead.items.length > 0 && (
+                <ul className="space-y-1 pt-1">
+                  {cart.lead.items.map((item) => (
+                    <li
+                      key={`${item.fulfillmentType}:${item.productSlug}:${optionsLabel(item.options) ?? ""}`}
+                      className="flex justify-between gap-3"
+                    >
+                      <a
+                        href={productSiteUrl(item.productSlug)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="hover:underline"
+                      >
+                        {item.name}
+                        {item.options && (
+                          <span className="text-muted-foreground">
+                            {" "}
+                            · {optionsLabel(item.options)}
+                          </span>
+                        )}
+                      </a>
+                      <span className="text-right tabular-nums">
+                        {item.quantity} × {rubles.format(item.price / 100)}
+                      </span>
+                    </li>
+                  ))}
+                  <li className="text-muted-foreground flex justify-between gap-3">
+                    <span>Итого товары</span>
+                    <span className="tabular-nums">
+                      {rubles.format(cartTotal(cart.lead.items) / 100)}
+                    </span>
+                  </li>
+                </ul>
+              )}
+              <div className="text-muted-foreground text-xs">
+                Снимок от {dateTime.format(cart.lead.updatedAt)} (МСК)
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {cart.orders.length > 0 && (
           <Card>
             <CardHeader>
@@ -235,7 +302,7 @@ export default async function CartPage({
                         ))}
                       </ul>
                     </TableCell>
-                    <TableCell className="max-w-[240px] align-top">
+                    <TableCell className="max-w-60 align-top">
                       <CartSourceBlock source={event.source} />
                     </TableCell>
                     <TableCell className="text-muted-foreground align-top text-xs">

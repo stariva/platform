@@ -1,11 +1,12 @@
 import { ORPCError } from "@orpc/server";
-import { cartEvents, eq } from "@stariva/db";
+import { cartEvents, checkoutLeads, eq } from "@stariva/db";
 import { z } from "zod";
 
 import { adminProcedure } from "../../../orpc";
 
 /**
- * Удаляет корзину целиком: все её события. Нужно для тестов, мусора и чужих
+ * Удаляет корзину целиком: все её события и черновик чекаута с контактами.
+ * Нужно для тестов, мусора и чужих
  * заходов. Сами заказы не трогаются. Корзина живёт в браузере посетителя — ему
  * удаление не видно; если он снова что-то положит, корзина появится в списке
  * заново, но уже с чистой историей.
@@ -18,6 +19,10 @@ import { adminProcedure } from "../../../orpc";
 export const remove = adminProcedure
   .input(z.object({ id: z.string().min(1).max(64) }))
   .handler(async ({ context, input }) => {
+    // Черновик чекаута — тоже персональные данные этого браузера, чистим вместе
+    await context.db
+      .delete(checkoutLeads)
+      .where(eq(checkoutLeads.cartId, input.id));
     const removed = await context.db
       .delete(cartEvents)
       .where(eq(cartEvents.cartId, input.id))

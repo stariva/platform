@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { cartEvents, count, eq } from "@stariva/db";
+import { cartEvents, checkoutLeads, count, eq } from "@stariva/db";
 import { z } from "zod";
 
 import { adminProcedure } from "../../../orpc";
@@ -11,7 +11,9 @@ import { adminProcedure } from "../../../orpc";
  * ему удаление не видно.
  *
  * Возвращает, сколько событий осталось у корзины: если 0, корзина пропала из
- * списка и её карточка больше не открывается.
+ * списка и её карточка больше не открывается — поэтому вместе с последним
+ * событием удаляется и черновик чекаута с контактами, иначе до него из
+ * админки уже не добраться.
  *
  * @example client.admin.carts.removeEvent({ id: "evt_123" })
  */
@@ -30,10 +32,16 @@ export const removeEvent = adminProcedure
         .select({ value: count() })
         .from(cartEvents)
         .where(eq(cartEvents.cartId, removed.cartId));
+      const remaining = left?.value ?? 0;
+      if (remaining === 0) {
+        await tx
+          .delete(checkoutLeads)
+          .where(eq(checkoutLeads.cartId, removed.cartId));
+      }
       return {
         id: removed.id,
         cartId: removed.cartId,
-        remaining: left?.value ?? 0,
+        remaining,
       };
     }),
   );
