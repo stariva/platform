@@ -7,7 +7,7 @@ import {
   sendEmail,
   wasEmailSent,
 } from "@stariva/emails";
-import { and, desc, eq, gte, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
 import { fetchPayment } from "@/lib/payments/status";
 import { siteUrl } from "@/lib/workshops/notifications";
 import { isPaymentOverdue } from "./made-to-order-flow";
@@ -27,6 +27,55 @@ import {
 type ProductOrder = NonNullable<
   Awaited<ReturnType<typeof getProductOrderById>>
 >;
+
+/** Оплата уже записана, даже если уведомление мастеру не удалось. */
+async function retryDepositNotifications(): Promise<number> {
+  const deposits = await db
+    .select({
+      id: productOrderPayments.id,
+      orderId: productOrderPayments.orderId,
+      providerId: productOrderPayments.yookassaPaymentId,
+    })
+    .from(productOrderPayments)
+    .innerJoin(
+      productOrders,
+      eq(productOrders.id, productOrderPayments.orderId),
+    )
+    .where(
+      and(
+        eq(productOrders.kind, "made_to_order"),
+        sql`${productOrders.depositAmount} = ${productOrders.amountTotal}`,
+        sql`${productOrders.depositAmount} > 0`,
+        eq(productOrderPayments.type, "deposit"),
+        eq(productOrderPayments.status, "succeeded"),
+        isNull(productOrderPayments.staffNotifiedAt),
+        isNotNull(productOrderPayments.yookassaPaymentId),
+      ),
+    );
+
+  let failed = 0;
+  for (const { id, orderId, providerId } of deposits) {
+    if (!providerId) continue;
+    try {
+      const payment = await fetchPayment(providerId);
+      if (
+        payment?.status !== "succeeded" ||
+        !payment.paid ||
+        payment.metadata?.orderPaymentId !== id
+      ) {
+        throw new Error("deposit_payment_not_confirmed");
+      }
+      await applyProductOrderPayment(orderId, payment);
+    } catch (error) {
+      failed++;
+      logger.error("product_order.deposit_notification_retry.failed", error, {
+        orderId,
+        orderPaymentId: id,
+      });
+    }
+  }
+  return failed;
+}
 
 /** Заказы с мгновенной полной оплатой, созданные за окно напоминаний. */
 async function loadCandidates(now: Date): Promise<ProductUnpaidCandidate[]> {
@@ -123,6 +172,8 @@ async function deliver(
   const covers = await getProductCoverImages(
     items.map((item) => item.productSlug),
   );
+  if (isPaymentOverdue(order)) return false;
+
   await sendEmail({
     idempotencyKey,
     to: [candidate.contactEmail],
@@ -149,6 +200,8 @@ async function deliver(
  * Повторы воркера безопасны — отправленное отсекается ключом идемпотентности.
  */
 export async function runProductUnpaidOrderSweep(now = new Date()) {
+  // Оплаченный заказ больше не ждёт депозит и может выйти из окна напоминаний.
+  let failed = await retryDepositNotifications();
   const candidates = await loadCandidates(now);
   const due = dueProductUnpaidReminders(candidates, now);
   const byId = new Map(
@@ -156,7 +209,6 @@ export async function runProductUnpaidOrderSweep(now = new Date()) {
   );
 
   let delivered = 0;
-  let failed = 0;
   for (const { id } of due) {
     const candidate = byId.get(id);
     if (!candidate) continue;

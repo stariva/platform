@@ -1,4 +1,4 @@
-import { expect, mock, test } from "bun:test";
+import { expect, mock, setSystemTime, test } from "bun:test";
 import type { Payment } from "../payments/payment";
 
 // Интеграция с реальной тестовой БД: sweep сам читает заказы и платежи,
@@ -22,6 +22,7 @@ test.skipIf(!process.env.NOTIFICATION_TEST_DATABASE_URL)(
     mock.module("@stariva/emails", () => ({
       ...emails,
       sendEmail,
+      sendOrderStatusEmail: async () => {},
       wasEmailSent,
     }));
     mock.module("@/lib/workshops/notifications", () => ({
@@ -35,11 +36,12 @@ test.skipIf(!process.env.NOTIFICATION_TEST_DATABASE_URL)(
       return payment ?? null;
     });
     mock.module("@/lib/payments/yookassa", () => ({ getPayment }));
-    mock.module("@/lib/commerce/order-notifications", () => ({
-      notifyCustomer: async () => {},
-      notifyMadeToOrderPayment: async () => {},
-      notifyOrderPaid: async () => {},
-      notifyOzonOrderFailed: async () => {},
+    const deliverNotification = mock(async () => true);
+    mock.module("@/lib/custom-order/delivery", () => ({
+      deliverNotification,
+    }));
+    mock.module("@/lib/custom-order/inbox", () => ({
+      notificationConfigured: () => true,
     }));
     mock.module("@/lib/npd/issue", () => ({
       issueNpdReceipt: async () => {},
@@ -131,6 +133,7 @@ test.skipIf(!process.env.NOTIFICATION_TEST_DATABASE_URL)(
       ...overrides,
     });
 
+    setSystemTime(now);
     try {
       // Отменённый в ЮKassa платёж: сначала догоняем статус в базе, затем пишем.
       const canceled = await addOrder();
@@ -164,7 +167,7 @@ test.skipIf(!process.env.NOTIFICATION_TEST_DATABASE_URL)(
       expect(sendEmail).not.toHaveBeenCalled();
 
       // Потерянный webhook об оплате: перед письмом сверяемся с провайдером,
-      // применяем успех и ничего не отправляем.
+      // применяем успех и не отправляем покупателю напоминание.
       const paid = await addOrder();
       if (!paid.providerId) throw new Error("expected provider id");
       payments.set(
@@ -175,11 +178,13 @@ test.skipIf(!process.env.NOTIFICATION_TEST_DATABASE_URL)(
         }),
       );
       sendEmail.mockClear();
+      deliverNotification.mockResolvedValueOnce(false);
       expect(await runProductUnpaidOrderSweep(now)).toMatchObject({
         delivered: 0,
-        failed: 0,
+        failed: 1,
       });
       expect(sendEmail).not.toHaveBeenCalled();
+      expect(deliverNotification).toHaveBeenCalledTimes(1);
       expect(
         (
           await db
@@ -188,6 +193,58 @@ test.skipIf(!process.env.NOTIFICATION_TEST_DATABASE_URL)(
             .where(eq(productOrders.id, paid.orderId))
         )[0]?.status,
       ).toBe("in_production");
+
+      const readPaidPayment = async () =>
+        (
+          await db
+            .select()
+            .from(productOrderPayments)
+            .where(eq(productOrderPayments.id, paid.rowId))
+        )[0];
+      expect(await readPaidPayment()).toMatchObject({
+        status: "succeeded",
+        staffNotifiedAt: null,
+      });
+
+      // Заказ больше не ждёт оплату и вышел из окна писем, но sweep
+      // всё равно повторяет уведомление мастеру без вебхука.
+      const later = new Date(now.getTime() + 25 * 3600_000);
+      setSystemTime(later);
+      expect(await runProductUnpaidOrderSweep(later)).toEqual({
+        checked: 0,
+        delivered: 0,
+        failed: 0,
+      });
+      expect(deliverNotification).toHaveBeenCalledTimes(2);
+      expect((await readPaidPayment())?.staffNotifiedAt).toBeInstanceOf(Date);
+      await runProductUnpaidOrderSweep(later);
+      expect(deliverNotification).toHaveBeenCalledTimes(2);
+      expect(sendEmail).not.toHaveBeenCalled();
+      setSystemTime(now);
+
+      // Срок истекает после сверки оплаты, но до отправки письма.
+      const deadline = new Date(now.getTime() + 60_000);
+      const expiring = await addOrder(
+        { paymentDueAt: deadline },
+        { status: "canceled" },
+      );
+      const expiringKey = `product-order:${expiring.orderId}:unpaid:email`;
+      wasEmailSent.mockImplementation(async (key) => {
+        if (key === expiringKey) {
+          setSystemTime(new Date(deadline.getTime() + 1));
+        }
+        return sentKeys.has(key);
+      });
+      expect(await runProductUnpaidOrderSweep(now)).toMatchObject({
+        delivered: 0,
+        failed: 0,
+      });
+      expect(wasEmailSent).toHaveBeenCalledWith(expiringKey);
+      expect(sendEmail).not.toHaveBeenCalled();
+      await db
+        .delete(productOrders)
+        .where(eq(productOrders.id, expiring.orderId));
+      setSystemTime(now);
 
       // Платёж так и не дошёл до провайдера — это сбой оформления, а не
       // брошенная оплата; напоминанием его не маскируем.
@@ -200,6 +257,7 @@ test.skipIf(!process.env.NOTIFICATION_TEST_DATABASE_URL)(
       });
       expect(sendEmail).not.toHaveBeenCalled();
     } finally {
+      setSystemTime();
       if (orderIds.length > 0) {
         await db
           .delete(productOrders)
