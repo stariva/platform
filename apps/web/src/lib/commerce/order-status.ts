@@ -22,7 +22,7 @@ export const productOrderStatusLabels: Record<string, string> = {
   shipped: "В пути",
   delivered: "Доставлен",
   requested: "Заявка отправлена",
-  awaiting_deposit: "Ждёт предоплату",
+  awaiting_deposit: "Ждёт оплату",
   in_production: "Изготавливается",
   awaiting_balance: "Готово · ждёт доплату",
   ready_to_ship: "Оплачен · готовим отправку",
@@ -66,7 +66,11 @@ export const madeToOrderHints: Record<string, string> = {
 export function madeToOrderHint(
   status: string,
   deliveryQuoteNeeded: boolean,
+  fullyPrepaid = false,
 ): string | undefined {
+  if (status === "awaiting_deposit" && fullyPrepaid) {
+    return "Заказ ждёт полной оплаты. После неё мастер начнёт изготовление; доставка уже включена, доплаты не будет.";
+  }
   if (status === "awaiting_balance" && deliveryQuoteNeeded) {
     return "Изделие готово! Выберите пункт выдачи Ozon: сайт сразу посчитает доставку, и вы сможете внести доплату — мастер отправит заказ.";
   }

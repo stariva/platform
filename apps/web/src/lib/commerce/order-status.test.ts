@@ -29,6 +29,13 @@ test("the deposit hint never asks for a pickup point, the finished product does 
   );
 });
 
+test("the instant order deposit hint describes full payment without a later balance", () => {
+  const hint = madeToOrderHint("awaiting_deposit", false, true) ?? "";
+  assert.match(hint, /полной оплаты/);
+  assert.match(hint, /доплаты не будет/);
+  assert.doesNotMatch(hint, /предоплату 50%/);
+});
+
 const returned = (
   kind: "stock" | "made_to_order",
   status: string,

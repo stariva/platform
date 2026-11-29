@@ -85,6 +85,14 @@ function copy(props: StarivaOrderEmailProps) {
         button: "Открыть заказ",
       };
     case "awaiting_deposit":
+      if (fullPrepayment) {
+        return {
+          subject: `Заказ ${no} ждёт оплаты`,
+          heading: "Заказ ждёт оплаты",
+          intro: `Заказ оформлен. Оплатите ${rubles(props.amountTotal)}${due} — после оплаты мастер начнёт изготовление. Доставка уже входит в сумму, доплата не понадобится.`,
+          button: "Оплатить заказ",
+        };
+      }
       return {
         subject: `Заказ ${no} согласован: внесите предоплату`,
         heading: "Заказ согласован",
@@ -212,10 +220,17 @@ function facts(props: StarivaOrderEmailProps): [string, string][] {
       }
       break;
     case "awaiting_deposit":
-      rows.push(["Стоимость заказа", rubles(props.amountTotal)]);
-      rows.push(["Предоплата", rubles(props.depositAmount ?? 0)]);
-      if (props.amountDelivery === 0) {
-        rows.push(["Доставка", "посчитаем, когда изделие будет готово"]);
+      if (fullPrepayment) {
+        rows.push(["К оплате", rubles(props.amountTotal)]);
+        if (props.amountDelivery > 0) {
+          rows.push(["В том числе доставка", rubles(props.amountDelivery)]);
+        }
+      } else {
+        rows.push(["Стоимость заказа", rubles(props.amountTotal)]);
+        rows.push(["Предоплата", rubles(props.depositAmount ?? 0)]);
+        if (props.amountDelivery === 0) {
+          rows.push(["Доставка", "посчитаем, когда изделие будет готово"]);
+        }
       }
       if (props.leadTime) rows.push(["Срок изготовления", props.leadTime]);
       break;

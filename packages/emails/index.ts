@@ -3,6 +3,7 @@ import ResetPasswordEmail from "./emails/reset-password";
 import StarivaChangeEmailEmail from "./emails/stariva-change-email";
 import StarivaMagicLinkEmail from "./emails/stariva-magic-link";
 import StarivaOrderEmail from "./emails/stariva-order";
+import StarivaOrderUnpaidEmail from "./emails/stariva-order-unpaid";
 import StarivaReceiptEmail from "./emails/stariva-receipt";
 import StarivaResetPasswordEmail from "./emails/stariva-reset-password";
 import StarivaSignInCodeEmail from "./emails/stariva-sign-in-code";
@@ -42,6 +43,11 @@ export {
   type StarivaOrderEmailProps,
 } from "./emails/stariva-order";
 export {
+  orderUnpaidEmailSubject,
+  type StarivaOrderUnpaidEmailItem,
+  type StarivaOrderUnpaidEmailProps,
+} from "./emails/stariva-order-unpaid";
+export {
   type StarivaSignInCodeEmailProps,
   signInCodeSubject,
 } from "./emails/stariva-sign-in-code";
@@ -54,6 +60,7 @@ export {
   workshopUnpaidEmailSubject,
 } from "./emails/stariva-workshop-unpaid";
 export { sendKitAccessEmail } from "./kit-access";
+export { wasEmailSent } from "./log";
 export { sendOrderStatusEmail } from "./order";
 export type { OrderEmailOrder } from "./order-email";
 export {
@@ -70,6 +77,7 @@ export {
   StarivaChangeEmailEmail,
   StarivaMagicLinkEmail,
   StarivaOrderEmail,
+  StarivaOrderUnpaidEmail,
   StarivaReceiptEmail,
   StarivaResetPasswordEmail,
   StarivaSignInCodeEmail,

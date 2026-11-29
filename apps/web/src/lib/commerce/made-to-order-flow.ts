@@ -43,6 +43,17 @@ export function madeToOrderStageAmount(
     : order.amountTotal - order.depositAmount;
 }
 
+/** Название этапа для платежа в ЮKassa: полная оплата instant-заказа — не предоплата. */
+export function madeToOrderPaymentDescription(
+  order: Pick<OrderRow, "amountTotal" | "depositAmount">,
+  type: MadeToOrderPaymentType,
+): string {
+  if (type === "deposit") {
+    return isFullyPrepaidMadeToOrder(order) ? "Оплата" : "Предоплата";
+  }
+  return "Доплата";
+}
+
 /** Ждёт ли заказ оплату, срок которой уже вышел, — тогда платить можно только после продления мастером. */
 export function isPaymentOverdue(
   order: Pick<OrderRow, "status" | "paymentDueAt">,
