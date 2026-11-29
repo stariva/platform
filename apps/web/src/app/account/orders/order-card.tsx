@@ -19,8 +19,13 @@ const MAX_TILES = 4;
 /** Главное действие по заказу: то, ради чего покупатель сюда пришёл. */
 function primaryAction(order: AccountOrder) {
   if (order.paymentStep) {
+    const fullPayment =
+      order.paymentStep.type === "deposit" &&
+      order.paymentStep.amount === order.amountTotal;
     return {
-      label: `Оплатить ${order.paymentStep.type === "deposit" ? "предоплату" : "доплату"}`,
+      label: fullPayment
+        ? "Оплатить"
+        : `Оплатить ${order.paymentStep.type === "deposit" ? "предоплату" : "доплату"}`,
       href: `/account/orders/${order.id}`,
     };
   }
@@ -115,11 +120,12 @@ export function OrderCard({ order }: { order: AccountOrder }) {
       <footer className="flex flex-wrap items-center justify-between gap-3 px-5 pb-4">
         <p className="font-serif text-lg text-espresso tabular-nums">
           {money(order.paymentStep?.amount ?? order.amountTotal)}
-          {order.paymentStep && (
-            <span className="ml-2 font-sans text-xs text-taupe">
-              к оплате из {money(order.amountTotal)}
-            </span>
-          )}
+          {order.paymentStep &&
+            order.paymentStep.amount !== order.amountTotal && (
+              <span className="ml-2 font-sans text-xs text-taupe">
+                к оплате из {money(order.amountTotal)}
+              </span>
+            )}
         </p>
         <div className="relative z-10 flex items-center gap-2">
           {action && (

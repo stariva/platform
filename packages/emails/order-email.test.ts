@@ -51,6 +51,18 @@ test("the deposit letter does not ask for a pickup point", () => {
   expect(email?.props.status).toBe("awaiting_deposit");
 });
 
+test("a fully prepaid order waiting for payment does not mention a 50% deposit", async () => {
+  const email = send({ depositAmount: order.amountTotal });
+  if (!email) throw new Error("expected an email");
+  expect(email.subject).toBe("Заказ №1042 ждёт оплаты — Stariva");
+  const html = await render(StarivaOrderEmail(email.props));
+  expect(html).toContain("Заказ ждёт оплаты");
+  expect(html).toContain("доплата не понадобится");
+  expect(html).toContain("К оплате");
+  expect(html).not.toContain("предоплату 50%");
+  expect(html).not.toContain("Внесите предоплату");
+});
+
 test("a fully prepaid order in production does not mention a deposit or a later balance", async () => {
   const email = send({
     status: "in_production",

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   isDeliveryQuoteRequiredToPay,
   isPaymentOverdue,
+  madeToOrderPaymentDescription,
   madeToOrderPaymentStep,
   madeToOrderReceiptLines,
   needsDeliveryQuote,
@@ -64,6 +65,21 @@ test("an approved order asks for the fixed deposit", () => {
     type: "deposit",
     amount: 400000,
   });
+});
+
+test("a full prepayment is named payment, not deposit, in YooKassa", () => {
+  assert.equal(
+    madeToOrderPaymentDescription(approved, "deposit"),
+    "Предоплата",
+  );
+  assert.equal(
+    madeToOrderPaymentDescription(
+      { ...approved, depositAmount: approved.amountTotal },
+      "deposit",
+    ),
+    "Оплата",
+  );
+  assert.equal(madeToOrderPaymentDescription(approved, "balance"), "Доплата");
 });
 
 test("a finished order asks for the rest including delivery", () => {

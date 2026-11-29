@@ -53,6 +53,11 @@ const suites: Suite[] = [
     database: "stariva_notification_test",
   },
   {
+    file: "apps/web/src/lib/commerce/product-unpaid-reminder.integration.test.ts",
+    env: "NOTIFICATION_TEST_DATABASE_URL",
+    database: "stariva_notification_test",
+  },
+  {
     file: "apps/web/src/lib/npd/issue.integration.test.ts",
     env: "NPD_TEST_DATABASE_URL",
     database: "stariva_npd_test",

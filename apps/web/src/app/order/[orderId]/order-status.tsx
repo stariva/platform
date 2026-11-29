@@ -19,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { trackPaidOrder } from "@/lib/analytics";
+import { isFullyPrepaidMadeToOrder } from "@/lib/commerce/made-to-order-flow";
 import { describeMadeToOrderOptions } from "@/lib/commerce/made-to-order-options";
 import { recallOrderPhone } from "@/lib/commerce/order-phone";
 import {
@@ -259,7 +260,11 @@ function OrderCard({
   const hint =
     order.status === "declined"
       ? `Мастер не сможет выполнить этот заказ${order.declineReason ? `: ${order.declineReason}` : "."}`
-      : madeToOrderHint(order.status, order.deliveryQuoteNeeded);
+      : madeToOrderHint(
+          order.status,
+          order.deliveryQuoteNeeded,
+          isFullyPrepaidMadeToOrder(order),
+        );
   const cover = receipt ? order.items.find((item) => item.image) : undefined;
   // Единственное изделие уже на большом фото — миниатюра ни к чему
   const thumbnails = !(cover && order.items.length === 1);

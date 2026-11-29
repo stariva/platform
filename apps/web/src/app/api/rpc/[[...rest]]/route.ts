@@ -30,6 +30,7 @@ import { checkoutServices } from "@/lib/commerce/checkout-services";
 import { sweepMadeToOrderDeliveries } from "@/lib/commerce/made-to-order-shipment";
 import { notifyStaffAlert } from "@/lib/commerce/order-notifications";
 import { orderServices } from "@/lib/commerce/order-services";
+import { runProductUnpaidOrderSweep } from "@/lib/commerce/product-unpaid-reminder";
 import {
   dispatchRequest,
   notificationConfigured,
@@ -83,15 +84,16 @@ const services: WebServices = {
     return Boolean(notice);
   },
   issueBoostyReceipt: issueBoostyOrderReceipt,
-  // Один крон воркера на все письма по мастер-классам: покупка, старт и
-  // «оплата не завершилась». Заодно дошлёт рассылки из админки
+  // Один крон воркера на напоминания о покупках: мастер-классы и товарные
+  // заказы с незавершённой оплатой. Заодно дошлёт рассылки из админки
   async runWorkshopReminderSweep() {
     const now = new Date();
-    let results: Awaited<ReturnType<typeof runUnpaidOrderSweep>>[];
+    let results: { checked: number; delivered: number; failed: number }[];
     try {
       results = [
         await runWorkshopReminderSweep(now),
         await runUnpaidOrderSweep(now),
+        await runProductUnpaidOrderSweep(now),
       ];
     } catch (error) {
       // Рассылки дошлём и при сбое напоминаний; наружу — ошибка напоминаний

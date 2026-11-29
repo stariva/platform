@@ -12,6 +12,7 @@ import { ContactMasterButton } from "@/components/stariva/contact-master";
 import { Button } from "@/components/ui/button";
 import type { AccountOrder, AccountReceipt } from "@/lib/account/orders";
 import {
+  isFullyPrepaidMadeToOrder,
   isPaymentOverdue,
   needsDeliveryQuote,
 } from "@/lib/commerce/made-to-order-flow";
@@ -253,6 +254,7 @@ export async function ProductOrderView({
   const progress = orderProgress(view.kind, order.status);
   const canEditDetails = madeToOrder && order.status === "requested";
   const quoteNeeded = needsDeliveryQuote(order);
+  const fullyPrepaid = isFullyPrepaidMadeToOrder(order);
   const [postings, measurementFields] = await Promise.all([
     // Посылка под заказ идёт через Delivery API, Seller API её статусы не знает
     madeToOrder ? [] : getPostingStatuses(order.ozonPostingNumbers),
@@ -268,7 +270,7 @@ export async function ProductOrderView({
     order.status === "declined"
       ? `Мастер не сможет выполнить этот заказ${order.declineReason ? `: ${order.declineReason}` : "."}`
       : madeToOrder
-        ? madeToOrderHint(order.status, quoteNeeded)
+        ? madeToOrderHint(order.status, quoteNeeded, fullyPrepaid)
         : stockOrderHints[order.status];
   const awaitingPayment =
     view.paymentStep !== null || order.status === "pending";
@@ -311,8 +313,10 @@ export async function ProductOrderView({
                     <a href="#payment">
                       Оплатить{" "}
                       {view.paymentStep.type === "deposit"
-                        ? "предоплату"
-                        : "доплату"}{" "}
+                        ? fullyPrepaid
+                          ? ""
+                          : "предоплату "
+                        : "доплату "}
                       {money(view.paymentStep.amount)}
                     </a>
                   )}

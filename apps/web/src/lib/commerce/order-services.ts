@@ -9,6 +9,7 @@ import { phonesMatch } from "@/lib/phone";
 import {
   isDeliveryQuoteRequiredToPay,
   isPaymentOverdue,
+  madeToOrderPaymentDescription,
   madeToOrderPaymentStep,
   needsDeliveryQuote,
 } from "./made-to-order-flow";
@@ -34,11 +35,6 @@ import {
 type ProductOrderRow = NonNullable<
   Awaited<ReturnType<typeof getProductOrderById>>
 >;
-
-const STAGE_DESCRIPTIONS = {
-  deposit: "Предоплата",
-  balance: "Доплата",
-} as const;
 
 /** Адрес сайта для ссылки возврата с оплаты: из окружения, иначе из запроса. */
 export function siteUrl(headers: Headers): string {
@@ -237,7 +233,7 @@ export const orderServices: OrderServices = {
     try {
       const payment = await createPayment({
         amountKopecks: step.amount,
-        description: `${STAGE_DESCRIPTIONS[step.type]} по заказу Stariva №${order.number}`,
+        description: `${madeToOrderPaymentDescription(order, step.type)} по заказу Stariva №${order.number}`,
         returnUrl:
           returnTo === "account"
             ? `${siteUrl(headers)}/account/orders/${orderId}?payment=success`
