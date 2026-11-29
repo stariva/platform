@@ -51,12 +51,12 @@ export function NewYearHeroMedia() {
       <div className={cn(tile, "w-[64vw]")}>
         <Image
           src="/images/new-year/examples-closeup.webp"
-          alt="Петух и резной наличник крупным планом на деревянной поверхности — виден двухцветный рельеф слоёв"
+          alt="Петух и резной наличник крупным планом на деревянной поверхности — виден двухцветный узор"
           fill
           sizes="(max-width: 1023px) 64vw, 530px"
           className="object-cover object-[50%_28%]"
         />
-        <Caption>Вплавленный рельеф</Caption>
+        <Caption>Узоры крупным планом</Caption>
       </div>
       <div className={cn(tile, "w-[50vw]")}>
         <Image
