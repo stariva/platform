@@ -57,20 +57,20 @@ const REQUEST_TIMEOUT_MS = 30_000;
 // Покупатель ждёт ответа на странице оформления — отвечаем быстро и отказом
 const INTERACTIVE_TIMEOUT_MS = 8_000;
 const POINT_LIST_TIMEOUT_MS = 60_000;
+const postamatSplitSchema = z.object({
+  delivery_method: z.object({ delivery_type: z.literal("POSTAMAT") }),
+});
 // Сплит, который Ozon не может доставить, приходит без способа доставки
 // и с warehouse_id = 0 — такие сплиты отбрасываются в checkout().
-const checkoutResponseSchema = z.object({
+const checkoutSplitsSchema = z.object({
   splits: z.array(
     z.object({
       commissions: z.object({ total: moneySchema }).nullable().optional(),
       delivery_method: z
         .object({
           id: positiveInteger,
-          delivery_type: z.enum(["COURIER", "PVZ", "POSTAMAT"]),
+          delivery_type: z.enum(["COURIER", "PVZ"]),
           unavailable_reason: z.string().optional(),
-          // У POSTAMAT поле может отсутствовать. Пустой массив позволит
-          // отклонить такой split как недоступный, а не считать ответ сбоем
-          // и подменять доставку бесплатной ручной.
           timeslots: z
             .array(
               z.object({
@@ -92,6 +92,16 @@ const checkoutResponseSchema = z.object({
     }),
   ),
 });
+// POSTAMAT означает отказ для всего заказа, даже если другие поля ответа
+// неполные. Разбираем комиссии и таймслоты только для остальных ответов.
+const checkoutResponseSchema = z
+  .object({ splits: z.array(z.unknown()) })
+  .transform((data) =>
+    data.splits.some((split) => postamatSplitSchema.safeParse(split).success)
+      ? null
+      : data,
+  )
+  .pipe(z.union([z.null(), checkoutSplitsSchema]));
 const createOrderResponseSchema = z.object({
   order_number: z.string().min(1),
   postings: z.array(z.string().min(1)),
@@ -360,11 +370,7 @@ export async function checkout(
   // Seller API формально возвращает POSTAMAT, но такой split не подходит
   // для /v2/order/create: у него нет обязательного таймслота. Не предлагаем
   // покупателю точку, доставку в которую нельзя корректно оформить.
-  if (
-    data.splits.some(
-      (split) => split.delivery_method?.delivery_type === "POSTAMAT",
-    )
-  ) {
+  if (data === null) {
     logger.warn("ozon_delivery.checkout.postamat_unsupported", {
       pointId:
         request.delivery.method === "pickup"

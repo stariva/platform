@@ -1,5 +1,9 @@
 import { expect, mock } from "bun:test";
 import { OzonDeliveryError } from "../../src/lib/ozon-delivery/errors";
+import type {
+  DeliveryCheckoutRequest,
+  DeliveryCheckoutResponse,
+} from "../../src/lib/ozon-delivery/types";
 
 const item = {
   productSlug: "elka",
@@ -92,20 +96,24 @@ mock.module("@/lib/campaign-attribution", () => ({
 }));
 mock.module("@/lib/visitor", () => ({ collectVisitor: async () => null }));
 mock.module("@/lib/ozon-delivery/auth", () => ({
+  getOzonDeliveryToken: async () => "fixture",
   isOzonDeliveryConfigured: () => true,
+  invalidateOzonDeliveryToken: () => {},
 }));
+const { checkout: checkoutWithOzon } = await import(
+  "../../src/lib/ozon-delivery/client"
+);
 const checkDeliveryAvailable = mock(async (_phone: string) => ({
   available: true,
 }));
 const checkout = mock(
   async (
-    _request: unknown,
-  ): Promise<{
-    available: boolean;
-    reason?: string;
-    deliveryPriceKopecks: number;
-    splits: never[];
-  }> => ({ available: true, deliveryPriceKopecks: 30_000, splits: [] }),
+    _request: DeliveryCheckoutRequest,
+  ): Promise<DeliveryCheckoutResponse> => ({
+    available: true,
+    deliveryPriceKopecks: 30_000,
+    splits: [],
+  }),
 );
 mock.module("@/lib/ozon-delivery/client", () => ({
   checkDeliveryAvailable,
@@ -124,11 +132,15 @@ mock.module("@/lib/ozon-business-delivery/client", () => ({
   quoteParcel,
 }));
 let cachedPointKind: "pvz" | "postamat" | null = null;
+let cacheReadFails = false;
 mock.module("@/lib/ozon-delivery/pickup-points-cache", () => ({
-  getCachedPickupPointsInfo: async () => ({
-    points: cachedPointKind ? [{ kind: cachedPointKind }] : [],
-    unavailable: [],
-  }),
+  getCachedPickupPointsInfo: async () => {
+    if (cacheReadFails) throw new Error("Cache unavailable");
+    return {
+      points: cachedPointKind ? [{ kind: cachedPointKind }] : [],
+      unavailable: [],
+    };
+  },
 }));
 const createPayment = mock(async (_input: { amountKopecks: number }) => ({
   id: "payment-1",
@@ -235,6 +247,43 @@ await test("create refuses a cached postamat without creating a payment", async 
     status: "delivery_unavailable",
   });
   expect(checkout).not.toHaveBeenCalled();
+  expect(createProductOrder).not.toHaveBeenCalled();
+  expect(createPayment).not.toHaveBeenCalled();
+});
+
+await test("quote and create refuse a postamat when the cache misses or fails", async () => {
+  globalThis.fetch = mock(async () =>
+    Response.json({
+      splits: [
+        {
+          delivery_schema: "FBS",
+          warehouse_id: 1,
+          commissions: { total: null },
+          items: [{ sku: item.ozonSku, quantity: 1 }],
+          delivery_method: { id: 1, delivery_type: "POSTAMAT" },
+        },
+      ],
+    }),
+  ) as unknown as typeof fetch;
+
+  for (const fails of [false, true]) {
+    cacheReadFails = fails;
+    checkout.mockImplementationOnce(checkoutWithOzon);
+    expect(await checkoutServices.quote(quoteInput)).toEqual({
+      status: "ok",
+      quote: {
+        available: false,
+        reason:
+          "Доставка в постаматы временно недоступна. Выберите пункт выдачи.",
+        deliveryPriceKopecks: 0,
+        shipments: [],
+      },
+    });
+    checkout.mockImplementationOnce(checkoutWithOzon);
+    expect(await checkoutServices.create(createInput)).toEqual({
+      status: "delivery_unavailable",
+    });
+  }
   expect(createProductOrder).not.toHaveBeenCalled();
   expect(createPayment).not.toHaveBeenCalled();
 });

@@ -11,6 +11,7 @@ for (const scenario of [
   "quote reports an Ozon refusal instead of going manual",
   "quote refuses a cached postamat without calling Ozon",
   "create refuses a cached postamat without creating a payment",
+  "quote and create refuse a postamat when the cache misses or fails",
   "create takes the order with manual delivery when Ozon is down",
   "create refuses to charge more delivery than the buyer saw",
   "create refuses to charge more for products than the buyer saw",
