@@ -13,7 +13,7 @@ export const NEW_YEAR_IMAGE = "/images/new-year/hero-russkaya-skazka-v2.webp";
 export const NEW_YEAR_CARD_IMAGE =
   "/images/new-year/category-russkaya-skazka.webp";
 export const NEW_YEAR_MATERIAL_COPY =
-  "Не бьются, как стекло — безопасны для детей и домашних животных. Тонкая рельефная фактура 3D-печати напоминает резную кость и вышивку крестиком.";
+  "Не бьются, как стекло, и не разлетаются на острые осколки. Тонкая рельефная фактура 3D-печати напоминает резную кость и вышивку крестиком.";
 
 /**
  * Посылка любой конфигурации новогоднего набора — по ней Ozon считает доставку
