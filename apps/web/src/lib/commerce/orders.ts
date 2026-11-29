@@ -36,6 +36,7 @@ import { CatalogItemsUnavailableError } from "./catalog";
 import { isElkaKitSlug } from "./elka-kit-bundle";
 import type { MadeToOrderPaymentType } from "./made-to-order-flow";
 import type { MadeToOrderOptions } from "./made-to-order-options";
+import { newYearSecondBoxDiscountKopecks } from "./new-year-second-box-offer";
 import { reservePromoCode } from "./promo-codes";
 
 export interface OrderLineInput {
@@ -244,16 +245,18 @@ export async function createInstantMadeToOrderOrder(
 
   instantOrdersDb ??= createDatabase("node");
   return instantOrdersDb.transaction(async (tx) => {
-    let amountDiscount = 0;
+    const automaticDiscount = newYearSecondBoxDiscountKopecks(input.items);
+    const promoBaseKopecks = amountProducts - automaticDiscount;
+    let amountDiscount = automaticDiscount;
     let promoCode: string | null = null;
     let promoCodeId: string | null = null;
     if (input.promoCode) {
       const reserved = await reservePromoCode(
         tx,
         input.promoCode,
-        amountProducts,
+        promoBaseKopecks,
       );
-      amountDiscount = reserved.discountKopecks;
+      amountDiscount += reserved.discountKopecks;
       promoCode = reserved.promo.code;
       promoCodeId = reserved.promo.id;
     }

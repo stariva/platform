@@ -8,6 +8,8 @@ import {
   PackageOpenIcon,
   PlusIcon,
   ShoppingBagIcon,
+  SparklesIcon,
+  XIcon,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -46,6 +48,13 @@ import { cn } from "@/lib/utils";
 
 const ADDED_MS = 1800;
 const NUDGE_MS = 6000;
+const CHARM_TOAST_MS = 5200;
+const CHARM_IDEAL_COUNT = 9;
+const CHARM_TOAST_TITLE = "Отличный баланс!";
+const CHARM_TOAST_TEXT =
+  "Набор из 9 символов идеально ложится в подарочный футляр";
+const CUSTOM_CHARM_HINT =
+  "Соберите свой оберег на 2027 год: выберите 7 или 9 фигурок, которые откликаются именно вам.";
 const SELECT_ORNAMENT_EVENT = "stariva:select-new-year-ornament";
 
 type Mode = "custom" | "set";
@@ -126,6 +135,7 @@ function cartLine(
     image: newYearProductImage(product),
     price: Math.round(product.price * 100),
     ...(figurines > 0 ? { newYearFigurines: figurines } : {}),
+    ...(subcategory ? { newYearSubcategory: subcategory } : {}),
   };
 }
 
@@ -711,6 +721,7 @@ export function NewYearConfigurator({
   const [giftBox, setGiftBox] = useState(false);
   const [added, setAdded] = useState(false);
   const [nudge, setNudge] = useState<string | null>(null);
+  const [charmMilestone, setCharmMilestone] = useState<number | null>(null);
   const [selectionAnnouncement, setSelectionAnnouncement] = useState({
     version: 0,
     text: "",
@@ -719,6 +730,8 @@ export function NewYearConfigurator({
   const [summaryInView, setSummaryInView] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   const nudgeTimer = useRef<number | undefined>(undefined);
+  const charmTimer = useRef<number | undefined>(undefined);
+  const previousCustomCount = useRef(0);
   const sectionRef = useRef<HTMLElement | null>(null);
   const summaryRef = useRef<HTMLDivElement | null>(null);
 
@@ -726,6 +739,7 @@ export function NewYearConfigurator({
     () => () => {
       window.clearTimeout(timer.current);
       window.clearTimeout(nudgeTimer.current);
+      window.clearTimeout(charmTimer.current);
     },
     [],
   );
@@ -826,6 +840,25 @@ export function NewYearConfigurator({
       selectedOrnamentEntries.reduce((sum, entry) => sum + entry.quantity, 0),
     [selectedOrnamentEntries],
   );
+
+  useEffect(() => {
+    const previousCount = previousCustomCount.current;
+    previousCustomCount.current = selectedCustomFigurinesCount;
+    if (
+      mode !== "custom" ||
+      selectedCustomFigurinesCount <= previousCount ||
+      (selectedCustomFigurinesCount !== MIN_NEW_YEAR_ORNAMENT_QUANTITY &&
+        selectedCustomFigurinesCount !== CHARM_IDEAL_COUNT)
+    ) {
+      return;
+    }
+    setCharmMilestone(selectedCustomFigurinesCount);
+    window.clearTimeout(charmTimer.current);
+    charmTimer.current = window.setTimeout(
+      () => setCharmMilestone(null),
+      CHARM_TOAST_MS,
+    );
+  }, [mode, selectedCustomFigurinesCount]);
 
   const maxSetSavings = useMemo(() => {
     let max = 0;
@@ -1107,6 +1140,14 @@ export function NewYearConfigurator({
           {mode === "custom" ? (
             ornaments.length > 0 ? (
               <>
+                <div className="mb-4 flex items-start gap-3 rounded-2xl border border-(--ny-accent)/20 bg-(--ny-accent)/5 p-4">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-(--ny-accent) shadow-sm">
+                    <SparklesIcon className="size-4" aria-hidden="true" />
+                  </span>
+                  <p className="text-sm leading-relaxed text-espresso">
+                    {CUSTOM_CHARM_HINT}
+                  </p>
+                </div>
                 <div className="mb-4 rounded-2xl border border-espresso/10 bg-white/60 p-4">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                     <span className="font-medium text-espresso">
@@ -1415,6 +1456,33 @@ export function NewYearConfigurator({
               )}
             </Button>
           </div>
+        </div>
+      )}
+
+      {charmMilestone !== null && mode === "custom" && (
+        <div
+          key={charmMilestone}
+          role="status"
+          className="fixed bottom-24 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 items-start gap-3 rounded-2xl border border-(--ny-accent)/25 bg-white/95 p-4 pr-11 text-espresso shadow-[0_18px_44px_-20px_rgba(165,33,39,0.45)] backdrop-blur animate-in fade-in slide-in-from-bottom-2 duration-300 motion-reduce:animate-none sm:left-auto sm:right-6 sm:translate-x-0"
+        >
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-(--ny-accent)/10 text-(--ny-accent)">
+            <SparklesIcon className="size-4" aria-hidden="true" />
+          </span>
+          <p className="min-w-0 flex-1 text-sm leading-snug">
+            <span className="block font-medium">{CHARM_TOAST_TITLE}</span>
+            <span className="mt-0.5 block text-taupe">{CHARM_TOAST_TEXT}</span>
+          </p>
+          <button
+            type="button"
+            aria-label="Закрыть подсказку"
+            onClick={() => {
+              window.clearTimeout(charmTimer.current);
+              setCharmMilestone(null);
+            }}
+            className="absolute right-1 top-1 grid size-11 place-items-center rounded-full text-taupe transition-colors hover:bg-espresso/5 hover:text-espresso"
+          >
+            <XIcon className="size-4" aria-hidden="true" />
+          </button>
         </div>
       )}
 

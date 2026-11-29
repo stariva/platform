@@ -254,6 +254,19 @@ test("made-to-order line carries the product's own lead time", async () => {
   assert.deepEqual(lines[0]?.leadTimeDays, { min: 5, max: 7 });
 });
 
+test("made-to-order line carries the current New Year subcategory", async () => {
+  catalog = {
+    products: [{ ...product, category: "interior", subcategory: "gift_boxes" }],
+    status: "available",
+  };
+
+  const res = await POST(request({ lines: [madeToOrder(product.slug)] }));
+
+  const parsed = cartValidationResponseSchema.parse(await res.json());
+  const [line] = parsed.lines;
+  assert.equal(line?.available && line.newYearSubcategory, "gift_boxes");
+});
+
 test("reports a catalog outage instead of marking everything missing", async () => {
   catalog = { products: [], status: "unavailable" };
 

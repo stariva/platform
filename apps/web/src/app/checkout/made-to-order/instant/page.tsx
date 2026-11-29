@@ -32,6 +32,7 @@ import { reachGoal, trackCreatedOrder } from "@/lib/analytics";
 import { cartLineKey, useCart } from "@/lib/cart/cart-context";
 import { useCartValidation } from "@/lib/cart/use-cart-validation";
 import { saveCheckoutLead } from "@/lib/checkout/lead";
+import { newYearSecondBoxDiscountKopecks } from "@/lib/commerce/new-year-second-box-offer";
 import { rememberOrderPhone } from "@/lib/commerce/order-phone";
 import {
   pickupPointAddressLine,
@@ -313,10 +314,15 @@ export default function InstantMadeToOrderCheckoutPage() {
     }
   }
 
-  const discount =
+  const automaticDiscount = useMemo(
+    () => newYearSecondBoxDiscountKopecks(items),
+    [items],
+  );
+  const promoDiscount =
     promoState.status === "valid"
       ? (promoState.validation.discountKopecks ?? 0)
       : 0;
+  const discount = automaticDiscount + promoDiscount;
 
   async function handleConfirm() {
     if (

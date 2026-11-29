@@ -485,6 +485,47 @@ await test("instant promo validation uses server catalog prices", async () => {
   expect(validateStoredPromoCode).toHaveBeenCalledWith("newyear", 10_000);
 });
 
+await test("instant promo validation applies promo after the second-box discount", async () => {
+  const options = {
+    size: "Как на фото",
+    color: "Как на фото",
+    measurements: [],
+  };
+  resolveInstantMadeToOrderItems.mockResolvedValueOnce([
+    {
+      productSlug: "novogodniy-nabor-zimniy-uyut",
+      name: "Зимний уют",
+      price: 100_000,
+      quantity: 1,
+      options,
+    },
+    {
+      productSlug: "novogodniy-nabor-russkaya-skazka",
+      name: "Русская сказка",
+      price: 100_000,
+      quantity: 1,
+      options,
+    },
+    {
+      productSlug: "novogodnyaya-podarochnaya-korobka",
+      name: "Подарочная коробка",
+      price: 20_000,
+      quantity: 2,
+      options,
+    },
+  ]);
+  validateStoredPromoCode.mockClear();
+  const result = await checkoutServices.validateInstantMadeToOrderPromo({
+    code: "newyear",
+    items: [{ productSlug: "shar", quantity: 1 }],
+  });
+  expect(result.status).toBe("ok");
+  if (result.status === "ok") {
+    expect(result.validation.productsKopecks).toBe(240_000);
+  }
+  expect(validateStoredPromoCode).toHaveBeenCalledWith("newyear", 230_000);
+});
+
 await test("instant create passes the promo code into the order", async () => {
   createInstantMadeToOrderOrder.mockClear();
   const result = await checkoutServices.createInstantMadeToOrder({

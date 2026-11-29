@@ -616,6 +616,22 @@ function PointRow({
   );
 }
 
+function PointImage({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    // biome-ignore lint/performance/noImgElement: фото с CDN Ozon, домены которого не добавлены в next/image
+    <img
+      src={src}
+      alt="Фото пункта выдачи"
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className="size-20 shrink-0 rounded-lg bg-sand object-cover"
+    />
+  );
+}
+
 function SelectedPointCard({
   point,
   distanceKm,
@@ -659,16 +675,7 @@ function SelectedPointCard({
               .join(" · ")}
           </p>
         </div>
-        {point.imageUrl && (
-          // biome-ignore lint/performance/noImgElement: фото с CDN Ozon, домены которого не добавлены в next/image
-          <img
-            src={point.imageUrl}
-            alt="Фото пункта выдачи"
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            className="size-20 shrink-0 rounded-lg bg-sand object-cover"
-          />
-        )}
+        {point.imageUrl && <PointImage src={point.imageUrl} />}
       </div>
 
       {holiday && (
@@ -703,7 +710,7 @@ function SelectedPointCard({
               aria-hidden
               className="mt-0.5 size-4 shrink-0 text-taupe"
             />
-            <dd className="whitespace-pre-line text-espresso">
+            <dd className="min-w-0 flex-1 whitespace-pre-line wrap-anywhere text-espresso">
               {point.description}
             </dd>
           </div>

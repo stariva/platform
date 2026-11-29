@@ -57,6 +57,11 @@ export function newYearGiftBoxCapacity(slug: string): number {
   );
 }
 
+/** Подарочный футляр из новогоднего конфигуратора. */
+export function isNewYearGiftBoxSlug(slug: string): boolean {
+  return newYearGiftBoxes.some((box) => box.slug === slug);
+}
+
 /** Подача футляра в конфигураторе; у неизвестных коробок — нейтральный текст. */
 export function newYearGiftBoxMerchandising(slug: string): {
   title: string;

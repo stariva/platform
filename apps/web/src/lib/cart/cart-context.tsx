@@ -13,6 +13,10 @@ import {
 import { z } from "zod";
 import { applyBundlePricing, type WithListPrice } from "@/lib/commerce/bundles";
 import { madeToOrderOptionsSchema } from "@/lib/commerce/made-to-order-options";
+import {
+  NEW_YEAR_SUBCATEGORIES,
+  type NewYearSubcategory,
+} from "@/lib/new-year";
 import { logCartEvent } from "./events";
 
 /** Больше одного изделия в заказе сервер не примет. */
@@ -39,6 +43,8 @@ const cartItemSchema = z.object({
   instantMadeToOrder: z.boolean().optional(),
   /** Сколько физических новогодних фигурок в одной единице этой позиции. */
   newYearFigurines: z.number().int().positive().max(99).optional(),
+  /** Сезонная подкатегория на момент добавления; сервер всё равно проверяет каталог. */
+  newYearSubcategory: z.enum(NEW_YEAR_SUBCATEGORIES).optional(),
   /** Набор для плетения: к нему можно оформить подарок с кодом доступа. */
   kit: z.boolean().optional(),
 });
@@ -77,6 +83,8 @@ export interface CatalogUpdate {
   maxQuantity: number;
   /** Набор для плетения (каталог — единственный источник правды). */
   kit?: boolean;
+  /** Подкатегория из каталога: её мог сменить редактор после добавления в корзину. */
+  newYearSubcategory?: NewYearSubcategory;
 }
 
 interface CartContextValue {
@@ -312,8 +320,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             `${item.fulfillmentType}:${item.productSlug}`,
           );
           if (!fresh) return item;
+          const { newYearSubcategory: _stale, ...rest } = item;
           const merged: CartItem = {
-            ...item,
+            ...rest,
             ozonSku: fresh.ozonSku ?? item.ozonSku,
             name: fresh.name,
             // Пустую картинку из каталога не подставляем поверх рабочей
@@ -321,6 +330,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             price: fresh.price,
             quantity: Math.min(item.quantity, Math.max(fresh.maxQuantity, 1)),
             kit: fresh.kit === true,
+            ...(fresh.newYearSubcategory
+              ? { newYearSubcategory: fresh.newYearSubcategory }
+              : {}),
           };
           if (
             merged.kit !== Boolean(item.kit) ||
@@ -328,7 +340,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             merged.name !== item.name ||
             merged.image !== item.image ||
             merged.price !== item.price ||
-            merged.quantity !== item.quantity
+            merged.quantity !== item.quantity ||
+            merged.newYearSubcategory !== item.newYearSubcategory
           ) {
             changed = true;
             return merged;

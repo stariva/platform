@@ -34,6 +34,7 @@ import {
   type CartLineState,
   useCartValidation,
 } from "@/lib/cart/use-cart-validation";
+import { newYearSecondBoxDiscountKopecks } from "@/lib/commerce/new-year-second-box-offer";
 import {
   IN_STOCK_HREF,
   IN_STOCK_SHIP_DAYS,
@@ -144,6 +145,10 @@ export default function CartPage() {
         (item) => stateOf(item).status === "unavailable",
       ),
       subtotal: buyable.reduce((sum, i) => sum + i.price * i.quantity, 0),
+      automaticDiscount:
+        kind === "instant_made_to_order"
+          ? newYearSecondBoxDiscountKopecks(buyable)
+          : 0,
       count: buyable.reduce((sum, i) => sum + i.quantity, 0),
       // Срок берём из изделий; у тех, у кого своего нет, — общий
       leadTime: madeToOrderLeadTimeOf(
@@ -320,6 +325,8 @@ export default function CartPage() {
                     <CartSummary
                       kind={section.kind}
                       subtotal={section.subtotal}
+                      discount={section.automaticDiscount}
+                      secondSetOffer={section.kind === "instant_made_to_order"}
                       count={section.count}
                       unavailableCount={section.unavailable.length}
                       checking={loading}
@@ -342,6 +349,8 @@ export default function CartPage() {
         <MobileCheckoutBar
           kind={single.kind}
           subtotal={single.subtotal}
+          discount={single.automaticDiscount}
+          secondSetOffer={single.kind === "instant_made_to_order"}
           count={single.count}
           blocked={
             single.unavailable.length > 0 ||
