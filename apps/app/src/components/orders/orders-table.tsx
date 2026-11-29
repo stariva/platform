@@ -24,10 +24,11 @@ import {
   statusVariant,
 } from "./order-meta";
 
-type Filter = "attention" | "made_to_order" | "stock" | "all";
+type Filter = "attention" | "unpaid" | "made_to_order" | "stock" | "all";
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "attention", label: "Требуют действия" },
+  { id: "unpaid", label: "Не оплатили" },
   { id: "made_to_order", label: "Под заказ" },
   { id: "stock", label: "Готовые" },
   { id: "all", label: "Все" },
@@ -37,6 +38,8 @@ function matchesFilter(order: AdminOrderView, filter: Filter) {
   switch (filter) {
     case "attention":
       return NEEDS_ATTENTION.has(order.status);
+    case "unpaid":
+      return order.status === "pending";
     case "made_to_order":
     case "stock":
       return order.kind === filter;
@@ -64,10 +67,16 @@ export function OrdersTable({ orders }: { orders: AdminOrderView[] }) {
   const attentionCount = orders.filter((o) =>
     NEEDS_ATTENTION.has(o.status),
   ).length;
+  const unpaidCount = orders.filter((o) => o.status === "pending").length;
   const [filter, setFilter] = useState<Filter>(
     attentionCount > 0 ? "attention" : "all",
   );
   const visible = orders.filter((order) => matchesFilter(order, filter));
+
+  const counts: Partial<Record<Filter, number>> = {
+    attention: attentionCount,
+    unpaid: unpaidCount,
+  };
 
   return (
     <div className="space-y-3">
@@ -80,7 +89,7 @@ export function OrdersTable({ orders }: { orders: AdminOrderView[] }) {
             onClick={() => setFilter(id)}
           >
             {label}
-            {id === "attention" && attentionCount > 0 && ` · ${attentionCount}`}
+            {(counts[id] ?? 0) > 0 && ` · ${counts[id]}`}
           </Button>
         ))}
         <span className="text-muted-foreground ml-2 text-sm">
@@ -136,6 +145,11 @@ export function OrdersTable({ orders }: { orders: AdminOrderView[] }) {
                       {order.preferredContactChannel &&
                         ` · ${CONTACT_CHANNEL_LABELS[order.preferredContactChannel]}`}
                     </div>
+                    {order.contactEmail && (
+                      <div className="text-muted-foreground text-xs">
+                        {order.contactEmail}
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell className="max-w-[360px] text-sm whitespace-normal">
                     {items && (
