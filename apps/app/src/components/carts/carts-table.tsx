@@ -155,14 +155,24 @@ export function CartsTable({ rows }: { rows: CartRow[] }) {
                 <TableCell className="text-sm">
                   {row.orderId && row.orderNumber !== null ? (
                     <div className="flex flex-col items-start gap-1">
+                      {/* Новое оформление не закончено: прошлый заказ — история */}
+                      {pendingLead && (
+                        <Badge variant="warning-light">
+                          не дошёл до оплаты
+                        </Badge>
+                      )}
                       <Link
                         href={`/orders/${row.orderId}`}
-                        className="hover:underline"
+                        className={
+                          pendingLead
+                            ? "text-muted-foreground text-xs hover:underline"
+                            : "hover:underline"
+                        }
                       >
-                        №{row.orderNumber}
+                        {pendingLead && "Прошлый заказ "}№{row.orderNumber}
                         {row.ordersCount > 1 && ` и ещё ${row.ordersCount - 1}`}
                       </Link>
-                      {row.orderStatus && (
+                      {row.orderStatus && !pendingLead && (
                         <Badge variant={statusVariant(row.orderStatus)}>
                           {STATUS_LABELS[row.orderStatus] ?? row.orderStatus}
                         </Badge>
