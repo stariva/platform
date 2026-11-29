@@ -3,6 +3,7 @@ import {
   CART_EVENT_ACTIONS,
   type CampaignAttribution,
   cartEvents,
+  checkoutLeads,
   productOrders,
   type VisitorInfo,
 } from "@stariva/db/schema";
@@ -83,6 +84,14 @@ export async function recordCartEvent(
       entry: event.entry ?? null,
       attribution,
     });
+    // Черновик чекаута этого браузера сконвертировался в заказ. Привязку
+    // ставит только сервер и только к проверенному заказу — браузер её не шлёт.
+    if (orderId) {
+      await db
+        .update(checkoutLeads)
+        .set({ orderId, updatedAt: new Date() })
+        .where(eq(checkoutLeads.cartId, event.cartId));
+    }
   } catch (error) {
     console.error("[cart-events] failed to record event", error);
   }

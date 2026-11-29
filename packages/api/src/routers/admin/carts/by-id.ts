@@ -4,6 +4,7 @@ import {
   and,
   asc,
   cartEvents,
+  checkoutLeads,
   desc,
   eq,
   inArray,
@@ -59,7 +60,7 @@ export const byId = adminProcedure
     const orderIds = [
       ...new Set(events.flatMap((event) => event.orderId ?? [])),
     ];
-    const [users, orders, campaigns, [firstAd]] = await Promise.all([
+    const [users, orders, campaigns, [firstAd], [lead]] = await Promise.all([
       userIds.length
         ? context.db
             .select({ id: user.id, name: user.name, email: user.email })
@@ -105,6 +106,13 @@ export const byId = adminProcedure
         )
         .orderBy(asc(cartEvents.createdAt), asc(cartEvents.id))
         .limit(1),
+      // Черновик чекаута этого браузера: контакты, комментарий и выбранная
+      // доставка человека, который не обязательно дошёл до заказа
+      context.db
+        .select()
+        .from(checkoutLeads)
+        .where(eq(checkoutLeads.cartId, input.id))
+        .limit(1),
     ]);
     const campaignsById = byIdMap(campaigns);
     const sourceOf = (
@@ -132,6 +140,7 @@ export const byId = adminProcedure
       truncated: events.length === EVENTS_LIMIT,
       users,
       orders,
+      lead: lead ?? null,
       source,
       events: events.map(
         ({ items: _items, userId: _userId, entry, attribution, ...event }) => ({

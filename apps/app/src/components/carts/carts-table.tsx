@@ -33,6 +33,11 @@ export interface CartRow {
   orderStatus: string | null;
   contactName: string | null;
   contactPhone: string | null;
+  /** Черновик чекаута этого браузера; null — до контактов не дошёл. */
+  leadCartId: string | null;
+  leadOrderId: string | null;
+  leadContactEmail: string | null;
+  leadAt: Date | null;
 }
 
 /** До трёх строк состава, остальное — «ещё N». */
@@ -68,7 +73,7 @@ export function CartsTable({ rows }: { rows: CartRow[] }) {
             const rest = row.items.length - SHOWN_ITEMS;
             return (
               <TableRow key={row.cartId}>
-                <TableCell className="max-w-[420px] whitespace-normal">
+                <TableCell className="max-w-105 whitespace-normal">
                   <Link
                     href={`/carts/${row.cartId}`}
                     className="block text-sm hover:underline"
@@ -120,6 +125,11 @@ export function CartsTable({ rows }: { rows: CartRow[] }) {
                       <div className="text-muted-foreground text-xs">
                         {row.contactPhone}
                       </div>
+                      {row.leadContactEmail && (
+                        <div className="text-muted-foreground text-xs">
+                          {row.leadContactEmail}
+                        </div>
+                      )}
                     </>
                   ) : (
                     <span className="text-muted-foreground">Гость</span>
@@ -146,6 +156,8 @@ export function CartsTable({ rows }: { rows: CartRow[] }) {
                         </Badge>
                       )}
                     </div>
+                  ) : row.leadCartId && !row.leadOrderId ? (
+                    <Badge variant="warning-light">не дошёл до оплаты</Badge>
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}

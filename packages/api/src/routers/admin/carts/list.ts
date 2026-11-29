@@ -1,6 +1,7 @@
 import {
   type CartEventItem,
   cartEvents,
+  checkoutLeads,
   count,
   desc,
   eq,
@@ -19,7 +20,11 @@ function escapeLike(value: string) {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
-export const CART_STATUSES = ["with_items", "ordered"] as const;
+export const CART_STATUSES = [
+  "with_items",
+  "ordered",
+  "with_contacts",
+] as const;
 
 /** Последнее непустое значение столбца в группе событий одной корзины. */
 const latestOf = <T>(column: SQL) =>
@@ -85,6 +90,13 @@ export const list = adminProcedure
     if (input.status === "ordered") {
       filters.push(sql`${carts.ordersCount} > 0`);
     }
+    if (input.status === "with_contacts") {
+      // Черновик чекаута есть, а заказа нет: человек оставил контакты,
+      // но не дошёл до оплаты — с ним можно работать
+      filters.push(
+        sql`${checkoutLeads.cartId} is not null and ${checkoutLeads.orderId} is null`,
+      );
+    }
     if (input.query) {
       // jsonb в текстовом виде хранит кириллицу как есть
       const pattern = `%${escapeLike(input.query)}%`;
@@ -98,6 +110,9 @@ export const list = adminProcedure
         or ${user.email} ilike ${pattern}
         or ${productOrders.contactName} ilike ${pattern}
         or ${productOrders.contactPhone} ilike ${pattern}
+        or ${checkoutLeads.contactName} ilike ${pattern}
+        or ${checkoutLeads.contactPhone} ilike ${pattern}
+        or ${checkoutLeads.contactEmail} ilike ${pattern}
       )`);
     }
     const where =
@@ -121,10 +136,19 @@ export const list = adminProcedure
           orderStatus: productOrders.status,
           contactName: productOrders.contactName,
           contactPhone: productOrders.contactPhone,
+          // Черновик чекаута этого браузера: контакты человека, который
+          // не обязательно дошёл до создания заказа
+          leadCartId: checkoutLeads.cartId,
+          leadOrderId: checkoutLeads.orderId,
+          leadContactName: checkoutLeads.contactName,
+          leadContactPhone: checkoutLeads.contactPhone,
+          leadContactEmail: checkoutLeads.contactEmail,
+          leadAt: checkoutLeads.updatedAt,
         })
         .from(carts)
         .leftJoin(user, eq(user.id, carts.userId))
         .leftJoin(productOrders, eq(productOrders.id, carts.orderId))
+        .leftJoin(checkoutLeads, eq(checkoutLeads.cartId, carts.cartId))
         .where(where)
         .orderBy(desc(carts.lastAt), desc(carts.cartId))
         .limit(input.limit)
@@ -134,23 +158,32 @@ export const list = adminProcedure
         .from(carts)
         .leftJoin(user, eq(user.id, carts.userId))
         .leftJoin(productOrders, eq(productOrders.id, carts.orderId))
+        .leftJoin(checkoutLeads, eq(checkoutLeads.cartId, carts.cartId))
         .where(where),
       context.db
         .select({
           carts: count(),
           withItems: sql<number>`(count(*) filter (where jsonb_array_length(${carts.items}) > 0))::int`,
           ordered: sql<number>`(count(*) filter (where ${carts.ordersCount} > 0))::int`,
+          withContacts: sql<number>`(count(*) filter (where ${checkoutLeads.cartId} is not null and ${checkoutLeads.orderId} is null))::int`,
         })
-        .from(carts),
+        .from(carts)
+        .leftJoin(checkoutLeads, eq(checkoutLeads.cartId, carts.cartId)),
     ]);
 
     return {
-      items: rows,
+      items: rows.map((row) => ({
+        ...row,
+        // Контакт из заказа важнее; нет заказа — из черновика чекаута
+        contactName: row.contactName ?? row.leadContactName,
+        contactPhone: row.contactPhone ?? row.leadContactPhone,
+      })),
       total: totals?.total ?? 0,
       summary: {
         carts: summary?.carts ?? 0,
         withItems: summary?.withItems ?? 0,
         ordered: summary?.ordered ?? 0,
+        withContacts: summary?.withContacts ?? 0,
       },
     };
   });
