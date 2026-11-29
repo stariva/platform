@@ -12,7 +12,7 @@ export function NewYearTeaser() {
         href={NEW_YEAR_PATH}
         className="group grid overflow-hidden rounded-2xl bg-sand focus-visible:outline-2 focus-visible:outline-offset-4 md:grid-cols-2"
       >
-        <div className="relative min-h-64">
+        <div className="relative min-h-80 md:min-h-104 lg:min-h-112">
           <Image
             src={NEW_YEAR_IMAGE}
             alt="Коллекция ёлочных украшений в красных и молочных оттенках"
