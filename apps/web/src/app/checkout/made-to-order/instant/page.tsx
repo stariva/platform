@@ -559,7 +559,11 @@ export default function InstantMadeToOrderCheckoutPage() {
                 <Button
                   onClick={handleDeliveryContinue}
                   disabled={!quote}
-                  className="w-full sm:w-auto sm:min-w-56 h-12 rounded-full bg-espresso text-parchment hover:bg-espresso/85"
+                  className={
+                    quote
+                      ? "sticky bottom-3 z-20 w-full sm:w-auto sm:min-w-56 h-12 rounded-full bg-espresso text-parchment hover:bg-espresso/85 shadow-lg shadow-espresso/20 sm:static sm:shadow-none"
+                      : "w-full sm:w-auto sm:min-w-56 h-12 rounded-full bg-espresso text-parchment hover:bg-espresso/85"
+                  }
                 >
                   Продолжить к оплате
                   <ArrowRightIcon aria-hidden="true" />

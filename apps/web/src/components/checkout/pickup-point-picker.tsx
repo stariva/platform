@@ -63,7 +63,7 @@ type Anchor = AddressSuggestion;
 
 function MapPlaceholder() {
   return (
-    <div className="h-72 sm:h-96 w-full flex items-center justify-center rounded-xl border border-espresso/15 bg-sand">
+    <div className="h-64 sm:h-96 w-full flex items-center justify-center rounded-xl border border-espresso/15 bg-sand">
       <Spinner className="text-taupe" />
     </div>
   );
@@ -115,6 +115,7 @@ export function PickupPointPicker({ onChange }: PickupPointPickerProps) {
   const [viewCenter, setViewCenter] = useState<[number, number] | null>(null);
   const [listLimit, setListLimit] = useState(LIST_PAGE_SIZE);
   const [selectedId, setSelectedId] = useState("");
+  const selectedCardRef = useRef<HTMLDivElement>(null);
 
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -256,6 +257,25 @@ export function PickupPointPicker({ onChange }: PickupPointPickerProps) {
     onChangeRef.current(selectedPoint ?? null);
   }, [selectedPoint]);
 
+  // На мобильном список длинный: после выбора пункта его карточка с режимом
+  // работы уходит за экран — подводим её, если она не видна целиком
+  // biome-ignore lint/correctness/useExhaustiveDependencies: selectedPoint меняет высоту карточки после загрузки деталей
+  useEffect(() => {
+    if (!selectedId) return;
+    const card = selectedCardRef.current;
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    const fullyVisible = rect.top >= 0 && rect.bottom <= window.innerHeight;
+    if (fullyVisible) return;
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    card.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  }, [selectedId, selectedPoint]);
+
   const centerLat = viewCenter?.[0] ?? anchor?.lat;
   const centerLon = viewCenter?.[1] ?? anchor?.lon;
   const movedAway =
@@ -341,10 +361,10 @@ export function PickupPointPicker({ onChange }: PickupPointPickerProps) {
           Где вам удобно забрать заказ?
         </label>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-0">
             <MapPinIcon
               aria-hidden
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-taupe"
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-taupe"
             />
             <Input
               id="checkout-address"
@@ -355,10 +375,11 @@ export function PickupPointPicker({ onChange }: PickupPointPickerProps) {
               onKeyDown={handleQueryKeyDown}
               onBlur={() => setTimeout(() => setSuggestions([]), 150)}
               autoComplete="off"
+              enterKeyHint="search"
               aria-autocomplete="list"
               aria-expanded={suggestions.length > 0}
               aria-controls="checkout-address-suggestions"
-              className="pl-9 pr-9"
+              className="h-12 rounded-xl pl-10 pr-13 sm:h-9 sm:rounded-md sm:pl-9 sm:pr-11"
             />
             {query && (
               <button
@@ -369,7 +390,7 @@ export function PickupPointPicker({ onChange }: PickupPointPickerProps) {
                   document.getElementById("checkout-address")?.focus();
                 }}
                 aria-label="Очистить адрес"
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-taupe hover:text-espresso"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 flex size-11 items-center justify-center rounded-full text-taupe hover:text-espresso sm:size-9"
               >
                 <XIcon className="size-4" />
               </button>
@@ -386,7 +407,7 @@ export function PickupPointPicker({ onChange }: PickupPointPickerProps) {
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => void chooseAnchor(suggestion)}
                       className={cn(
-                        "flex w-full items-start gap-2 px-3 py-2 text-left text-sm text-espresso hover:bg-sand",
+                        "flex w-full items-start gap-2 px-4 py-3 text-left text-sm text-espresso hover:bg-sand active:bg-sand sm:px-3 sm:py-2",
                         index === activeSuggestion && "bg-sand",
                       )}
                     >
@@ -406,7 +427,7 @@ export function PickupPointPicker({ onChange }: PickupPointPickerProps) {
             variant="outline"
             onClick={handleLocate}
             disabled={locating}
-            className="shrink-0"
+            className="h-12 shrink-0 rounded-xl sm:h-9 sm:rounded-md"
           >
             {locating ? <Spinner /> : <LocateFixedIcon />}
             Рядом со мной
@@ -454,10 +475,12 @@ export function PickupPointPicker({ onChange }: PickupPointPickerProps) {
             />
 
             {selectedId && selectedLocation && (
-              <SelectedPointCard
-                point={selectedPoint}
-                distanceKm={distanceFromAnchor(selectedLocation)}
-              />
+              <div ref={selectedCardRef} className="scroll-mt-24">
+                <SelectedPointCard
+                  point={selectedPoint}
+                  distanceKm={distanceFromAnchor(selectedLocation)}
+                />
+              </div>
             )}
 
             <div>
@@ -515,7 +538,7 @@ export function PickupPointPicker({ onChange }: PickupPointPickerProps) {
                   type="button"
                   variant="ghost"
                   onClick={() => setListLimit((n) => n + LIST_PAGE_SIZE)}
-                  className="mt-2 w-full text-espresso"
+                  className="mt-2 h-12 w-full text-espresso sm:h-9"
                 >
                   Показать ещё пункты
                 </Button>
@@ -546,8 +569,8 @@ function PointRow({
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        "flex w-full items-start gap-3 px-4 py-3 text-left transition-colors",
-        selected ? "bg-sand" : "hover:bg-sand/60",
+        "flex w-full items-start gap-3 px-4 py-4 text-left transition-colors sm:py-3",
+        selected ? "bg-sand" : "hover:bg-sand/60 active:bg-sand/80",
       )}
     >
       <span

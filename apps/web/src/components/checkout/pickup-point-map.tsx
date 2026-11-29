@@ -243,7 +243,7 @@ export function PickupPointMap({
 
   if (!apiKey || loadFailed) {
     return (
-      <div className="h-72 sm:h-96 w-full flex items-center justify-center rounded-xl border border-espresso/15 bg-sand px-4 text-center text-sm text-taupe">
+      <div className="h-64 sm:h-96 w-full flex items-center justify-center rounded-xl border border-espresso/15 bg-sand px-4 text-center text-sm text-taupe">
         Карта сейчас недоступна — выберите пункт из списка ниже
       </div>
     );
@@ -252,7 +252,7 @@ export function PickupPointMap({
   return (
     <div
       ref={containerRef}
-      className="h-72 sm:h-96 w-full overflow-hidden rounded-xl border border-espresso/15 bg-sand"
+      className="h-64 sm:h-96 w-full overflow-hidden rounded-xl border border-espresso/15 bg-sand"
     />
   );
 }

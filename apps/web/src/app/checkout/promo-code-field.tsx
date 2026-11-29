@@ -133,37 +133,39 @@ export function PromoCodeField({
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
               transition={{ duration: 0.18 }}
-              className="flex gap-2"
+              className="relative"
             >
-              <div className="relative flex-1">
-                <TicketPercentIcon
-                  className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-taupe"
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                />
-                <Input
-                  id="instant-promo-code"
-                  value={value}
-                  onChange={(event) => onChange(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      onApply();
-                    }
-                  }}
-                  placeholder="Например, NEWYEAR"
-                  autoComplete="off"
-                  disabled={disabled || checking}
-                  aria-invalid={state.status === "invalid"}
-                  className="h-12 rounded-full border-espresso/15 pl-11 pr-4 uppercase transition-shadow focus-visible:ring-espresso/20"
-                />
-              </div>
+              <TicketPercentIcon
+                className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-taupe"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+              <Input
+                id="instant-promo-code"
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    onApply();
+                  }
+                }}
+                placeholder="NEWYEAR"
+                autoComplete="off"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="go"
+                disabled={disabled || checking}
+                aria-invalid={state.status === "invalid"}
+                className="h-12 rounded-full border-espresso/15 pl-11 pr-30 uppercase transition-shadow focus-visible:ring-espresso/20"
+              />
               <Button
                 type="button"
                 variant="outline"
                 onClick={onApply}
                 disabled={disabled || !value.trim() || checking}
-                className="h-12 shrink-0 rounded-full border-espresso/20 px-5"
+                className="absolute right-1.5 top-1/2 h-11 -translate-y-1/2 rounded-full border-espresso/20 px-4"
               >
                 {checking ? <Spinner /> : "Применить"}
               </Button>
