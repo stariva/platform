@@ -6,6 +6,7 @@
 /* Seasonal collection: the artwork carries the colour, surfaces stay warm. */
 .ny-page {
   --ny-accent: #a52127;
+  --ny-deep: #7f2d26;
   --ny-paper: #f5eee3;
 }
 .ny-section {
