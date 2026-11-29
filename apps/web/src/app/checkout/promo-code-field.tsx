@@ -68,13 +68,13 @@ export function PromoCodeField({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.12 } }}
               transition={{ type: "spring", stiffness: 420, damping: 24 }}
-              className="flex h-12 items-center gap-3 rounded-full border border-espresso/20 bg-sand pl-4 pr-2"
+              className="flex h-12 items-center gap-3 rounded-full border border-success/25 bg-success-soft pl-4 pr-2"
             >
               <motion.svg
                 viewBox="0 0 20 20"
                 fill="none"
                 aria-hidden="true"
-                className="size-5 shrink-0 text-espresso"
+                className="size-5 shrink-0 text-success"
               >
                 <motion.circle
                   cx="10"
@@ -98,7 +98,7 @@ export function PromoCodeField({
                 />
               </motion.svg>
               <p className="flex-1 min-w-0 truncate text-sm text-espresso">
-                <span className="font-medium uppercase tracking-wide">
+                <span className="font-medium uppercase tracking-wide text-success">
                   {state.code}
                 </span>
                 {state.discountKopecks > 0 && (
@@ -106,7 +106,7 @@ export function PromoCodeField({
                     initial={{ opacity: 0, x: -4 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: 0.35, duration: 0.25 }}
-                    className="text-taupe"
+                    className="text-success"
                   >
                     {" "}
                     — скидка {formatPrice(state.discountKopecks / 100)}
@@ -117,7 +117,7 @@ export function PromoCodeField({
                 type="button"
                 onClick={onRemove}
                 aria-label="Убрать промокод"
-                className="flex size-8 shrink-0 items-center justify-center rounded-full text-taupe transition-colors hover:bg-espresso/10 hover:text-espresso"
+                className="flex size-11 shrink-0 items-center justify-center rounded-full text-taupe transition-colors hover:bg-success/10 hover:text-success"
               >
                 <XIcon
                   className="size-4"
