@@ -24,10 +24,10 @@ import { cn } from "@/lib/utils";
 const TILE_LAYOUT = [
   "lg:col-span-3 lg:aspect-auto",
   "lg:col-span-3 lg:aspect-auto",
-  "lg:col-span-6 lg:aspect-[4/3]",
-  "lg:col-span-4 lg:aspect-[4/5]",
-  "lg:col-span-4 lg:aspect-[4/5]",
-  "lg:col-span-4 lg:aspect-[4/5]",
+  "lg:col-span-6 lg:aspect-4/3",
+  "lg:col-span-4 lg:aspect-4/5",
+  "lg:col-span-4 lg:aspect-4/5",
+  "lg:col-span-4 lg:aspect-4/5",
 ];
 
 const SWIPE_THRESHOLD = 50;
@@ -91,7 +91,7 @@ export function ElkaCustomerLooks({
       aria-labelledby="customer-looks-title"
       className="bg-espresso text-parchment overflow-hidden"
     >
-      <div className="max-w-[1440px] mx-auto px-5 lg:px-12 py-16 lg:py-24">
+      <div className="max-w-360 mx-auto px-5 lg:px-12 py-16 lg:py-24">
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-10 lg:mb-14">
           <div className="max-w-2xl">
             <p className="label-caps text-parchment/60 text-[11px] mb-4">
@@ -124,13 +124,13 @@ export function ElkaCustomerLooks({
             const max = el.scrollWidth - el.clientWidth;
             setProgress(max > 0 ? el.scrollLeft / max : 0);
           }}
-          className="-mx-5 px-5 scroll-px-5 flex gap-4 overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:mx-0 lg:px-0 lg:grid lg:grid-cols-12 lg:gap-5 lg:overflow-visible"
+          className="-mx-5 px-5 scroll-px-5 flex gap-4 overflow-x-auto snap-x snap-mandatory scrollbar-none [&::-webkit-scrollbar]:hidden lg:mx-0 lg:px-0 lg:grid lg:grid-cols-12 lg:gap-5 lg:overflow-visible"
         >
           {CUSTOMER_LOOKS.map((look, index) => (
             <li
               key={look.slug}
               className={cn(
-                "relative w-[78%] sm:w-[46%] shrink-0 snap-start aspect-[3/4] lg:w-auto",
+                "relative w-[78%] sm:w-[46%] shrink-0 snap-start aspect-3/4 lg:w-auto",
                 TILE_LAYOUT[index],
               )}
             >
@@ -138,7 +138,7 @@ export function ElkaCustomerLooks({
                 type="button"
                 onClick={() => open(index)}
                 aria-label={`${look.title} — открыть фото`}
-                className="group absolute inset-0 overflow-hidden rounded-[24px] bg-near-black text-left cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parchment focus-visible:ring-offset-2 focus-visible:ring-offset-espresso"
+                className="group absolute inset-0 overflow-hidden rounded-3xl bg-near-black text-left cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parchment focus-visible:ring-offset-2 focus-visible:ring-offset-espresso"
               >
                 <Image
                   src={look.image}
@@ -154,7 +154,7 @@ export function ElkaCustomerLooks({
                 />
                 <span
                   aria-hidden
-                  className="absolute inset-0 bg-gradient-to-t from-near-black/90 via-near-black/25 via-45% to-transparent"
+                  className="absolute inset-0 bg-linear-to-t from-near-black/90 via-near-black/25 via-45% to-transparent"
                 />
                 {look.note ? (
                   <span className="absolute top-4 left-4 rounded-full bg-parchment/90 backdrop-blur px-3 py-1.5 text-xs text-espresso">
@@ -220,7 +220,7 @@ export function ElkaCustomerLooks({
         <DialogContent
           onKeyDown={onKeyDown}
           overlayClassName="bg-near-black/90"
-          className="max-w-[calc(100%-1.5rem)] sm:max-w-5xl gap-0 overflow-hidden rounded-[24px] border-0 bg-near-black p-0 text-parchment [&>[data-slot=dialog-close]]:z-10 [&>[data-slot=dialog-close]]:grid [&>[data-slot=dialog-close]]:size-10 [&>[data-slot=dialog-close]]:place-items-center [&>[data-slot=dialog-close]]:rounded-full [&>[data-slot=dialog-close]]:bg-near-black/50 [&>[data-slot=dialog-close]]:opacity-100 [&>[data-slot=dialog-close]_svg]:size-5"
+          className="max-w-[calc(100%-1.5rem)] sm:max-w-5xl gap-0 overflow-hidden rounded-3xl border-0 bg-near-black p-0 text-parchment *:data-[slot=dialog-close]:z-10 *:data-[slot=dialog-close]:grid *:data-[slot=dialog-close]:size-10 *:data-[slot=dialog-close]:place-items-center *:data-[slot=dialog-close]:rounded-full *:data-[slot=dialog-close]:bg-near-black/50 *:data-[slot=dialog-close]:opacity-100 [&>[data-slot=dialog-close]_svg]:size-5"
         >
           {current && openIndex !== null ? (
             <>

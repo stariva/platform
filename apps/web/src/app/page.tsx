@@ -155,6 +155,7 @@ export default function Page() {
         <Suspense fallback={null}>
           <WorkshopsTeaser />
         </Suspense>
+        <NewYearTeaser />
         <section id="examples" className="scroll-mt-24 py-14 lg:py-24">
           <div className="max-w-[1400px] mx-auto px-5 lg:px-10">
             <p className="label-caps text-terracotta mb-4">Примеры работ</p>
@@ -195,7 +196,6 @@ export default function Page() {
           </div>
         </section>
         <ElkaTeaser />
-        <NewYearTeaser />
         <Process />
         <PhotoshootsTeaser />
         <section className="bg-sand py-12 lg:py-16">

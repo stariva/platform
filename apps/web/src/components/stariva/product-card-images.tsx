@@ -82,7 +82,7 @@ export function ProductCardImages({
       <div
         ref={scrollerRef}
         onScroll={handleScroll}
-        className="flex h-full overflow-x-auto overscroll-x-contain snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex h-full overflow-x-auto overscroll-x-contain snap-x snap-mandatory scrollbar-none [&::-webkit-scrollbar]:hidden"
       >
         {slides.map((src, i) => (
           <div key={src} className="relative h-full w-full shrink-0 snap-start">
@@ -106,7 +106,7 @@ export function ProductCardImages({
         {slides.map((src, i) => (
           <span
             key={src}
-            className={`h-[3px] flex-1 rounded-full shadow-[0_0_2px_rgb(0_0_0/0.35)] transition-colors duration-150 ${
+            className={`h-0.75 flex-1 rounded-full shadow-[0_0_2px_rgb(0_0_0/0.35)] transition-colors duration-150 ${
               i === active ? "bg-white" : "bg-white/40"
             }`}
           />

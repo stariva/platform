@@ -25,7 +25,7 @@ const tile = cn(
  */
 export function NewYearHeroMedia() {
   return (
-    <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto p-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:grid lg:aspect-4/3 lg:grid-cols-[5fr_3fr] lg:grid-rows-[5fr_3fr] lg:gap-2.5 lg:overflow-visible lg:p-2.5">
+    <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto p-2 scrollbar-none [&::-webkit-scrollbar]:hidden lg:grid lg:aspect-4/3 lg:grid-cols-[5fr_3fr] lg:grid-rows-[5fr_3fr] lg:gap-2.5 lg:overflow-visible lg:p-2.5">
       <div className={cn(tile, "aspect-4/3 w-[76vw] lg:aspect-auto")}>
         <Image
           src={newYearHero}

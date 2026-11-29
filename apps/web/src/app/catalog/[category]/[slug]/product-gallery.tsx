@@ -487,7 +487,7 @@ function Lightbox({ images, name, index, onIndexChange }: LightboxProps) {
       </div>
 
       {images.length > 1 && (
-        <div className="flex justify-start gap-2 overflow-x-auto px-4 py-3 [scrollbar-width:none] sm:justify-center sm:px-6 [&::-webkit-scrollbar]:hidden">
+        <div className="flex justify-start gap-2 overflow-x-auto px-4 py-3 scrollbar-none sm:justify-center sm:px-6 [&::-webkit-scrollbar]:hidden">
           {images.map((img, i) => (
             <Button
               // biome-ignore lint/suspicious/noArrayIndexKey: image thumbnails are positional, index is the correct key

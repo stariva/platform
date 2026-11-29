@@ -61,7 +61,7 @@ export async function WorkshopsTeaser() {
       aria-labelledby="home-workshops-title"
       className="scroll-mt-24 py-14 lg:py-24 border-b border-espresso/10"
     >
-      <div className="max-w-[1400px] mx-auto px-5 lg:px-10">
+      <div className="max-w-350 mx-auto px-5 lg:px-10">
         <p className="label-caps text-terracotta mb-4">Мастер-классы</p>
         <div className="flex flex-wrap justify-between items-end gap-5 mb-8">
           <div>
@@ -96,7 +96,7 @@ export async function WorkshopsTeaser() {
             </Link>
           </div>
         </div>
-        <ul className="-mx-5 px-5 scroll-px-5 flex gap-4 overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:px-0 md:grid md:grid-cols-3 md:overflow-visible lg:gap-8">
+        <ul className="-mx-5 px-5 scroll-px-5 flex gap-4 overflow-x-auto snap-x snap-mandatory scrollbar-none [&::-webkit-scrollbar]:hidden md:mx-0 md:px-0 md:grid md:grid-cols-3 md:overflow-visible lg:gap-8">
           {workshops.map((workshop) => (
             <li
               key={workshop.slug}
@@ -126,7 +126,7 @@ function WorkshopCard({ workshop }: { workshop: Workshop }) {
       goalParams={{ slug: workshop.slug }}
       className="group flex h-full flex-col overflow-hidden rounded-2xl border border-espresso/10 bg-parchment"
     >
-      <div className="relative aspect-[4/5] overflow-hidden bg-sand">
+      <div className="relative aspect-4/5 overflow-hidden bg-sand">
         <Image
           src={workshop.cover}
           alt={workshop.title}
