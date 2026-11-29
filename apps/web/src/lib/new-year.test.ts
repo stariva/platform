@@ -14,7 +14,10 @@ import {
   newYearSetContents,
   newYearSetMerchandising,
   newYearSubcategoryFor,
+  ornamentDetailForSlug,
   ornamentImage,
+  ornamentMeaningForSlug,
+  ornamentSets,
   ornamentSlug,
   ornaments,
   pluralGiftBoxes,
@@ -322,4 +325,37 @@ test("sharedNewYearOrnamentSpecs extracts common ornament attributes and drops m
       color: undefined,
     },
   );
+});
+
+test("every ornament and set provides a symbolic meaning and detail decoding", () => {
+  for (const ornament of ornaments) {
+    const slug = ornamentSlug(ornament.id);
+    assert.ok(ornament.meaning.length > 0, ornament.id);
+    assert.ok(ornament.detail.length > 0, ornament.id);
+    assert.equal(ornamentMeaningForSlug(slug), ornament.meaning);
+    assert.equal(ornamentDetailForSlug(slug), ornament.detail);
+  }
+
+  assert.equal(
+    ornamentMeaningForSlug(ornamentSlug("petukh")),
+    "Символ достатка и защиты дома от невзгод.",
+  );
+  assert.equal(
+    ornamentMeaningForSlug(ornamentSlug("window")),
+    "Хранитель семейного очага и уюта.",
+  );
+  assert.equal(
+    ornamentMeaningForSlug(ornamentSlug("bublik")),
+    "Символ полного круга, изобилия и гостеприимства.",
+  );
+  assert.equal(
+    ornamentMeaningForSlug(ornamentSlug("koza")),
+    "Знак весёлого года, плодородия и лёгкой удачи.",
+  );
+  assert.equal(ornamentMeaningForSlug("unknown-ornament"), undefined);
+
+  for (const set of ornamentSets) {
+    assert.ok(set.meaning.length > 0, set.slug);
+    assert.ok(set.description.length > 0, set.slug);
+  }
 });

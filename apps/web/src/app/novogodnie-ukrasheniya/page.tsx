@@ -19,6 +19,7 @@ import {
   newYearDisplayName,
   newYearProductImage,
   ornamentDetailForSlug,
+  ornamentMeaningForSlug,
   sharedNewYearOrnamentSpecs,
   toNewYearConfiguratorProduct,
 } from "@/lib/new-year";
@@ -322,6 +323,7 @@ async function Collection() {
           <div className="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {groups.ornaments.map((product, index) => {
               const displayName = newYearDisplayName(product);
+              const meaning = ornamentMeaningForSlug(product.slug);
               return (
                 <article
                   key={product.slug}
@@ -351,7 +353,12 @@ async function Collection() {
                       {displayName}
                     </Link>
                   </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-taupe">
+                  {meaning && (
+                    <p className="mt-2 text-sm font-medium leading-snug text-espresso">
+                      {meaning}
+                    </p>
+                  )}
+                  <p className="mt-1.5 text-sm leading-relaxed text-taupe">
                     {ornamentDetailForSlug(product.slug) ||
                       product.shortDescription ||
                       "Новогоднее украшение из коллекции «Русская сказка»."}
