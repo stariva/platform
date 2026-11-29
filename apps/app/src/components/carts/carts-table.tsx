@@ -72,6 +72,7 @@ export function CartsTable({ rows }: { rows: CartRow[] }) {
           {rows.map((row) => {
             const total = cartTotal(row.items);
             const rest = row.items.length - SHOWN_ITEMS;
+            const pendingLead = row.leadCartId !== null && !row.leadOrderId;
             return (
               <TableRow key={row.cartId}>
                 <TableCell className="max-w-105 whitespace-normal">
@@ -110,7 +111,9 @@ export function CartsTable({ rows }: { rows: CartRow[] }) {
                   )}
                 </TableCell>
                 <TableCell className="text-sm">
-                  {row.userId ? (
+                  {/* Незаконченное оформление свежее аккаунта из истории:
+                      браузером мог воспользоваться другой человек */}
+                  {row.userId && !pendingLead ? (
                     <Link
                       href={`/users/${row.userId}`}
                       className="hover:underline"
@@ -130,6 +133,14 @@ export function CartsTable({ rows }: { rows: CartRow[] }) {
                         <div className="text-muted-foreground text-xs">
                           {row.contactEmail}
                         </div>
+                      )}
+                      {row.userId && (
+                        <Link
+                          href={`/users/${row.userId}`}
+                          className="text-muted-foreground text-xs hover:underline"
+                        >
+                          Аккаунт в истории: {row.userName}
+                        </Link>
                       )}
                     </>
                   ) : (
@@ -157,7 +168,7 @@ export function CartsTable({ rows }: { rows: CartRow[] }) {
                         </Badge>
                       )}
                     </div>
-                  ) : row.leadCartId && !row.leadOrderId ? (
+                  ) : pendingLead ? (
                     <Badge variant="warning-light">не дошёл до оплаты</Badge>
                   ) : (
                     <span className="text-muted-foreground">—</span>
