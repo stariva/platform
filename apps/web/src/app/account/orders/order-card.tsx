@@ -91,7 +91,7 @@ export function OrderCard({ order }: { order: AccountOrder }) {
               </span>
             )}
           </div>
-          <div className="min-w-[10rem] flex-1">
+          <div className="min-w-40 flex-1">
             <p className="text-sm text-espresso line-clamp-2">
               {first?.name}
               {rest.length > 0 && (
