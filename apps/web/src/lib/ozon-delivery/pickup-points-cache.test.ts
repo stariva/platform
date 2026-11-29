@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { normalizeDbPickupPoint } from "./pickup-points-cache";
+import {
+  excludePostamatsFromSelection,
+  normalizeDbPickupPoint,
+} from "./pickup-points-cache";
 
 const baseRow = {
   id: "1011000000123456",
@@ -67,5 +70,40 @@ test("database row with unsafe id is dropped", () => {
   assert.equal(
     normalizeDbPickupPoint({ ...baseRow, id: "not-a-number" }),
     null,
+  );
+});
+
+test("new point selection hides postamats but keeps them available by id", () => {
+  const pvz = normalizeDbPickupPoint(baseRow);
+  const postamat = normalizeDbPickupPoint({
+    ...baseRow,
+    id: "1011000000123457",
+    name: "Постамат Ozon",
+    meta: { type: "Постамат" },
+  });
+  assert.ok(pvz);
+  assert.ok(postamat);
+
+  const selection = excludePostamatsFromSelection({
+    points: [pvz, postamat],
+    unavailable: ["closed"],
+  });
+  assert.deepEqual(
+    selection.points.map((point) => point.id),
+    [pvz.id],
+  );
+  assert.deepEqual(
+    selection.unavailable.sort(),
+    [postamat.id, "closed"].sort(),
+  );
+
+  // Поиск по id для уже созданных заказов не фильтруется.
+  assert.equal(
+    normalizeDbPickupPoint({
+      ...baseRow,
+      id: postamat.id,
+      meta: { type: "Постамат" },
+    })?.kind,
+    "postamat",
   );
 });

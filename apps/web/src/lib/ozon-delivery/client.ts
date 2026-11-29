@@ -14,17 +14,18 @@ import {
   OzonDeliveryError,
 } from "./errors";
 import { normalizePointInfo, pointInfoSchema } from "./point-info";
-import type {
-  CheckoutSplit,
-  CreateOrderRequest,
-  CreateOrderResponse,
-  DeliveryCheckoutRequest,
-  DeliveryCheckoutResponse,
-  DeliveryCheckResponse,
-  DeliverySelection,
-  PickupPoint,
-  PickupPointLocation,
-  Posting,
+import {
+  type CheckoutSplit,
+  type CreateOrderRequest,
+  type CreateOrderResponse,
+  type DeliveryCheckoutRequest,
+  type DeliveryCheckoutResponse,
+  type DeliveryCheckResponse,
+  type DeliverySelection,
+  type PickupPoint,
+  type PickupPointLocation,
+  POSTAMAT_UNAVAILABLE_REASON,
+  type Posting,
 } from "./types";
 
 export { isOzonDeliveryConfigured };
@@ -67,12 +68,18 @@ const checkoutResponseSchema = z.object({
           id: positiveInteger,
           delivery_type: z.enum(["COURIER", "PVZ", "POSTAMAT"]),
           unavailable_reason: z.string().optional(),
-          timeslots: z.array(
-            z.object({
-              timeslot_id: positiveInteger,
-              logistic_date_range: z.object({ from: isoDate, to: isoDate }),
-            }),
-          ),
+          // У POSTAMAT поле может отсутствовать. Пустой массив позволит
+          // отклонить такой split как недоступный, а не считать ответ сбоем
+          // и подменять доставку бесплатной ручной.
+          timeslots: z
+            .array(
+              z.object({
+                timeslot_id: positiveInteger,
+                logistic_date_range: z.object({ from: isoDate, to: isoDate }),
+              }),
+            )
+            .nullish()
+            .transform((timeslots) => timeslots ?? []),
         })
         .nullable()
         .optional(),
@@ -349,6 +356,28 @@ export async function checkout(
     checkoutResponseSchema,
     { guarded: true },
   );
+
+  // Seller API формально возвращает POSTAMAT, но такой split не подходит
+  // для /v2/order/create: у него нет обязательного таймслота. Не предлагаем
+  // покупателю точку, доставку в которую нельзя корректно оформить.
+  if (
+    data.splits.some(
+      (split) => split.delivery_method?.delivery_type === "POSTAMAT",
+    )
+  ) {
+    logger.warn("ozon_delivery.checkout.postamat_unsupported", {
+      pointId:
+        request.delivery.method === "pickup"
+          ? request.delivery.pointId
+          : undefined,
+    });
+    return {
+      available: false,
+      reason: POSTAMAT_UNAVAILABLE_REASON,
+      deliveryPriceKopecks: 0,
+      splits: [],
+    };
+  }
 
   const splits: CheckoutSplit[] = [];
   for (const split of data.splits) {

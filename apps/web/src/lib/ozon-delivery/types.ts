@@ -1,5 +1,9 @@
 // Нормализованные типы поверх официального контракта Ozon Seller API.
 
+/** Seller API не даёт пригодного для checkout расчёта доставки в постаматы. */
+export const POSTAMAT_UNAVAILABLE_REASON =
+  "Доставка в постаматы временно недоступна. Выберите пункт выдачи.";
+
 export interface DeliveryCheckRequest {
   phone: string;
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isOzonDeliveryConfigured } from "@/lib/ozon-delivery/auth";
 import {
+  excludePostamatsFromSelection,
   getCachedPickupPointsInfo,
   getNearbyPickupPointLocations,
 } from "@/lib/ozon-delivery/pickup-points-cache";
@@ -69,8 +70,10 @@ export async function GET(request: Request) {
     let nearest: PickupPoint[] = [];
     let unavailable: string[] = [];
     try {
-      ({ points: nearest, unavailable } = await getCachedPickupPointsInfo(
-        selected.slice(0, NEAREST_WITH_DETAILS).map((p) => p.id),
+      ({ points: nearest, unavailable } = excludePostamatsFromSelection(
+        await getCachedPickupPointsInfo(
+          selected.slice(0, NEAREST_WITH_DETAILS).map((p) => p.id),
+        ),
       ));
     } catch (error) {
       console.warn(

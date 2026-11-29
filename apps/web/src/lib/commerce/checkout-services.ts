@@ -14,7 +14,11 @@ import { isOzonDeliveryConfigured } from "@/lib/ozon-delivery/auth";
 import { checkDeliveryAvailable, checkout } from "@/lib/ozon-delivery/client";
 import { isOzonInfrastructureError } from "@/lib/ozon-delivery/errors";
 import { getCachedPickupPointsInfo } from "@/lib/ozon-delivery/pickup-points-cache";
-import type { DeliveryCheckoutResponse } from "@/lib/ozon-delivery/types";
+import {
+  type DeliveryCheckoutResponse,
+  type PickupPoint,
+  POSTAMAT_UNAVAILABLE_REASON,
+} from "@/lib/ozon-delivery/types";
 import {
   createInvoice,
   isRobokassaConfigured,
@@ -61,6 +65,28 @@ function manualQuote(): CheckoutQuote {
     shipments: [],
     manual: true,
   };
+}
+
+function postamatQuote(): CheckoutQuote {
+  return {
+    available: false,
+    reason: POSTAMAT_UNAVAILABLE_REASON,
+    deliveryPriceKopecks: 0,
+    shipments: [],
+  };
+}
+
+/** Сбой кэша не должен блокировать расчёт: тип ещё проверит ответ Ozon. */
+async function getPickupPointForCheckout(
+  pointId: string,
+): Promise<PickupPoint | null> {
+  try {
+    const { points } = await getCachedPickupPointsInfo([pointId]);
+    return points[0] ?? null;
+  } catch (error) {
+    console.warn("[checkout] Не удалось прочитать тип пункта:", error);
+    return null;
+  }
 }
 
 /** Расчёт Ozon без внутренних полей: покупателю нужны цена и даты. */
@@ -172,6 +198,12 @@ export const checkoutServices: CheckoutServices = {
     if (!isOzonDeliveryConfigured()) return { status: "unconfigured" };
     try {
       const items = await resolveCatalogItems(input.items);
+      const pickupPoint = await getPickupPointForCheckout(
+        input.delivery.pointId,
+      );
+      if (pickupPoint?.kind === "postamat") {
+        return { status: "ok", quote: postamatQuote() };
+      }
       const result = await checkout({
         items: items.map((item) => ({
           sku: item.ozonSku,
@@ -238,6 +270,13 @@ export const checkoutServices: CheckoutServices = {
       return { status: "products_price_changed" };
     }
 
+    // Тип пункта проверяем до запроса к Ozon: известный постамат не должен
+    // уйти в fallback ручной доставки из-за неполного ответа Seller API.
+    const pickupPoint = await getPickupPointForCheckout(data.delivery.pointId);
+    if (pickupPoint?.kind === "postamat") {
+      return { status: "delivery_unavailable" };
+    }
+
     // null — Ozon не ответил: заказ принимаем с ручной доставкой, бесплатной
     // для покупателя. Решает сервер, а не клиент: просто так бесплатную
     // доставку не получить
@@ -277,16 +316,6 @@ export const checkoutServices: CheckoutServices = {
     }
 
     // Адрес пункта нужен только мастеру в админке — без него заказ всё равно оформляем
-    const pickupPoint = await getCachedPickupPointsInfo([data.delivery.pointId])
-      .then(({ points }) => points[0] ?? null)
-      .catch((error: unknown) => {
-        console.warn(
-          "[checkout/create] Не удалось получить адрес пункта:",
-          error,
-        );
-        return null;
-      });
-
     // Ручной заказ без адреса пункта мастер не отправит: Ozon ничего не
     // подскажет, значит, адрес должен прийти от покупателя (так делает
     // страница; не пришёл — старая вкладка, пусть оформит заново)
