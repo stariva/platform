@@ -28,6 +28,7 @@ import { env } from "@/env";
 import { reachGoal, trackCreatedOrder } from "@/lib/analytics";
 import { cartLineKey, useCart } from "@/lib/cart/cart-context";
 import { useCartValidation } from "@/lib/cart/use-cart-validation";
+import { saveCheckoutLead } from "@/lib/checkout/lead";
 import {
   type KitAccessMode,
   priceKitBundleLines,
@@ -169,6 +170,37 @@ export default function CheckoutPage() {
     })();
     return () => controller.abort();
   }, [phone, pointId, quoteItemsKey, quoteAttempt]);
+
+  // Снимок оформления для админки: с контактами — после шага «Контакты»,
+  // с доставкой — когда выбран пункт и доставка посчитана. Так мастер видит
+  // и тех, кто бросил чекаут до оплаты
+  // biome-ignore lint/correctness/useExhaustiveDependencies: items пересчитываются каждым рендером корзины, точный повтор снимка не важен
+  useEffect(() => {
+    if (!contact || items.length === 0) return;
+    saveCheckoutLead({
+      contact: {
+        name: contact.name,
+        phone: contact.phone,
+        email: contact.email,
+        comment: contact.comment,
+      },
+      items,
+      ...(quoteState.status === "ready" && selectedPoint
+        ? {
+            delivery: {
+              method: "pickup",
+              pointId: selectedPoint.id,
+              pointTitle: selectedPoint.title,
+              address: pickupPointAddressLine(
+                selectedPoint.title,
+                selectedPoint.address,
+              ),
+              cost: quoteState.quote.deliveryPriceKopecks,
+            },
+          }
+        : {}),
+    });
+  }, [contact, selectedPoint, quoteState]);
 
   /**
    * Корзина живёт в браузере, и товар могут раскупить, пока он в ней лежит.

@@ -33,6 +33,12 @@ export interface CartRow {
   orderStatus: string | null;
   contactName: string | null;
   contactPhone: string | null;
+  /** Черновик чекаута этого браузера; null — до контактов не дошёл. */
+  leadCartId: string | null;
+  leadOrderId: string | null;
+  /** Email из того же источника, что имя и телефон: заказ или черновик чекаута. */
+  contactEmail: string | null;
+  leadAt: Date | null;
 }
 
 /** До трёх строк состава, остальное — «ещё N». */
@@ -66,9 +72,10 @@ export function CartsTable({ rows }: { rows: CartRow[] }) {
           {rows.map((row) => {
             const total = cartTotal(row.items);
             const rest = row.items.length - SHOWN_ITEMS;
+            const pendingLead = row.leadCartId !== null && !row.leadOrderId;
             return (
               <TableRow key={row.cartId}>
-                <TableCell className="max-w-[420px] whitespace-normal">
+                <TableCell className="max-w-105 whitespace-normal">
                   <Link
                     href={`/carts/${row.cartId}`}
                     className="block text-sm hover:underline"
@@ -104,7 +111,9 @@ export function CartsTable({ rows }: { rows: CartRow[] }) {
                   )}
                 </TableCell>
                 <TableCell className="text-sm">
-                  {row.userId ? (
+                  {/* Незаконченное оформление свежее аккаунта из истории:
+                      браузером мог воспользоваться другой человек */}
+                  {row.userId && !pendingLead ? (
                     <Link
                       href={`/users/${row.userId}`}
                       className="hover:underline"
@@ -120,6 +129,19 @@ export function CartsTable({ rows }: { rows: CartRow[] }) {
                       <div className="text-muted-foreground text-xs">
                         {row.contactPhone}
                       </div>
+                      {row.contactEmail && (
+                        <div className="text-muted-foreground text-xs">
+                          {row.contactEmail}
+                        </div>
+                      )}
+                      {row.userId && (
+                        <Link
+                          href={`/users/${row.userId}`}
+                          className="text-muted-foreground text-xs hover:underline"
+                        >
+                          Аккаунт в истории: {row.userName}
+                        </Link>
+                      )}
                     </>
                   ) : (
                     <span className="text-muted-foreground">Гость</span>
@@ -133,19 +155,31 @@ export function CartsTable({ rows }: { rows: CartRow[] }) {
                 <TableCell className="text-sm">
                   {row.orderId && row.orderNumber !== null ? (
                     <div className="flex flex-col items-start gap-1">
+                      {/* Новое оформление не закончено: прошлый заказ — история */}
+                      {pendingLead && (
+                        <Badge variant="warning-light">
+                          не дошёл до оплаты
+                        </Badge>
+                      )}
                       <Link
                         href={`/orders/${row.orderId}`}
-                        className="hover:underline"
+                        className={
+                          pendingLead
+                            ? "text-muted-foreground text-xs hover:underline"
+                            : "hover:underline"
+                        }
                       >
-                        №{row.orderNumber}
+                        {pendingLead && "Прошлый заказ "}№{row.orderNumber}
                         {row.ordersCount > 1 && ` и ещё ${row.ordersCount - 1}`}
                       </Link>
-                      {row.orderStatus && (
+                      {row.orderStatus && !pendingLead && (
                         <Badge variant={statusVariant(row.orderStatus)}>
                           {STATUS_LABELS[row.orderStatus] ?? row.orderStatus}
                         </Badge>
                       )}
                     </div>
+                  ) : pendingLead ? (
+                    <Badge variant="warning-light">не дошёл до оплаты</Badge>
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}

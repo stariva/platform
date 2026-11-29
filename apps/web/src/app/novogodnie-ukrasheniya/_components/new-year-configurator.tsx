@@ -25,6 +25,7 @@ import {
   isNewYearProductPurchasable,
   MIN_NEW_YEAR_ORNAMENT_QUANTITY,
   NEW_YEAR_GIFT_BOX_CAPACITY,
+  NEW_YEAR_MATERIAL_COPY,
   type NewYearConfiguratorProduct,
   newYearDisplayName,
   newYearFigurinesPerItem,
@@ -289,7 +290,7 @@ function OrnamentCard({
             <CheckIcon className="size-4" strokeWidth={2.5} />
           )}
         </span>
-        <span className="grid min-h-36 place-items-center rounded-xl bg-[var(--ny-paper)] p-3 sm:min-h-44">
+        <span className="grid min-h-36 place-items-center rounded-xl bg-(--ny-paper) p-3 sm:min-h-44">
           <ProductImage
             product={product}
             sizes="(max-width: 640px) 42vw, 180px"
@@ -316,7 +317,7 @@ function OrnamentCard({
         </span>
         {selected ? (
           <fieldset
-            className="inline-flex items-center rounded-full border border-espresso/15 bg-[var(--ny-paper)]"
+            className="inline-flex items-center rounded-full border border-espresso/15 bg-(--ny-paper)"
             aria-label={`Количество: ${displayName}`}
           >
             <button
@@ -411,7 +412,7 @@ function SetCard({
             : "border-espresso/10 bg-white/55 hover:border-espresso/30 hover:bg-white",
         )}
       >
-        <span className="relative grid min-h-56 place-items-center bg-[var(--ny-paper)] p-5">
+        <span className="relative grid min-h-56 place-items-center bg-(--ny-paper) p-5">
           <ProductImage
             product={product}
             sizes="(max-width: 768px) 88vw, 300px"
@@ -580,7 +581,7 @@ function BoxOption({
       <span
         className={cn(
           "flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg",
-          selected ? "bg-white/12" : "bg-[var(--ny-paper)]",
+          selected ? "bg-white/12" : "bg-(--ny-paper)",
         )}
       >
         {product ? (
@@ -643,7 +644,7 @@ function Preview({ tiles, limit }: { tiles: PreviewTile[]; limit?: number }) {
   return (
     <div
       data-cart-fly-source
-      className="grid grid-cols-4 gap-2 rounded-2xl bg-[var(--ny-paper)] p-3"
+      className="grid grid-cols-4 gap-2 rounded-2xl bg-(--ny-paper) p-3"
     >
       {visibleTiles.map((tile) => {
         const name =
@@ -1249,7 +1250,7 @@ export function NewYearConfigurator({
 
         <aside
           ref={summaryRef}
-          className="rounded-3xl border border-espresso/10 bg-[var(--ny-paper)] p-5 shadow-[0_24px_70px_-46px_rgba(22,21,19,0.55)] lg:sticky lg:top-24"
+          className="rounded-3xl border border-espresso/10 bg-(--ny-paper) p-5 shadow-[0_24px_70px_-46px_rgba(22,21,19,0.55)] lg:sticky lg:top-24"
         >
           <div className="flex items-baseline justify-between gap-2">
             <StepLabel n={3}>Ваш выбор</StepLabel>
@@ -1404,6 +1405,9 @@ export function NewYearConfigurator({
                 </>
               )}
             </Button>
+            <p className="mt-3 rounded-xl border border-espresso/10 bg-(--ny-paper) px-3 py-2.5 text-xs leading-relaxed text-taupe">
+              {NEW_YEAR_MATERIAL_COPY}
+            </p>
             <p className="mt-3 text-xs leading-relaxed text-taupe">
               Создадим ваш набор в мастерской после оплаты за 2–4 дня. Доставка
               в удобный пункт выдачи Ozon рассчитается на следующем шаге.
