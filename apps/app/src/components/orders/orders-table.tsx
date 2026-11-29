@@ -151,7 +151,7 @@ export function OrdersTable({ orders }: { orders: AdminOrderView[] }) {
                       </div>
                     )}
                   </TableCell>
-                  <TableCell className="max-w-[360px] text-sm whitespace-normal">
+                  <TableCell className="max-w-90 text-sm whitespace-normal">
                     {items && (
                       <div className="flex items-center gap-3">
                         {items.image ? (
