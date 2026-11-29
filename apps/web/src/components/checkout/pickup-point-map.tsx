@@ -250,9 +250,14 @@ export function PickupPointMap({
   }
 
   return (
-    <div
-      ref={containerRef}
-      className="h-64 sm:h-96 w-full overflow-hidden rounded-xl border border-espresso/15 bg-sand"
-    />
+    <div className="relative h-64 sm:h-96 w-full">
+      {/* absolute: карта прописывает внутренним элементам размеры в px от
+          контейнера — в потоке её intrinsic-ширина раздует auto-трек грида,
+          контейнер перемерится и вырастет снова. Вне потока цикл разорван. */}
+      <div
+        ref={containerRef}
+        className="absolute inset-0 overflow-hidden rounded-xl border border-espresso/15 bg-sand"
+      />
+    </div>
   );
 }

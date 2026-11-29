@@ -391,7 +391,7 @@ export default function InstantMadeToOrderCheckoutPage() {
     return (
       <Shell>
         <div
-          className="grid gap-10 lg:gap-14 lg:grid-cols-[minmax(0,1fr)_400px]"
+          className="grid grid-cols-1 gap-10 lg:gap-14 lg:grid-cols-[minmax(0,1fr)_400px]"
           aria-busy="true"
         >
           <div className="space-y-4">
@@ -460,8 +460,10 @@ export default function InstantMadeToOrderCheckoutPage() {
         оплаты, отдельной доплаты после изготовления не будет.
       </p>
 
-      <div className="grid gap-10 lg:gap-14 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
-        <div>
+      <div className="grid grid-cols-1 gap-10 lg:gap-14 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
+        {/* min-w-0: на мобильном колонка одна, и без этого пункты Ozon
+            распирают страницу по горизонтали через min-content grid-элемента */}
+        <div className="min-w-0">
           <MobileOrderSummary
             items={items}
             subtotal={subtotal}
