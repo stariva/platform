@@ -110,6 +110,7 @@ export const list = adminProcedure
         or ${user.email} ilike ${pattern}
         or ${productOrders.contactName} ilike ${pattern}
         or ${productOrders.contactPhone} ilike ${pattern}
+        or ${productOrders.contactEmail} ilike ${pattern}
         or ${checkoutLeads.contactName} ilike ${pattern}
         or ${checkoutLeads.contactPhone} ilike ${pattern}
         or ${checkoutLeads.contactEmail} ilike ${pattern}
@@ -136,6 +137,7 @@ export const list = adminProcedure
           orderStatus: productOrders.status,
           contactName: productOrders.contactName,
           contactPhone: productOrders.contactPhone,
+          contactEmail: productOrders.contactEmail,
           // Черновик чекаута этого браузера: контакты человека, который
           // не обязательно дошёл до создания заказа
           leadCartId: checkoutLeads.cartId,
@@ -183,7 +185,7 @@ export const list = adminProcedure
             ...row,
             contactName: fromLead ? leadContactName : row.contactName,
             contactPhone: fromLead ? leadContactPhone : row.contactPhone,
-            contactEmail: fromLead ? leadContactEmail : null,
+            contactEmail: fromLead ? leadContactEmail : row.contactEmail,
           };
         },
       ),

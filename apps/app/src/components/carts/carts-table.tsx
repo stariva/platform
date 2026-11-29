@@ -36,7 +36,7 @@ export interface CartRow {
   /** Черновик чекаута этого браузера; null — до контактов не дошёл. */
   leadCartId: string | null;
   leadOrderId: string | null;
-  /** Email из того же источника, что имя и телефон (черновик чекаута). */
+  /** Email из того же источника, что имя и телефон: заказ или черновик чекаута. */
   contactEmail: string | null;
   leadAt: Date | null;
 }
