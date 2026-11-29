@@ -4,6 +4,7 @@ import { bazovyeUzlyMakrame } from "./5-bazovykh-uzlov-makrame";
 import { chtoNadetNaFotosessiyuVPuteshestvii } from "./chto-nadet-na-fotosessiyu-v-puteshestvii";
 import { dizainMakrameSChegoNachatEsliVyNeKhudozhnik } from "./dizain-makrame-s-chego-nachat-esli-vy-ne-khudozhnik";
 import { elkaIzMakrameSvoimiRukami } from "./elka-iz-makrame-svoimi-rukami";
+import { elkaVRusskomStile } from "./elka-v-russkom-stile";
 import { filosofiyaSlowLivingIRuchnayaRabota } from "./filosofiya-slow-living-i-ruchnaya-rabota";
 import { gnomyVInterereOsenniyDekor } from "./gnomy-v-interere-osenniy-dekor-dlya-doma";
 import { istoriyaMakrameOtMoryakovDoInterera } from "./istoriya-makrame-ot-moryakov-do-interera";
@@ -34,6 +35,7 @@ import type { BlogPost } from "./types";
 import { uhodZaIzdeliyamiIzMakrame } from "./uhod-za-izdeliyami-iz-makrame";
 
 export const blogPosts: BlogPost[] = [
+  elkaVRusskomStile,
   istoriyaMakrameOtMoryakovDoInterera,
   kakVybratMakrameSvetilnikDlyaDoma,
   uhodZaIzdeliyamiIzMakrame,
