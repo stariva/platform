@@ -259,6 +259,7 @@ export function PickupPointPicker({ onChange }: PickupPointPickerProps) {
 
   // На мобильном список длинный: после выбора пункта его карточка с режимом
   // работы уходит за экран — подводим её, если она не видна целиком
+  // biome-ignore lint/correctness/useExhaustiveDependencies: selectedPoint меняет высоту карточки после загрузки деталей
   useEffect(() => {
     if (!selectedId) return;
     const card = selectedCardRef.current;
@@ -273,7 +274,7 @@ export function PickupPointPicker({ onChange }: PickupPointPickerProps) {
       behavior: reduceMotion ? "auto" : "smooth",
       block: "start",
     });
-  }, [selectedId]);
+  }, [selectedId, selectedPoint]);
 
   const centerLat = viewCenter?.[0] ?? anchor?.lat;
   const centerLon = viewCenter?.[1] ?? anchor?.lon;
@@ -378,7 +379,7 @@ export function PickupPointPicker({ onChange }: PickupPointPickerProps) {
               aria-autocomplete="list"
               aria-expanded={suggestions.length > 0}
               aria-controls="checkout-address-suggestions"
-              className="h-12 rounded-xl pl-10 pr-11 sm:h-9 sm:rounded-md sm:pl-9 sm:pr-9"
+              className="h-12 rounded-xl pl-10 pr-13 sm:h-9 sm:rounded-md sm:pl-9 sm:pr-11"
             />
             {query && (
               <button
@@ -389,7 +390,7 @@ export function PickupPointPicker({ onChange }: PickupPointPickerProps) {
                   document.getElementById("checkout-address")?.focus();
                 }}
                 aria-label="Очистить адрес"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 flex size-9 items-center justify-center rounded-full text-taupe hover:text-espresso"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 flex size-11 items-center justify-center rounded-full text-taupe hover:text-espresso sm:size-9"
               >
                 <XIcon className="size-4" />
               </button>

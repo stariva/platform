@@ -165,7 +165,7 @@ export function PromoCodeField({
                 variant="outline"
                 onClick={onApply}
                 disabled={disabled || !value.trim() || checking}
-                className="absolute right-1.5 top-1/2 h-9 -translate-y-1/2 rounded-full border-espresso/20 px-4"
+                className="absolute right-1.5 top-1/2 h-11 -translate-y-1/2 rounded-full border-espresso/20 px-4"
               >
                 {checking ? <Spinner /> : "Применить"}
               </Button>
