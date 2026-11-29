@@ -11,82 +11,101 @@ let afterRollback: (() => Promise<void>) | undefined;
 const pickupUpsertSizes: number[] = [];
 const pickupUpsertedRows: Array<Record<string, unknown>> = [];
 let pickupDeactivated = 0;
+let deactivatedAt: Date | undefined;
+let skipPickupWrites = false;
 
 function sqlText(command: unknown): string {
   return new PgDialect().sqlToQuery(command as SQL).sql;
 }
 
-const tx = {
-  execute: async (command: unknown) => {
-    const text = sqlText(command);
-    if (text.includes("pg_advisory_xact_lock")) events.push("lock");
-    if (text.includes("pg_try_advisory_xact_lock")) {
-      return { rows: [{ acquired: true }] };
-    }
-    return { rows: [] };
-  },
-  select: () => ({
-    from: () => ({
-      where: () => ({
-        limit: async () => (row ? [{ ...row }] : []),
+function makeTx() {
+  let hasStatementTimeout = false;
+  return {
+    execute: async (command: unknown) => {
+      const text = sqlText(command);
+      if (text.includes("set_config('statement_timeout'")) {
+        hasStatementTimeout = true;
+      }
+      if (text.includes("pg_advisory_xact_lock")) events.push("lock");
+      if (text.includes("pg_try_advisory_xact_lock")) {
+        return { rows: [{ acquired: true }] };
+      }
+      return { rows: [] };
+    },
+    select: () => ({
+      from: () => ({
+        where: () => ({
+          limit: async () => (row ? [{ ...row }] : []),
+        }),
       }),
     }),
-  }),
-  insert: () => ({
-    values: (values: { refreshToken: string }) => {
-      const apply = async () => {
-        row = { refreshToken: values.refreshToken };
-        return [];
-      };
-      return {
-        onConflictDoNothing: () => ({
+    insert: () => ({
+      values: (values: { refreshToken: string } | Array<{ id: string }>) => {
+        if (Array.isArray(values)) {
+          return {
+            onConflictDoUpdate: () => ({
+              returning: async () => {
+                assert.ok(hasStatementTimeout);
+                pickupUpsertSizes.push(values.length);
+                pickupUpsertedRows.push(...values);
+                events.push("pvz-upsert");
+                return skipPickupWrites ? [] : values.map(({ id }) => ({ id }));
+              },
+            }),
+          };
+        }
+        const apply = async () => {
+          row = { refreshToken: values.refreshToken };
+          return [];
+        };
+        return {
+          onConflictDoNothing: () => ({
+            returning: async () => {
+              if (row) return [];
+              await apply();
+              return [{ id: "current" }];
+            },
+          }),
+          onConflictDoUpdate: apply,
+        };
+      },
+    }),
+    update: () => ({
+      set: (values: {
+        refreshToken?: string;
+        isActive?: boolean;
+        syncedAt?: Date;
+      }) => ({
+        where: () => ({
           returning: async () => {
-            if (row) return [];
-            await apply();
+            if (typeof values.refreshToken !== "string") {
+              assert.equal(values.isActive, false);
+              deactivatedAt = values.syncedAt;
+              pickupDeactivated += 1;
+              events.push("pvz-deactivate");
+              return [{ id: "deactivated" }];
+            }
+            if (failNextRotationUpdate) {
+              failNextRotationUpdate = false;
+              throw new Error("connection lost after OAuth rotation");
+            }
+            rotatedTo.push(values.refreshToken);
+            row = { refreshToken: values.refreshToken };
             return [{ id: "current" }];
           },
         }),
-        onConflictDoUpdate: apply,
-      };
-    },
-  }),
-  update: () => ({
-    set: (values: { refreshToken?: string; isActive?: boolean }) => ({
-      where: () => ({
-        returning: async () => {
-          if (typeof values.refreshToken !== "string") {
-            pickupDeactivated += 1;
-            events.push("pvz-deactivate");
-            return [{ id: "deactivated" }];
-          }
-          if (failNextRotationUpdate) {
-            failNextRotationUpdate = false;
-            throw new Error("connection lost after OAuth rotation");
-          }
-          rotatedTo.push(values.refreshToken);
-          row = { refreshToken: values.refreshToken };
-          return [{ id: "current" }];
-        },
       }),
     }),
-  }),
-};
+  };
+}
 
 mock.module("@stariva/db", () => ({ and, db: {}, eq, lte, sql }));
 mock.module("@stariva/db/client", () => ({
   createDatabase: () => ({
-    insert: () => ({
-      values: (values: Array<Record<string, unknown>>) => {
-        pickupUpsertSizes.push(values.length);
-        pickupUpsertedRows.push(...values);
-        events.push("pvz-upsert");
-        return { onConflictDoUpdate: async () => [] };
-      },
-    }),
     transaction: async (callback: (tx: unknown) => Promise<unknown>) => {
       const snapshot = row;
       try {
-        return await callback(tx);
+        return await callback(makeTx());
       } catch (error) {
         row = snapshot;
         const onRollback = afterRollback;
@@ -137,6 +156,8 @@ const POINT_INFO_URL = "https://api-seller.ozon.ru/v1/delivery/point/info";
 const pickupInfoBatchSizes: number[] = [];
 let refreshCount = 0;
 let pickupPointsStatus = 500;
+let listOverride: object | undefined;
+let pointListRequestedAt = 0;
 let testcookieDanced = false;
 const requestedRefreshTokens: string[] = [];
 globalThis.fetch = mock(async (url, init) => {
@@ -159,6 +180,10 @@ globalThis.fetch = mock(async (url, init) => {
     if (pickupPointsStatus !== 200) {
       return new Response(null, { status: pickupPointsStatus });
     }
+    pointListRequestedAt = Date.now();
+    if (listOverride) return Response.json(listOverride);
+    // Make a timestamp assigned after the response observably newer.
+    await Bun.sleep(10);
     return Response.json({
       points: Array.from({ length: 101 }, (_, index) => {
         const id = 1_000_000 + index;
@@ -308,6 +333,21 @@ assert.equal(await getOzonDeliveryAccessToken(), refreshedAfter401);
 // деактивирует пропавшие пункты: регрессия к одному большому upsert здесь
 // видна по размерам пачек.
 pickupPointsStatus = 200;
+for (const malformedList of [
+  { points: {} },
+  { points: [{ map_point_id: 1_000_000 }, { map_point_id: 0 }] },
+]) {
+  listOverride = malformedList;
+  await assert.rejects(
+    syncOzonPickupPoints(),
+    /ozon_delivery_pvz_bad_list_response/,
+  );
+}
+assert.deepEqual(pickupInfoBatchSizes, []);
+assert.deepEqual(pickupUpsertSizes, []);
+assert.equal(pickupDeactivated, 0);
+listOverride = undefined;
+
 const successfulSync = await syncOzonPickupPoints();
 assert.equal(successfulSync.upserted, 101);
 assert.equal(successfulSync.deactivated, 1);
@@ -327,3 +367,21 @@ const firstUpsertedMeta = pickupUpsertedRows[0]?.meta as {
 assert.equal(firstUpsertedMeta.addressDetails?.city, "Москва");
 const deactivateAt = events.lastIndexOf("pvz-deactivate");
 assert.ok(deactivateAt > events.lastIndexOf("pvz-upsert"));
+
+const syncVersion = pickupUpsertedRows[0]?.syncedAt;
+assert.ok(syncVersion instanceof Date);
+assert.ok(syncVersion.getTime() <= pointListRequestedAt);
+assert.equal(deactivatedAt?.getTime(), syncVersion.getTime());
+
+// SQL can reject all valid candidates as stale. Their presence still permits
+// deactivation, whose own version predicate protects newer rows.
+skipPickupWrites = true;
+const staleSync = await syncOzonPickupPoints();
+assert.equal(staleSync.upserted, 0);
+assert.equal(staleSync.deactivated, 1);
+
+listOverride = { points: [] };
+const emptySync = await syncOzonPickupPoints();
+assert.equal(emptySync.upserted, 0);
+assert.equal(emptySync.deactivated, 0);
+assert.equal(pickupDeactivated, 2);

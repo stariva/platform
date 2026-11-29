@@ -40,41 +40,31 @@ interface PointLocation {
   coordinate?: { lat: number; long: number };
 }
 
-/**
- * point/list отдаёт десятки тысяч элементов одним JSON. Zod по полной схеме
- * строит вторую глубокую копию массива и вместе с исходным ответом вдвое
- * раздувает пик памяти пода, поэтому здесь проверяем только нужные поля.
- */
-function parsePointLocations(payload: unknown): PointLocation[] {
-  const points = (payload as { points?: unknown } | null)?.points;
-  if (!Array.isArray(points)) {
-    throw new Error("ozon_delivery_pvz_bad_list_response");
-  }
+// Проверяем оболочку, сохраняя ссылку на исходный массив. Полная схема
+// массива создала бы вторую копию десятков тысяч записей.
+const pointListResponseSchema = z.object({
+  points: z.custom<unknown[]>(Array.isArray),
+});
+
+const pointLocationSchema = z.object({
+  map_point_id: z.number().int().positive(),
+  coordinate: z
+    .object({ lat: z.number(), long: z.number() })
+    .optional()
+    .catch(undefined),
+});
+
+function parsePointLocations(points: unknown[]): PointLocation[] {
   const locations: PointLocation[] = [];
   for (const raw of points) {
-    if (!raw || typeof raw !== "object") continue;
-    const item = raw as { map_point_id?: unknown; coordinate?: unknown };
-    const id = item.map_point_id;
-    if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) {
-      continue;
+    const point = pointLocationSchema.safeParse(raw);
+    if (!point.success) {
+      throw new Error("ozon_delivery_pvz_bad_list_response");
     }
-
-    let coordinate: PointLocation["coordinate"];
-    if (item.coordinate && typeof item.coordinate === "object") {
-      const { lat, long } = item.coordinate as {
-        lat?: unknown;
-        long?: unknown;
-      };
-      if (
-        typeof lat === "number" &&
-        Number.isFinite(lat) &&
-        typeof long === "number" &&
-        Number.isFinite(long)
-      ) {
-        coordinate = { lat, long };
-      }
-    }
-    locations.push({ id, coordinate });
+    locations.push({
+      id: point.data.map_point_id,
+      coordinate: point.data.coordinate,
+    });
   }
   return locations;
 }
@@ -203,7 +193,11 @@ async function fetchPickupPointLocations(
     signal,
   );
   await ensureOk(res, accessToken);
-  return parsePointLocations(await res.json());
+  const payload = pointListResponseSchema.safeParse(await res.json());
+  if (!payload.success) {
+    throw new Error("ozon_delivery_pvz_bad_list_response");
+  }
+  return parsePointLocations(payload.data.points);
 }
 
 async function fetchPointInfoBatch(
@@ -264,7 +258,7 @@ async function fetchAndUpsertPointInfos(
   signal: AbortSignal,
   coordsById: Map<number, { lat: number; long: number }>,
   syncedAt: Date,
-): Promise<{ infoCount: number; upserted: number }> {
+): Promise<{ infoCount: number; usableCount: number; upserted: number }> {
   const abort = new AbortController();
   const workerSignal = AbortSignal.any([signal, abort.signal]);
   const validIds = new Set(ids);
@@ -273,6 +267,7 @@ async function fetchAndUpsertPointInfos(
   let batchesDone = 0;
   let cursor = 0;
   let infoCount = 0;
+  let usableCount = 0;
   let upserted = 0;
 
   async function worker(): Promise<void> {
@@ -295,8 +290,9 @@ async function fetchAndUpsertPointInfos(
       }
       if (rows.length > 0) {
         workerSignal.throwIfAborted();
-        await upsertPickupPointRows(rows);
-        upserted += rows.length;
+        usableCount += rows.length;
+        const written = await upsertPickupPointRows(rows, workerSignal);
+        upserted += written;
       }
 
       batchesDone += 1;
@@ -317,7 +313,7 @@ async function fetchAndUpsertPointInfos(
     abort.abort(error);
     throw error;
   }
-  return { infoCount, upserted };
+  return { infoCount, usableCount, upserted };
 }
 
 /** Маппинг point/info Ozon в строку БД; координаты добираются из point/list. */
@@ -413,6 +409,7 @@ export async function syncOzonPickupPoints(
   // HTTP-фаза идёт без долгой интерактивной транзакции: выкачка занимает
   // минуты, а обрыв соединения с БД на всё это время нам не нужен. Частичные
   // upsert идемпотентны; деактивация запускается только после полной выгрузки.
+  const syncedAt = new Date();
   const locations = await fetchPickupPointLocations(accessToken, signal);
   const coordsById = new Map(
     locations.flatMap((point) =>
@@ -430,9 +427,8 @@ export async function syncOzonPickupPoints(
   // роняет весь INSERT (ON CONFLICT не может затронуть строку дважды).
   const uniqueIds = [...new Set(locations.map((point) => point.id))];
   const freshIds = uniqueIds.map(String);
-  const syncedAt = new Date();
 
-  const { infoCount, upserted } = await fetchAndUpsertPointInfos(
+  const { infoCount, usableCount, upserted } = await fetchAndUpsertPointInfos(
     uniqueIds,
     accessToken,
     signal,
@@ -442,7 +438,7 @@ export async function syncOzonPickupPoints(
 
   signal.throwIfAborted();
   // Не деактивируем кэш, если ответ не содержит ни одной пригодной записи.
-  if (upserted === 0) {
+  if (usableCount === 0) {
     logger.warn("ozon.pvz.sync_empty", {
       locations: locations.length,
       infos: infoCount,
@@ -476,26 +472,35 @@ function excluded(column: { name: string }) {
  */
 async function upsertPickupPointRows(
   rows: NonNullable<ReturnType<typeof mapToInsert>>[],
-): Promise<void> {
-  if (rows.length === 0) return;
-  await syncDb
-    .insert(ozonPickupPoints)
-    .values(rows)
-    .onConflictDoUpdate({
-      target: ozonPickupPoints.id,
-      setWhere: sql`${excluded(ozonPickupPoints.syncedAt)} >= ${ozonPickupPoints.syncedAt}`,
-      set: {
-        name: excluded(ozonPickupPoints.name),
-        address: excluded(ozonPickupPoints.address),
-        city: excluded(ozonPickupPoints.city),
-        lat: excluded(ozonPickupPoints.lat),
-        lon: excluded(ozonPickupPoints.lon),
-        workingHours: excluded(ozonPickupPoints.workingHours),
-        meta: excluded(ozonPickupPoints.meta),
-        isActive: excluded(ozonPickupPoints.isActive),
-        syncedAt: excluded(ozonPickupPoints.syncedAt),
-      },
-    });
+  signal: AbortSignal,
+): Promise<number> {
+  return syncDb.transaction(async (tx) => {
+    signal.throwIfAborted();
+    await tx.execute(
+      sql`select set_config('statement_timeout', ${String(DB_TIMEOUT_MS)}, true)`,
+    );
+    signal.throwIfAborted();
+    const upserted = await tx
+      .insert(ozonPickupPoints)
+      .values(rows)
+      .onConflictDoUpdate({
+        target: ozonPickupPoints.id,
+        setWhere: sql`${excluded(ozonPickupPoints.syncedAt)} >= ${ozonPickupPoints.syncedAt}`,
+        set: {
+          name: excluded(ozonPickupPoints.name),
+          address: excluded(ozonPickupPoints.address),
+          city: excluded(ozonPickupPoints.city),
+          lat: excluded(ozonPickupPoints.lat),
+          lon: excluded(ozonPickupPoints.lon),
+          workingHours: excluded(ozonPickupPoints.workingHours),
+          meta: excluded(ozonPickupPoints.meta),
+          isActive: excluded(ozonPickupPoints.isActive),
+          syncedAt: excluded(ozonPickupPoints.syncedAt),
+        },
+      })
+      .returning({ id: ozonPickupPoints.id });
+    return upserted.length;
+  });
 }
 
 /**
@@ -523,7 +528,7 @@ async function deactivateMissingPickupPoints(
 
     const deactivated = await tx
       .update(ozonPickupPoints)
-      .set({ isActive: false })
+      .set({ isActive: false, syncedAt })
       .where(
         and(
           eq(ozonPickupPoints.isActive, true),
