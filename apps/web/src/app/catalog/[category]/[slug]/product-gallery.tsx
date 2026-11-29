@@ -149,23 +149,25 @@ export function ProductGallery({ images, name, badge }: ProductGalleryProps) {
           className="absolute inset-0 block size-full cursor-zoom-in overflow-hidden focus-visible:ring-2 focus-visible:ring-espresso focus-visible:ring-inset"
         >
           <span
-            className="absolute inset-0 transition-transform duration-200 ease-out will-change-transform motion-reduce:transition-none"
+            className="absolute inset-0 p-4 transition-transform duration-200 ease-out will-change-transform motion-reduce:transition-none sm:p-6"
             style={{
               transform: `scale(${hovered ? HOVER_ZOOM : 1})`,
               transformOrigin: `${hoverOrigin.x}% ${hoverOrigin.y}%`,
             }}
           >
-            <Image
-              src={src}
-              alt={name}
-              fill
-              draggable={false}
-              className="object-cover"
-              priority
-              loading="eager"
-              sizes="(max-width: 1024px) 100vw, 50vw"
-              unoptimized={isRemote(src)}
-            />
+            <span className="relative block size-full">
+              <Image
+                src={src}
+                alt={name}
+                fill
+                draggable={false}
+                className="object-contain"
+                priority
+                loading="eager"
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                unoptimized={isRemote(src)}
+              />
+            </span>
           </span>
         </button>
 
