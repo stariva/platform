@@ -1,10 +1,29 @@
-import { asc, db, inArray, sql } from "@stariva/db";
+import { and, asc, db, inArray, sql } from "@stariva/db";
 import { type OzonPickupPoint, ozonPickupPoints } from "@stariva/db/schema";
 import { normalizePointInfo, type OzonPointInfo } from "./point-info";
 import type { PickupPoint, PickupPointLocation } from "./types";
 
 export interface NearbyPickupPointLocation extends PickupPointLocation {
   distanceKm: number;
+}
+
+/**
+ * Постаматы остаются в кэше для уже созданных заказов, но не должны
+ * предлагаться в новом checkout: Seller API не даёт для них полноценный split.
+ */
+export function excludePostamatsFromSelection(result: {
+  points: PickupPoint[];
+  unavailable: string[];
+}): { points: PickupPoint[]; unavailable: string[] } {
+  const postamatIds = new Set(
+    result.points
+      .filter((point) => point.kind === "postamat")
+      .map((point) => point.id),
+  );
+  return {
+    points: result.points.filter((point) => point.kind !== "postamat"),
+    unavailable: [...new Set([...result.unavailable, ...postamatIds])],
+  };
 }
 
 /**
@@ -30,7 +49,15 @@ export async function getNearbyPickupPointLocations(
       distanceKm,
     })
     .from(ozonPickupPoints)
-    .where(sql`${ozonPickupPoints.isActive} = true`)
+    .where(
+      and(
+        sql`${ozonPickupPoints.isActive} = true`,
+        // Фильтруем до LIMIT, иначе ближайшие постаматы вытесняют ПВЗ.
+        // Тип хранится в meta.type, а название может дублировать его в name.
+        sql`coalesce(${ozonPickupPoints.meta}->>'type', '') !~* '(постамат|postamat)'`,
+        sql`${ozonPickupPoints.name} !~* '(постамат|postamat)'`,
+      ),
+    )
     .orderBy(asc(distanceKm))
     .limit(limit);
 }

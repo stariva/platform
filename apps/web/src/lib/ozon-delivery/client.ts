@@ -14,17 +14,18 @@ import {
   OzonDeliveryError,
 } from "./errors";
 import { normalizePointInfo, pointInfoSchema } from "./point-info";
-import type {
-  CheckoutSplit,
-  CreateOrderRequest,
-  CreateOrderResponse,
-  DeliveryCheckoutRequest,
-  DeliveryCheckoutResponse,
-  DeliveryCheckResponse,
-  DeliverySelection,
-  PickupPoint,
-  PickupPointLocation,
-  Posting,
+import {
+  type CheckoutSplit,
+  type CreateOrderRequest,
+  type CreateOrderResponse,
+  type DeliveryCheckoutRequest,
+  type DeliveryCheckoutResponse,
+  type DeliveryCheckResponse,
+  type DeliverySelection,
+  type PickupPoint,
+  type PickupPointLocation,
+  POSTAMAT_UNAVAILABLE_REASON,
+  type Posting,
 } from "./types";
 
 export { isOzonDeliveryConfigured };
@@ -56,23 +57,29 @@ const REQUEST_TIMEOUT_MS = 30_000;
 // Покупатель ждёт ответа на странице оформления — отвечаем быстро и отказом
 const INTERACTIVE_TIMEOUT_MS = 8_000;
 const POINT_LIST_TIMEOUT_MS = 60_000;
+const postamatSplitSchema = z.object({
+  delivery_method: z.object({ delivery_type: z.literal("POSTAMAT") }),
+});
 // Сплит, который Ozon не может доставить, приходит без способа доставки
 // и с warehouse_id = 0 — такие сплиты отбрасываются в checkout().
-const checkoutResponseSchema = z.object({
+const checkoutSplitsSchema = z.object({
   splits: z.array(
     z.object({
       commissions: z.object({ total: moneySchema }).nullable().optional(),
       delivery_method: z
         .object({
           id: positiveInteger,
-          delivery_type: z.enum(["COURIER", "PVZ", "POSTAMAT"]),
+          delivery_type: z.enum(["COURIER", "PVZ"]),
           unavailable_reason: z.string().optional(),
-          timeslots: z.array(
-            z.object({
-              timeslot_id: positiveInteger,
-              logistic_date_range: z.object({ from: isoDate, to: isoDate }),
-            }),
-          ),
+          timeslots: z
+            .array(
+              z.object({
+                timeslot_id: positiveInteger,
+                logistic_date_range: z.object({ from: isoDate, to: isoDate }),
+              }),
+            )
+            .nullish()
+            .transform((timeslots) => timeslots ?? []),
         })
         .nullable()
         .optional(),
@@ -85,6 +92,16 @@ const checkoutResponseSchema = z.object({
     }),
   ),
 });
+// POSTAMAT означает отказ для всего заказа, даже если другие поля ответа
+// неполные. Разбираем комиссии и таймслоты только для остальных ответов.
+const checkoutResponseSchema = z
+  .object({ splits: z.array(z.unknown()) })
+  .transform((data) =>
+    data.splits.some((split) => postamatSplitSchema.safeParse(split).success)
+      ? null
+      : data,
+  )
+  .pipe(z.union([z.null(), checkoutSplitsSchema]));
 const createOrderResponseSchema = z.object({
   order_number: z.string().min(1),
   postings: z.array(z.string().min(1)),
@@ -349,6 +366,24 @@ export async function checkout(
     checkoutResponseSchema,
     { guarded: true },
   );
+
+  // Seller API формально возвращает POSTAMAT, но такой split не подходит
+  // для /v2/order/create: у него нет обязательного таймслота. Не предлагаем
+  // покупателю точку, доставку в которую нельзя корректно оформить.
+  if (data === null) {
+    logger.warn("ozon_delivery.checkout.postamat_unsupported", {
+      pointId:
+        request.delivery.method === "pickup"
+          ? request.delivery.pointId
+          : undefined,
+    });
+    return {
+      available: false,
+      reason: POSTAMAT_UNAVAILABLE_REASON,
+      deliveryPriceKopecks: 0,
+      splits: [],
+    };
+  }
 
   const splits: CheckoutSplit[] = [];
   for (const split of data.splits) {

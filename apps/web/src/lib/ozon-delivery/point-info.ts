@@ -148,7 +148,7 @@ export function normalizePointInfo(
     id: String(point.map_point_id),
     latitude,
     longitude,
-    kind: /постамат/i.test(typeName) ? "postamat" : "pvz",
+    kind: /постамат|postamat/i.test(typeName) ? "postamat" : "pvz",
     title: addressTitle(address, point.address_details),
     locality: clean(point.address_details?.city),
     address,

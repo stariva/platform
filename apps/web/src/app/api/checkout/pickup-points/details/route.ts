@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { isOzonDeliveryConfigured } from "@/lib/ozon-delivery/auth";
-import { getCachedPickupPointsInfo } from "@/lib/ozon-delivery/pickup-points-cache";
+import {
+  excludePostamatsFromSelection,
+  getCachedPickupPointsInfo,
+} from "@/lib/ozon-delivery/pickup-points-cache";
 import type { PickupPointDetailsResponse } from "@/lib/ozon-delivery/types";
 
 export const runtime = "nodejs";
@@ -31,8 +34,9 @@ export async function GET(request: Request) {
   }
 
   try {
-    const body: PickupPointDetailsResponse =
-      await getCachedPickupPointsInfo(ids);
+    const body: PickupPointDetailsResponse = excludePostamatsFromSelection(
+      await getCachedPickupPointsInfo(ids),
+    );
     return NextResponse.json(body, {
       headers: { "Cache-Control": "private, max-age=600" },
     });
