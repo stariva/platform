@@ -147,7 +147,7 @@ function StepLabel({
         className,
       )}
     >
-      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-espresso text-[11px] leading-none text-parchment">
+      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-(--ny-deep) text-[11px] leading-none text-parchment">
         {n}
       </span>
       {children}
@@ -179,7 +179,7 @@ function ModeButton({
         "min-h-20 rounded-2xl border p-4 text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-espresso",
         featured ? "flex-1 sm:flex-[1.18]" : "flex-1 sm:flex-[0.82]",
         active
-          ? "border-espresso bg-espresso text-parchment shadow-[0_18px_44px_-26px_rgba(22,21,19,0.7)]"
+          ? "border-(--ny-deep) bg-(--ny-deep) text-parchment shadow-[0_18px_44px_-26px_rgba(127,45,38,0.55)]"
           : "border-espresso/12 bg-white/55 text-espresso hover:border-espresso/35 hover:bg-white",
       )}
     >
@@ -547,7 +547,7 @@ function BoxOption({
       className={cn(
         "flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-espresso disabled:cursor-not-allowed disabled:opacity-55",
         selected
-          ? "border-espresso bg-espresso text-parchment"
+          ? "border-(--ny-deep) bg-(--ny-deep) text-parchment"
           : "border-espresso/12 bg-white/60 text-espresso hover:border-espresso/35",
       )}
     >
@@ -1328,7 +1328,7 @@ export function NewYearConfigurator({
               size="lg"
               disabled={!canAdd}
               onClick={(event) => addSelection(event.currentTarget)}
-              className="mt-4 min-h-12 w-full rounded-full bg-espresso text-parchment hover:bg-(--ny-accent)"
+              className="mt-4 min-h-12 w-full rounded-full bg-(--ny-deep) text-parchment hover:bg-(--ny-accent)"
             >
               {added ? (
                 <>
@@ -1378,7 +1378,7 @@ export function NewYearConfigurator({
               type="button"
               disabled={!canAdd}
               onClick={(event) => addSelection(event.currentTarget)}
-              className="min-h-10 shrink-0 rounded-full bg-espresso px-4 text-sm text-parchment hover:bg-(--ny-accent)"
+              className="min-h-10 shrink-0 rounded-full bg-(--ny-deep) px-4 text-sm text-parchment hover:bg-(--ny-accent)"
             >
               {added ? (
                 <>
@@ -1402,10 +1402,10 @@ export function NewYearConfigurator({
               .getElementById("configurator")
               ?.scrollIntoView({ behavior: "smooth", block: "start" });
           }}
-          className="fixed bottom-4 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-2xl border border-espresso/15 bg-espresso px-4 py-3 text-left text-parchment shadow-[0_18px_44px_-18px_rgba(22,21,19,0.7)] sm:left-auto sm:right-6 sm:w-auto sm:translate-x-0"
+          className="fixed bottom-4 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-2xl border border-espresso/15 bg-(--ny-deep) px-4 py-3 text-left text-parchment shadow-[0_18px_44px_-18px_rgba(127,45,38,0.55)] sm:left-auto sm:right-6 sm:w-auto sm:translate-x-0"
         >
           <CheckIcon
-            className="size-5 shrink-0 text-(--ny-accent)"
+            className="size-5 shrink-0 text-parchment"
             strokeWidth={2.5}
             aria-hidden="true"
           />
