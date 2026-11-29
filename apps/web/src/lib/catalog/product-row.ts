@@ -9,8 +9,8 @@ const DEFAULT_MATERIAL = "100% хлопок";
 
 /**
  * Новогодние украшения, наборы и коробки печатаются, а не плетутся из шнура,
- * поэтому хлопковый фолбэк для них — враньё: без явного материала в базе
- * поле просто не выводим.
+ * поэтому хлопковый фолбэк для них — враньё. Их состав на витрине не выводим,
+ * даже если поле материала заполнено в базе.
  */
 const PRINTED_SUBCATEGORIES = new Set([
   "ornaments",
@@ -52,11 +52,9 @@ export function productRowToProduct(row: ProductRow): Product {
       row.leadTimeMinDays !== null && row.leadTimeMaxDays !== null
         ? { min: row.leadTimeMinDays, max: row.leadTimeMaxDays }
         : undefined,
-    material:
-      row.material ||
-      (PRINTED_SUBCATEGORIES.has(row.subcategory)
-        ? undefined
-        : DEFAULT_MATERIAL),
+    material: PRINTED_SUBCATEGORIES.has(row.subcategory)
+      ? undefined
+      : row.material || DEFAULT_MATERIAL,
     dimensions: row.dimensions ?? undefined,
     careInstructions: row.careInstructions ?? undefined,
     ideaAuthor: row.ideaAuthor ?? undefined,

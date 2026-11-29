@@ -36,7 +36,6 @@ const product = (overrides: Partial<Product>): Product => ({
   stockAvailable: 3,
   madeToOrder: false,
   ozonSku: 123456,
-  material: "PLA",
   ...overrides,
 });
 
@@ -293,18 +292,15 @@ test("sharedNewYearOrnamentSpecs extracts common ornament attributes and drops m
   assert.deepEqual(
     sharedNewYearOrnamentSpecs([
       product({
-        material: "Эко-биопластик (PLA)",
         dimensions: "8–10 см, подвес в комплекте",
         color: "Красный с молочным узором",
       }),
       product({
-        material: "Эко-биопластик (PLA)",
         dimensions: "8–10 см, подвес в комплекте",
         color: "Красный с молочным узором",
       }),
     ]),
     {
-      material: "Эко-биопластик (PLA)",
       dimensions: "8–10 см, подвес в комплекте",
       color: "Красный с молочным узором",
     },
@@ -313,18 +309,15 @@ test("sharedNewYearOrnamentSpecs extracts common ornament attributes and drops m
   assert.deepEqual(
     sharedNewYearOrnamentSpecs([
       product({
-        material: "Эко-биопластик (PLA)",
         dimensions: "8–10 см, подвес в комплекте",
         color: "Красный с молочным узором",
       }),
       product({
-        material: "Эко-биопластик (PLA)",
         dimensions: "8–10 см, подвес в комплекте",
         color: "Молочный с красным узором",
       }),
     ]),
     {
-      material: "Эко-биопластик (PLA)",
       dimensions: "8–10 см, подвес в комплекте",
       color: undefined,
     },

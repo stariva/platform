@@ -174,10 +174,6 @@ function Purchase({
 }) {
   const buyable = isCatalogProductBuyable(product);
   const madeToOrderBuyable = isNewYearProductPurchasable(product);
-  const material =
-    product?.material && product.material.trim() !== sharedSpecs?.material
-      ? product.material
-      : undefined;
   const dimensions =
     product?.dimensions && product.dimensions.trim() !== sharedSpecs?.dimensions
       ? product.dimensions
@@ -186,7 +182,7 @@ function Purchase({
     product?.color && product.color.trim() !== sharedSpecs?.color
       ? product.color
       : undefined;
-  const hasCardSpecs = Boolean(material || dimensions || color);
+  const hasCardSpecs = Boolean(dimensions || color);
   const fulfillment = ornamentFulfillmentLabel(product, unavailable);
   const showFulfillment = fulfillment !== sharedFulfillment;
 
@@ -194,12 +190,6 @@ function Purchase({
     <div className="mt-auto flex flex-col gap-3 pt-5">
       {hasCardSpecs && (
         <dl className="flex flex-col gap-1 text-sm text-taupe">
-          {material && (
-            <div>
-              <dt className="inline">Материал: </dt>
-              <dd className="inline">{material}</dd>
-            </div>
-          )}
           {dimensions && (
             <div>
               <dt className="inline">Размер: </dt>
@@ -258,10 +248,7 @@ async function Collection() {
       ? ornamentFulfillments[0]
       : undefined;
   const hasSharedOverview = Boolean(
-    sharedSpecs.material ||
-      sharedSpecs.dimensions ||
-      sharedSpecs.color ||
-      sharedFulfillment,
+    sharedSpecs.dimensions || sharedSpecs.color || sharedFulfillment,
   );
 
   const collectionItems = [
@@ -310,14 +297,6 @@ async function Collection() {
           </div>
           {groups.ornaments.length > 0 && hasSharedOverview && (
             <dl className="flex flex-col gap-1.5 rounded-2xl border border-espresso/10 bg-[var(--ny-paper)] px-5 py-4 text-sm text-taupe lg:shrink-0">
-              {sharedSpecs.material && (
-                <div>
-                  <dt className="inline font-medium text-espresso">
-                    Материал:{" "}
-                  </dt>
-                  <dd className="inline">{sharedSpecs.material}</dd>
-                </div>
-              )}
               {sharedSpecs.dimensions && (
                 <div>
                   <dt className="inline font-medium text-espresso">Размер: </dt>
@@ -665,10 +644,9 @@ export default function NewYearPage() {
                 подвесных украшений с тонкими растительными орнаментами.
               </p>
               <p>
-                Каждая фигурка создаётся послойно в нашей мастерской из прочного
-                эко-биопластика (PLA). Тонкий рельеф слоёв напоминает фактуру
-                дерева и бересты, а двухцветный узор вплавлен в саму форму и не
-                тускнеет со временем.
+                Каждая фигурка создаётся послойно в нашей мастерской. Тонкий
+                рельеф слоёв напоминает фактуру дерева и бересты, а двухцветный
+                узор вплавлен в саму форму и не тускнеет со временем.
               </p>
               <p>
                 Украшения лёгкие, не бьются при падении с ветки и безопасны для
