@@ -14,6 +14,7 @@ import { isCatalogProductBuyable } from "@/lib/commerce/catalog";
 import {
   groupNewYearProducts,
   isNewYearProductPurchasable,
+  NEW_YEAR_MATERIAL_COPY,
   NEW_YEAR_PATH,
   type NewYearSharedOrnamentSpecs,
   newYearDisplayName,
@@ -297,7 +298,7 @@ async function Collection() {
             )}
           </div>
           {groups.ornaments.length > 0 && hasSharedOverview && (
-            <dl className="flex flex-col gap-1.5 rounded-2xl border border-espresso/10 bg-[var(--ny-paper)] px-5 py-4 text-sm text-taupe lg:shrink-0">
+            <dl className="flex flex-col gap-1.5 rounded-2xl border border-espresso/10 bg-(--ny-paper) px-5 py-4 text-sm text-taupe lg:shrink-0">
               {sharedSpecs.dimensions && (
                 <div>
                   <dt className="inline font-medium text-espresso">Размер: </dt>
@@ -433,6 +434,20 @@ export default function NewYearPage() {
                 <br />
                 <span>сказка</span>
               </h1>
+              <figure className="mt-5 flex max-w-md items-center gap-3 rounded-2xl border border-espresso/10 bg-(--ny-paper) p-2.5 pr-4">
+                <span className="relative size-24 shrink-0 overflow-hidden rounded-xl sm:size-28">
+                  <Image
+                    src="/images/new-year/macro-hands.webp"
+                    alt="Макро-фото новогодней фигурки в руке: виден масштаб относительно пальцев и матовая красно-молочная фактура"
+                    fill
+                    sizes="(max-width: 640px) 96px, 112px"
+                    className="object-cover"
+                  />
+                </span>
+                <figcaption className="text-[13px] leading-snug text-espresso sm:text-sm">
+                  {NEW_YEAR_MATERIAL_COPY}
+                </figcaption>
+              </figure>
             </div>
             <div className="order-3 flex flex-col items-start">
               <p className="mt-5 max-w-md text-base leading-relaxed text-taupe xl:text-lg">
@@ -651,9 +666,10 @@ export default function NewYearPage() {
                 подвесных украшений с тонкими растительными орнаментами.
               </p>
               <p>
-                Каждая фигурка создаётся послойно в нашей мастерской. Тонкий
-                рельеф слоёв напоминает фактуру дерева и бересты, а двухцветный
-                узор вплавлен в саму форму и не тускнеет со временем.
+                Каждая фигурка создаётся в нашей мастерской как маленькая резная
+                вещица: благородная матовая фактура 3D-печати напоминает кость и
+                вышивку крестиком, а двухцветный узор вплавлен в саму форму и не
+                тускнеет со временем.
               </p>
               <p>
                 Украшения лёгкие, не бьются при падении с ветки и безопасны для
