@@ -1,4 +1,4 @@
-import { db } from "@stariva/db";
+import { db, sql } from "@stariva/db";
 import {
   type CampaignAttribution,
   checkoutLeads,
@@ -52,9 +52,10 @@ export type CheckoutLeadInput = z.infer<typeof checkoutLeadSchema>;
 
 /**
  * Пишет снимок оформления заказа: одна строка на браузер (cart_id), каждая
- * отправка перезаписывает её целиком — кроме привязки к заказу, её ставит
- * сервер из журнала корзин (recordCartEvent). Не бросает исключений: лид —
- * для админки, покупателю он не нужен.
+ * отправка перезаписывает её целиком и снимает привязку к прошлому заказу —
+ * это уже новое оформление; привязку ставит сервер из журнала корзин
+ * (recordCartEvent). Черновик, записанный из аккаунта, перезаписывает только
+ * тот же аккаунт. Не бросает исключений: лид — для админки, покупателю он не нужен.
  */
 export async function recordCheckoutLead(
   lead: CheckoutLeadInput,
@@ -100,12 +101,13 @@ export async function recordCheckoutLead(
           visitor,
           entry: lead.entry ?? null,
           attribution,
-          // Новая попытка оформления того же браузера затирает прошлый
-          // черновик, но не привязку к заказу: её снимает только заказ
-          // этого же черновика (см. recordCartEvent), а если человек вернулся
-          // оформить ещё раз — прошлый заказ всё равно его.
+          // Снимок приходит только до создания заказа, значит это новая
+          // попытка оформления: прошлый заказ не должен скрывать её из
+          // фильтра «Оставили контакты»
+          orderId: null,
           updatedAt: new Date(),
         },
+        setWhere: sql`${checkoutLeads.userId} is null or ${checkoutLeads.userId} = ${userId}`,
       });
   } catch (error) {
     console.error("[checkout-lead] failed to record lead", error);

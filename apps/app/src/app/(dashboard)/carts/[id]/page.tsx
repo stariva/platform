@@ -178,6 +178,40 @@ export default async function CartPage({
                   Комментарий: {cart.lead.comment}
                 </div>
               )}
+              {cart.lead.items.length > 0 && (
+                <ul className="space-y-1 pt-1">
+                  {cart.lead.items.map((item) => (
+                    <li
+                      key={`${item.fulfillmentType}:${item.productSlug}:${optionsLabel(item.options) ?? ""}`}
+                      className="flex justify-between gap-3"
+                    >
+                      <a
+                        href={productSiteUrl(item.productSlug)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="hover:underline"
+                      >
+                        {item.name}
+                        {item.options && (
+                          <span className="text-muted-foreground">
+                            {" "}
+                            · {optionsLabel(item.options)}
+                          </span>
+                        )}
+                      </a>
+                      <span className="text-right tabular-nums">
+                        {item.quantity} × {rubles.format(item.price / 100)}
+                      </span>
+                    </li>
+                  ))}
+                  <li className="text-muted-foreground flex justify-between gap-3">
+                    <span>Итого товары</span>
+                    <span className="tabular-nums">
+                      {rubles.format(cartTotal(cart.lead.items) / 100)}
+                    </span>
+                  </li>
+                </ul>
+              )}
               <div className="text-muted-foreground text-xs">
                 Снимок от {dateTime.format(cart.lead.updatedAt)} (МСК)
               </div>

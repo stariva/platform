@@ -36,7 +36,8 @@ export interface CartRow {
   /** Черновик чекаута этого браузера; null — до контактов не дошёл. */
   leadCartId: string | null;
   leadOrderId: string | null;
-  leadContactEmail: string | null;
+  /** Email из того же источника, что имя и телефон (черновик чекаута). */
+  contactEmail: string | null;
   leadAt: Date | null;
 }
 
@@ -125,9 +126,9 @@ export function CartsTable({ rows }: { rows: CartRow[] }) {
                       <div className="text-muted-foreground text-xs">
                         {row.contactPhone}
                       </div>
-                      {row.leadContactEmail && (
+                      {row.contactEmail && (
                         <div className="text-muted-foreground text-xs">
-                          {row.leadContactEmail}
+                          {row.contactEmail}
                         </div>
                       )}
                     </>

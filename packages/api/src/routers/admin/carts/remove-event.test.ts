@@ -1,4 +1,5 @@
 import { expect, mock, test } from "bun:test";
+import { cartEvents, checkoutLeads } from "@stariva/db";
 
 // Importing the router creates a pool; these tests only use the fake DB below.
 const originalUrl = process.env.POSTGRES_URL;
@@ -15,12 +16,16 @@ function call({
   remaining?: number;
   countError?: Error;
 }) {
+  const deletedTables: unknown[] = [];
   const tx = {
-    delete: () => ({
-      where: () => ({
-        returning: async () => (deleted ? [{ id: "e1", cartId: "c1" }] : []),
-      }),
-    }),
+    delete: (table: unknown) => {
+      deletedTables.push(table);
+      return {
+        where: () => ({
+          returning: async () => (deleted ? [{ id: "e1", cartId: "c1" }] : []),
+        }),
+      };
+    },
     select: () => ({
       from: () => ({
         where: async () => {
@@ -43,7 +48,7 @@ function call({
     errors: {},
     lastEventId: undefined,
   });
-  return { result, transaction };
+  return { result, transaction, deletedTables };
 }
 
 test("removeEvent reports how many events the cart has left", async () => {
@@ -58,6 +63,16 @@ test("removeEvent reports an emptied cart", async () => {
   await expect(call({ deleted: true }).result).resolves.toMatchObject({
     remaining: 0,
   });
+});
+
+test("removeEvent drops the checkout lead with the last event", async () => {
+  const emptied = call({ deleted: true });
+  await emptied.result;
+  expect(emptied.deletedTables).toEqual([cartEvents, checkoutLeads]);
+
+  const kept = call({ deleted: true, remaining: 2 });
+  await kept.result;
+  expect(kept.deletedTables).toEqual([cartEvents]);
 });
 
 test("removeEvent reports a missing event", async () => {

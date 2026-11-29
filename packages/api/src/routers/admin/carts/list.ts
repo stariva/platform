@@ -172,12 +172,21 @@ export const list = adminProcedure
     ]);
 
     return {
-      items: rows.map((row) => ({
-        ...row,
-        // Контакт из заказа важнее; нет заказа — из черновика чекаута
-        contactName: row.contactName ?? row.leadContactName,
-        contactPhone: row.contactPhone ?? row.leadContactPhone,
-      })),
+      items: rows.map(
+        ({ leadContactName, leadContactPhone, leadContactEmail, ...row }) => {
+          // Контакты берём одним набором из одного источника: незаконченное
+          // оформление свежее заказа, иначе — заказ, а без заказа — черновик
+          const fromLead =
+            row.leadCartId !== null &&
+            (row.leadOrderId === null || row.contactName === null);
+          return {
+            ...row,
+            contactName: fromLead ? leadContactName : row.contactName,
+            contactPhone: fromLead ? leadContactPhone : row.contactPhone,
+            contactEmail: fromLead ? leadContactEmail : null,
+          };
+        },
+      ),
       total: totals?.total ?? 0,
       summary: {
         carts: summary?.carts ?? 0,
