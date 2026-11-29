@@ -34,6 +34,7 @@ import {
   newYearSubcategoryFor,
   ornamentDetailForSlug,
   ornamentImage,
+  ornamentMeaningForSlug,
   ornamentSets,
   ornamentSlug,
   pluralFigurines,
@@ -243,6 +244,7 @@ function OrnamentCard({
 }) {
   const selected = quantity > 0;
   const displayName = newYearDisplayName(product);
+  const meaning = ornamentMeaningForSlug(product.slug);
   const canIncrease = !disabled && quantity < maxQuantity;
 
   return (
@@ -287,7 +289,12 @@ function OrnamentCard({
         <span className="mt-4 block font-serif text-xl leading-tight text-espresso">
           {displayName}
         </span>
-        <span className="mt-2 line-clamp-2 block text-sm leading-relaxed text-taupe">
+        {meaning && (
+          <span className="mt-1.5 block text-xs font-medium leading-snug text-espresso">
+            {meaning}
+          </span>
+        )}
+        <span className="mt-1 line-clamp-2 block text-xs leading-relaxed text-taupe">
           {ornamentDetailForSlug(product.slug) ||
             product.shortDescription ||
             "Фигурка из новогодней коллекции."}
@@ -411,9 +418,14 @@ function SetCard({
           <span className="block font-serif text-2xl leading-tight text-espresso">
             Набор «{displayName}»
           </span>
+          {merchandising.definition?.meaning && (
+            <span className="mt-2 block text-sm font-medium leading-snug text-espresso">
+              {merchandising.definition.meaning}
+            </span>
+          )}
           {(merchandising.definition?.description ||
             product.shortDescription) && (
-            <span className="mt-2 block text-sm leading-relaxed text-taupe">
+            <span className="mt-1.5 block text-sm leading-relaxed text-taupe">
               {merchandising.definition?.description ||
                 product.shortDescription}
             </span>
@@ -424,7 +436,11 @@ function SetCard({
                 {merchandising.items.map((item) => (
                   <span
                     key={item.id}
-                    title={item.name}
+                    title={
+                      item.meaning
+                        ? `${item.name} — ${item.meaning}`
+                        : item.name
+                    }
                     className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-full border border-espresso/10 bg-white shadow-sm"
                   >
                     <Image
@@ -1210,6 +1226,11 @@ export function NewYearConfigurator({
                 ? newYearDisplayName(selectedSet)
                 : "Готовый набор"}
           </h3>
+          {mode === "set" && selectedSetMerchandising?.definition?.meaning && (
+            <p className="mt-1.5 text-xs leading-snug text-taupe">
+              {selectedSetMerchandising.definition.meaning}
+            </p>
+          )}
           <div className="mt-5">
             <Preview
               tiles={previewTiles}
