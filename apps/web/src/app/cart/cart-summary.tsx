@@ -3,6 +3,7 @@
 import {
   ArrowRightIcon,
   CalendarClockIcon,
+  GiftIcon,
   LockKeyholeIcon,
   PackageCheckIcon,
   RulerIcon,
@@ -102,6 +103,10 @@ interface CartSummaryProps {
   kind: CartCheckoutKind;
   /** Сумма и количество только по тем изделиям, которые можно купить */
   subtotal: number;
+  /** Автоматическая скидка на товары, в копейках. */
+  discount?: number;
+  /** Показать новогоднее предложение про второй подарок. */
+  secondSetOffer?: boolean;
   count: number;
   unavailableCount: number;
   checking: boolean;
@@ -119,6 +124,8 @@ interface CartSummaryProps {
 export function CartSummary({
   kind,
   subtotal,
+  discount = 0,
+  secondSetOffer = false,
   count,
   unavailableCount,
   checking,
@@ -151,6 +158,14 @@ export function CartSummary({
               {formatPrice(subtotal / 100)}
             </dd>
           </div>
+          {discount > 0 && (
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-taupe">Скидка на второй футляр</dt>
+              <dd className="text-terracotta-dark tabular-nums">
+                −{formatPrice(discount / 100)}
+              </dd>
+            </div>
+          )}
           <div className="flex items-baseline justify-between gap-4">
             <dt className="text-taupe">{copy.delivery}</dt>
             <dd className="text-taupe text-right">{copy.deliveryValue}</dd>
@@ -160,7 +175,7 @@ export function CartSummary({
         <div className="mt-5 pt-5 border-t border-espresso/10 flex items-baseline justify-between gap-4">
           <span className="text-espresso">{copy.totalLabel}</span>
           <span className="text-espresso text-2xl font-medium tabular-nums">
-            {formatPrice(subtotal / 100)}
+            {formatPrice((subtotal - discount) / 100)}
           </span>
         </div>
 
@@ -202,6 +217,34 @@ export function CartSummary({
             >
               Выбрать фигурки
             </Link>
+          </div>
+        )}
+
+        {secondSetOffer && (
+          <div className="mt-5 flex gap-3 rounded-xl border border-terracotta/30 bg-parchment px-4 py-3">
+            <GiftIcon
+              className="size-5 shrink-0 text-terracotta"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+            <div className="min-w-0 text-sm leading-relaxed">
+              <p className="font-medium text-espresso">Берёте в подарок?</p>
+              <p className="mt-1 text-taupe">
+                При заказе 2-х любых наборов — подарочная коробка на второй
+                набор со скидкой 50%.
+              </p>
+              <p className="mt-1 text-xs text-taupe">
+                {discount > 0
+                  ? "Скидка уже применена автоматически."
+                  : "Скидка применится автоматически в корзине и при оплате."}
+              </p>
+              <Link
+                href="/novogodnie-ukrasheniya#configurator"
+                className="mt-1 inline-block text-xs font-medium text-espresso underline underline-offset-4 hover:text-taupe transition-colors"
+              >
+                Собрать ещё набор
+              </Link>
+            </div>
           </div>
         )}
 
@@ -291,6 +334,8 @@ function CheckoutButton({
 export function MobileCheckoutBar({
   kind,
   subtotal,
+  discount = 0,
+  secondSetOffer = false,
   count,
   blocked,
   blockedNote,
@@ -298,6 +343,8 @@ export function MobileCheckoutBar({
 }: {
   kind: CartCheckoutKind;
   subtotal: number;
+  discount?: number;
+  secondSetOffer?: boolean;
   count: number;
   blocked: boolean;
   blockedNote?: string;
@@ -313,15 +360,21 @@ export function MobileCheckoutBar({
       )}
     >
       <div className="max-w-xl mx-auto">
-        {blockedNote && (
+        {blockedNote ? (
           <p className="mb-1.5 text-center text-xs leading-tight text-taupe">
             {blockedNote}
           </p>
+        ) : (
+          secondSetOffer && (
+            <p className="mb-1.5 text-center text-xs leading-tight text-taupe">
+              2 набора — коробка на второй −50%
+            </p>
+          )
         )}
         <div className="flex items-center gap-4">
           <div className="min-w-0">
             <p className="text-lg font-medium text-espresso tabular-nums leading-tight">
-              {formatPrice(subtotal / 100)}
+              {formatPrice((subtotal - discount) / 100)}
             </p>
             <p className="text-xs text-taupe whitespace-nowrap leading-tight">
               {count} {pluralItems(count)}

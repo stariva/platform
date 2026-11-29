@@ -10,6 +10,7 @@ import {
 } from "@/lib/made-to-order";
 import {
   MIN_NEW_YEAR_ORNAMENT_QUANTITY,
+  type NewYearSubcategory,
   newYearFigurinesPerItem,
   newYearSetContents,
   newYearSubcategoryFor,
@@ -110,6 +111,8 @@ export interface ResolvedMadeToOrderItem extends RequestedMadeToOrderItem {
   name: string;
   /** В копейках, за единицу */
   price: number;
+  /** Есть только у изделий новогоднего конфигуратора. */
+  newYearSubcategory?: NewYearSubcategory;
 }
 
 /** Размер или цвет не из тех, что предлагает карточка изделия. */
@@ -231,6 +234,7 @@ export async function resolveInstantMadeToOrderItems(
       quantity,
       name: product.name,
       price,
+      newYearSubcategory: subcategory,
       options: {
         size: PHOTO_SIZE,
         color: PHOTO_COLOR,

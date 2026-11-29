@@ -13,6 +13,7 @@ import {
 import { z } from "zod";
 import { applyBundlePricing, type WithListPrice } from "@/lib/commerce/bundles";
 import { madeToOrderOptionsSchema } from "@/lib/commerce/made-to-order-options";
+import { NEW_YEAR_SUBCATEGORIES } from "@/lib/new-year";
 import { logCartEvent } from "./events";
 
 /** Больше одного изделия в заказе сервер не примет. */
@@ -39,6 +40,8 @@ const cartItemSchema = z.object({
   instantMadeToOrder: z.boolean().optional(),
   /** Сколько физических новогодних фигурок в одной единице этой позиции. */
   newYearFigurines: z.number().int().positive().max(99).optional(),
+  /** Сезонная подкатегория на момент добавления; сервер всё равно проверяет каталог. */
+  newYearSubcategory: z.enum(NEW_YEAR_SUBCATEGORIES).optional(),
   /** Набор для плетения: к нему можно оформить подарок с кодом доступа. */
   kit: z.boolean().optional(),
 });

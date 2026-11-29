@@ -125,6 +125,7 @@ function cartLine(
     image: newYearProductImage(product),
     price: Math.round(product.price * 100),
     ...(figurines > 0 ? { newYearFigurines: figurines } : {}),
+    ...(subcategory ? { newYearSubcategory: subcategory } : {}),
   };
 }
 
