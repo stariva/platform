@@ -1,5 +1,6 @@
 import {
   isFullyPrepaidMadeToOrder,
+  type MadeToOrderPaymentType,
   madeToOrderReceiptLines,
 } from "@/lib/commerce/made-to-order-flow";
 import {
@@ -196,6 +197,13 @@ export async function applyProductOrderPayment(
   }
 }
 
+function refundedInFull(payment: Payment, row: { amount: number }): boolean {
+  const refunded = payment.refunded_amount?.value;
+  return (
+    refunded !== undefined && Math.round(Number(refunded) * 100) >= row.amount
+  );
+}
+
 /**
  * Оплата этапа заказа под заказ. Сумму сверяем со строкой платежа — ровно
  * столько мы запросили у YooKassa. Успешная оплата записывается всегда, даже
@@ -231,22 +239,31 @@ async function handleMadeToOrderPayment(
     return;
   }
 
-  if (await markOrderPaymentSucceeded(row.id)) {
-    const applied = await applyMadeToOrderPayment(
-      orderId,
-      row.type,
-      row.amount,
+  // Оплату и этап пишем раздельно: если этап не продвинулся после отметки,
+  // повтор вебхука или сверка продвинут его. Но только пока мастеру о платеже
+  // не сообщали: о незачтённом платеже мастер уже знает и могла его вернуть,
+  // и новое утверждение условий не должно зачесть его задним числом
+  const refunded = Number(payment.refunded_amount?.value ?? 0) > 0;
+  if (row.status !== "succeeded" && refundedInFull(payment, row)) {
+    // Деньги вернули раньше, чем мы узнали об оплате: этап она не оплатила, и
+    // как успешная она сделала бы следующую оплату этапа «двойной»
+    await markOrderPaymentCanceled(row.id);
+    return;
+  }
+  const firstMark = await markOrderPaymentSucceeded(row.id);
+  const applied =
+    !refunded &&
+    (firstMark || !row.staffNotifiedAt) &&
+    (await applyMadeToOrderPayment(orderId, row.type, row.amount));
+  if (applied) {
+    console.info(
+      `[payments/webhook] Заказ под заказ ${orderId}: оплачен этап ${row.type}`,
     );
-    if (applied) {
-      console.info(
-        `[payments/webhook] Заказ под заказ ${orderId}: оплачен этап ${row.type}`,
-      );
-      await notifyCustomer(orderId);
-    } else {
-      console.error(
-        `[payments/webhook] КРИТИЧНО: заказ под заказ ${orderId} не ждал оплату ${row.id} (${row.type})`,
-      );
-    }
+    await notifyCustomer(orderId);
+  } else if (firstMark) {
+    console.error(
+      `[payments/webhook] КРИТИЧНО: заказ под заказ ${orderId} не ждал оплату ${row.id} (${row.type})`,
+    );
   }
 
   // Финальная доплата завершает оплату; повтор вебхука повторит выдачу.
@@ -315,31 +332,69 @@ async function handleMadeToOrderPayment(
   if (shipmentError) throw shipmentError;
 }
 
+function awaitedMadeToOrderPaymentType(
+  order: ProductOrder,
+): MadeToOrderPaymentType | null {
+  if (order.kind !== "made_to_order") return null;
+  if (order.status === "awaiting_deposit") return "deposit";
+  if (order.status === "awaiting_balance") return "balance";
+  return null;
+}
+
 /**
  * Покупатель открыл страницу заказа, а вебхук ещё не отметил оплату — потерян
- * или опаздывает. Спрашиваем статус у провайдера сами. Только заказы товаров
- * из наличия: у «под заказ» платежей несколько, их ведёт вебхук. Сбой не
- * страшен — вернём заказ как есть, вебхук или следующее открытие страницы
- * догонят.
+ * или опаздывает. Спрашиваем статус у провайдера сами: у заказа из наличия
+ * по paymentId, у заказа под заказ — по ожидаемой строке этапа. Срок оплаты
+ * здесь не отсекает сверку: деньги могли прийти по ссылке, выданной до срока.
+ * Сбой не страшен — вернём заказ как есть, вебхук или следующее открытие
+ * страницы догонят.
  */
 export async function syncPendingProductOrder(
   order: ProductOrder,
 ): Promise<ProductOrder> {
-  if (
-    order.kind !== "stock" ||
-    order.status !== "pending" ||
-    !order.paymentId
-  ) {
-    return order;
+  if (order.kind === "stock") {
+    if (order.status !== "pending" || !order.paymentId) return order;
+    try {
+      const payment = await fetchPayment(order.paymentId);
+      if (payment) await applyProductOrderPayment(order.id, payment);
+    } catch (error) {
+      console.error(
+        `[payments] Не удалось сверить заказ товаров ${order.id}:`,
+        error,
+      );
+    }
+    return (await getProductOrderById(order.id)) ?? order;
   }
-  try {
-    const payment = await fetchPayment(order.paymentId);
-    if (payment) await applyProductOrderPayment(order.id, payment);
-  } catch (error) {
-    console.error(
-      `[payments] Не удалось сверить заказ товаров ${order.id}:`,
-      error,
-    );
+
+  const type = awaitedMadeToOrderPaymentType(order);
+  if (!type) return order;
+
+  // Успешная строка при заказе, всё ещё ждущем этап, — этап не продвинулся
+  // после отметки оплаты. Сверяем все строки, а не до первой оплаты: по
+  // второй ссылке тоже могли заплатить, а после смены статуса заказ выпадет
+  // из фоновой сверки
+  const rows = (await listOrderPayments(order.id))
+    .filter(
+      (row) =>
+        row.type === type &&
+        (row.status === "pending" || row.status === "succeeded") &&
+        row.yookassaPaymentId,
+    )
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+  let current = order;
+  for (const row of rows) {
+    if (!row.yookassaPaymentId) continue;
+    try {
+      const payment = await fetchPayment(row.yookassaPaymentId);
+      if (payment) await applyProductOrderPayment(order.id, payment);
+    } catch (error) {
+      console.error(
+        `[payments] Не удалось сверить платёж ${row.id} заказа под заказ ${order.id}:`,
+        error,
+      );
+    }
+    current = (await getProductOrderById(order.id)) ?? current;
   }
-  return (await getProductOrderById(order.id)) ?? order;
+  return current;
 }

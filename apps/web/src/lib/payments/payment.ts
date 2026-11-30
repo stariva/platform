@@ -14,6 +14,11 @@ export interface Payment {
     currency: string; // "RUB"
   };
   /** ISO 8601: когда платёж создан и когда деньги списаны. */
+  /** Сколько из платежа уже вернули покупателю (только ЮKassa). */
+  refunded_amount?: {
+    value: string;
+    currency: string;
+  };
   created_at?: string;
   captured_at?: string;
   metadata?: Record<string, string>;

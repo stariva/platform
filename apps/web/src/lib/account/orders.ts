@@ -12,6 +12,7 @@ import {
   type MadeToOrderPaymentType,
   madeToOrderPaymentStep,
 } from "@/lib/commerce/made-to-order-flow";
+import { syncPendingProductOrder } from "@/lib/commerce/order-payment";
 import type { OrderKind } from "@/lib/commerce/order-status";
 import { productHref } from "@/lib/products";
 import { getWorkshopsBySlugs } from "@/lib/workshops/workshops-db";
@@ -219,18 +220,19 @@ export async function getAccountOrder(
     .where(and(eq(productOrders.id, orderId), eq(productOrders.userId, userId)))
     .limit(1);
   if (productOrder) {
+    const syncedOrder = await syncPendingProductOrder(productOrder);
     const [items, catalog, receipts] = await Promise.all([
-      itemsByOrderId([productOrder.id]),
+      itemsByOrderId([syncedOrder.id]),
       catalogBySlug(),
-      receiptsOf(orderReceipts.productOrderId, productOrder.id),
+      receiptsOf(orderReceipts.productOrderId, syncedOrder.id),
     ]);
     return {
       kind: "product",
       receipts,
-      order: productOrder,
+      order: syncedOrder,
       view: productOrderView(
-        productOrder,
-        items.get(productOrder.id) ?? [],
+        syncedOrder,
+        items.get(syncedOrder.id) ?? [],
         catalog,
       ),
     };
