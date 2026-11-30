@@ -25,7 +25,7 @@ export interface CampaignFormValues {
   channel: AdChannel;
   utmSource: string;
   utmCampaign: string;
-  directCampaignId: string;
+  directCampaignIds: string;
   notes: string;
   archived: boolean;
 }
@@ -68,8 +68,8 @@ export function CampaignForm({
           id,
           ...values,
           // Привязка к Директу — только у кампаний Директа
-          directCampaignId:
-            values.channel === "yandex_direct" ? values.directCampaignId : "",
+          directCampaignIds:
+            values.channel === "yandex_direct" ? values.directCampaignIds : "",
         });
       }}
     >
@@ -140,20 +140,25 @@ export function CampaignForm({
 
       {values.channel === "yandex_direct" && (
         <div className="space-y-1.5">
-          <Label htmlFor="campaign-direct-id">ID кампании в Директе</Label>
+          <Label htmlFor="campaign-direct-id">ID кампаний в Директе</Label>
           <Input
             id="campaign-direct-id"
             inputMode="numeric"
-            maxLength={15}
-            placeholder="715338803"
-            value={values.directCampaignId}
+            maxLength={200}
+            placeholder="715338803, 716540948"
+            value={values.directCampaignIds}
             onChange={(event) =>
-              set("directCampaignId", event.target.value.replace(/\D/g, ""))
+              set(
+                "directCampaignIds",
+                event.target.value.replace(/[^\d\s,;]/g, ""),
+              )
             }
           />
           <p className="text-muted-foreground text-xs">
-            Расход за каждый день с НДС подтянется из Директа сам, каждое утро
-            за вчера. Дни, за которые расход уже внесён вручную, не трогаются.
+            Несколько ID — через запятую, если кампанию пересоздавали без смены
+            UTM-метки. Расход за каждый день с НДС подтянется из Директа сам,
+            каждое утро за вчера. Дни, за которые расход уже внесён вручную, не
+            трогаются.
           </p>
         </div>
       )}

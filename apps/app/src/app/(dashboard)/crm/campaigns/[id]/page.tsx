@@ -94,7 +94,7 @@ export default async function CrmCampaignPage({
             <CardHeader>
               <CardTitle>Расходы</CardTitle>
               <CardDescription>
-                {campaign.directCampaignId
+                {campaign.directCampaignIds.length > 0
                   ? "Расход Директа по дням приходит сам каждое утро. Не вносите пополнения — используйте ручную запись только для замены расчёта за конкретный день."
                   : "Вносите каждое пополнение или оплату — по дате расхода сводка считает бюджет за период."}
               </CardDescription>
@@ -168,7 +168,7 @@ export default async function CrmCampaignPage({
                   channel: campaign.channel,
                   utmSource: campaign.utmSource ?? "",
                   utmCampaign: campaign.utmCampaign ?? "",
-                  directCampaignId: campaign.directCampaignId?.toString() ?? "",
+                  directCampaignIds: campaign.directCampaignIds.join(", "),
                   notes: campaign.notes ?? "",
                   archived: campaign.archived,
                 }}
