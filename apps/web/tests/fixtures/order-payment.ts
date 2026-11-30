@@ -458,6 +458,22 @@ await test("a payment refunded before it was recorded is not counted as paid", a
   expect(notifyMadeToOrderPayment).not.toHaveBeenCalled();
 });
 
+await test("a late webhook does not revive a payment canceled after a refund", async () => {
+  order.kind = "made_to_order";
+  getOrderPayment.mockResolvedValueOnce({
+    ...depositRow("row-1", "canceled", "provider-1"),
+  });
+
+  await applyProductOrderPayment(order.id, {
+    ...paidDeposit("provider-1", "row-1"),
+    refunded_amount: { value: "120.00", currency: "RUB" },
+  });
+
+  expect(markOrderPaymentSucceeded).not.toHaveBeenCalled();
+  expect(applyMadeToOrderPayment).not.toHaveBeenCalled();
+  expect(notifyMadeToOrderPayment).not.toHaveBeenCalled();
+});
+
 await test("every paid link is checked when the order opens", async () => {
   order.kind = "made_to_order";
   order.status = "awaiting_deposit";

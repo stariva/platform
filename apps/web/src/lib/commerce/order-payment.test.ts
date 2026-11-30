@@ -29,6 +29,7 @@ for (const scenario of [
   "a payment the master was told about is not applied after the terms are approved again",
   "a refunded payment never advances the stage",
   "a payment refunded before it was recorded is not counted as paid",
+  "a late webhook does not revive a payment canceled after a refund",
 ]) {
   test(scenario, () => {
     const result = spawnSync(
