@@ -232,22 +232,20 @@ async function handleMadeToOrderPayment(
     return;
   }
 
-  if (await markOrderPaymentSucceeded(row.id)) {
-    const applied = await applyMadeToOrderPayment(
-      orderId,
-      row.type,
-      row.amount,
+  // Оплату и этап пишем раздельно: если этап не продвинулся после отметки,
+  // повтор вебхука или сверка продвинут его — заказ сам проверяет, ждёт ли он
+  // этот этап, так что повтор безопасен
+  const firstMark = await markOrderPaymentSucceeded(row.id);
+  const applied = await applyMadeToOrderPayment(orderId, row.type, row.amount);
+  if (applied) {
+    console.info(
+      `[payments/webhook] Заказ под заказ ${orderId}: оплачен этап ${row.type}`,
     );
-    if (applied) {
-      console.info(
-        `[payments/webhook] Заказ под заказ ${orderId}: оплачен этап ${row.type}`,
-      );
-      await notifyCustomer(orderId);
-    } else {
-      console.error(
-        `[payments/webhook] КРИТИЧНО: заказ под заказ ${orderId} не ждал оплату ${row.id} (${row.type})`,
-      );
-    }
+    await notifyCustomer(orderId);
+  } else if (firstMark) {
+    console.error(
+      `[payments/webhook] КРИТИЧНО: заказ под заказ ${orderId} не ждал оплату ${row.id} (${row.type})`,
+    );
   }
 
   // Финальная доплата завершает оплату; повтор вебхука повторит выдачу.
@@ -353,10 +351,16 @@ export async function syncPendingProductOrder(
   const type = awaitedMadeToOrderPaymentType(order);
   if (!type) return order;
 
+  // Успешная строка при заказе, всё ещё ждущем этап, — этап не продвинулся
+  // после отметки оплаты. Сверяем все строки, а не до первой оплаты: по
+  // второй ссылке тоже могли заплатить, а после смены статуса заказ выпадет
+  // из фоновой сверки
   const rows = (await listOrderPayments(order.id))
     .filter(
       (row) =>
-        row.type === type && row.status === "pending" && row.yookassaPaymentId,
+        row.type === type &&
+        (row.status === "pending" || row.status === "succeeded") &&
+        row.yookassaPaymentId,
     )
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
@@ -373,7 +377,6 @@ export async function syncPendingProductOrder(
       );
     }
     current = (await getProductOrderById(order.id)) ?? current;
-    if (current.status !== order.status) break;
   }
   return current;
 }

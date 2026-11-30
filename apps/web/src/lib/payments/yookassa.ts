@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import { env } from "@/env";
 import { kopecksToValue, type Payment } from "./payment";
 
@@ -11,6 +12,34 @@ export interface YooKassaPayment extends Payment {
     type: string;
     confirmation_url?: string;
   };
+}
+
+// Ответ ЮKassa решает судьбу заказа: проверяем форму, а не верим приведению типа
+const yooKassaPaymentSchema = z.object({
+  id: z.string().min(1),
+  status: z.enum(["pending", "waiting_for_capture", "succeeded", "canceled"]),
+  paid: z.boolean(),
+  amount: z.object({
+    value: z.string().regex(/^\d+\.\d{2}$/),
+    currency: z.string().min(1),
+  }),
+  created_at: z.string().optional(),
+  captured_at: z.string().optional(),
+  metadata: z.record(z.string(), z.string()).optional(),
+  confirmation: z
+    .object({
+      type: z.string(),
+      confirmation_url: z.string().optional(),
+    })
+    .optional(),
+});
+
+function parsePayment(body: unknown): YooKassaPayment {
+  const result = yooKassaPaymentSchema.safeParse(body);
+  if (!result.success) {
+    throw new Error(`yookassa_invalid_payment: ${result.error.message}`);
+  }
+  return result.data;
 }
 
 function authHeader(): string {
@@ -61,7 +90,7 @@ export async function createPayment(
     const detail = await res.text().catch(() => "");
     throw new Error(`yookassa_create_failed_${res.status}: ${detail}`);
   }
-  return (await res.json()) as YooKassaPayment;
+  return parsePayment(await res.json());
 }
 
 /**
@@ -81,7 +110,7 @@ export async function getPayment(paymentId: string): Promise<YooKassaPayment> {
     const detail = await res.text().catch(() => "");
     throw new Error(`yookassa_get_failed_${res.status}: ${detail}`);
   }
-  return (await res.json()) as YooKassaPayment;
+  return parsePayment(await res.json());
 }
 
 export function isYooKassaConfigured(): boolean {
