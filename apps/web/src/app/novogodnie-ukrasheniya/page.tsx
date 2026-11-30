@@ -279,6 +279,53 @@ async function Collection() {
         catalogUnavailable={unavailable}
       />
       <section
+        id="packaging"
+        className="ny-section"
+        aria-labelledby="packaging-title"
+      >
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="ny-eyebrow">Подарочный набор</p>
+            <h2 id="packaging-title" className="ny-heading">
+              Подарочный футляр-шкатулка
+            </h2>
+          </div>
+          <p className="max-w-md leading-relaxed text-taupe">
+            Красный выдвижной футляр с молочным орнаментом и отдельными
+            ячейками: на 7 фигурок — для камерной семёрки, на 14 — для
+            «Сказочного терема» и больших своих коробок. В нём удобно дарить
+            коллекцию без дополнительной упаковки и бережно хранить игрушки из
+            года в год.
+          </p>
+        </div>
+        <div className="mt-10 grid gap-4 md:grid-cols-3">
+          {NEW_YEAR_PACKAGING.map((item) => (
+            <figure
+              key={item.src}
+              className="group overflow-hidden rounded-3xl bg-sand"
+            >
+              <span className="relative block aspect-square overflow-hidden">
+                <Image
+                  src={item.src}
+                  alt={item.alt}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 33vw"
+                  className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
+                />
+              </span>
+              <figcaption className="p-5">
+                <h3 className="font-serif text-2xl text-espresso">
+                  {item.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-taupe">
+                  {item.text}
+                </p>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+      <section
         id="ornaments"
         className="ny-section scroll-mt-24"
         aria-labelledby="ornaments-title"
@@ -497,53 +544,6 @@ export default function NewYearPage() {
         >
           <Collection />
         </Suspense>
-        <section
-          id="packaging"
-          className="ny-section"
-          aria-labelledby="packaging-title"
-        >
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <p className="ny-eyebrow">Подарочный набор</p>
-              <h2 id="packaging-title" className="ny-heading">
-                Подарочный футляр-шкатулка
-              </h2>
-            </div>
-            <p className="max-w-md leading-relaxed text-taupe">
-              Красный выдвижной футляр с молочным орнаментом и отдельными
-              ячейками: на 7 фигурок — для камерной семёрки, на 14 — для
-              «Сказочного терема» и больших своих коробок. В нём удобно дарить
-              коллекцию без дополнительной упаковки и бережно хранить игрушки из
-              года в год.
-            </p>
-          </div>
-          <div className="mt-10 grid gap-4 md:grid-cols-3">
-            {NEW_YEAR_PACKAGING.map((item) => (
-              <figure
-                key={item.src}
-                className="group overflow-hidden rounded-3xl bg-sand"
-              >
-                <span className="relative block aspect-square overflow-hidden">
-                  <Image
-                    src={item.src}
-                    alt={item.alt}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 33vw"
-                    className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
-                  />
-                </span>
-                <figcaption className="p-5">
-                  <h3 className="font-serif text-2xl text-espresso">
-                    {item.title}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-taupe">
-                    {item.text}
-                  </p>
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-        </section>
         <section
           id="examples"
           className="ny-section"
