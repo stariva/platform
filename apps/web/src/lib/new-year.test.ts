@@ -197,19 +197,19 @@ test("new year set merchandising hides comparison when composition pricing is in
 
 test("skazochniy terem set joins both sevens with honest savings", () => {
   const ornamentProducts = ornaments.map((item) =>
-    product({ slug: ornamentSlug(item.id), price: 150 }),
+    product({ slug: ornamentSlug(item.id), price: 108 }),
   );
   const set = product({
     slug: "novogodniy-nabor-skazochniy-terem",
-    price: 1620,
+    price: 1188,
   });
 
   const merchandising = newYearSetMerchandising(set, ornamentProducts);
 
   assert.equal(merchandising.definition?.name, "Сказочный терем");
   assert.equal(merchandising.items.length, 14);
-  assert.equal(merchandising.separateTotal, 2100);
-  assert.equal(merchandising.savings, 480);
+  assert.equal(merchandising.separateTotal, 1512);
+  assert.equal(merchandising.savings, 324);
   const contents = newYearSetContents("novogodniy-nabor-skazochniy-terem");
   assert.equal(contents.length, 14);
   assert.ok(contents.some((item) => item.name === "Кокошник"));
@@ -278,13 +278,13 @@ test("newYearDisplayName strips redundant prefix and uses canonical collection n
 test("isNewYearProductPurchasable checks madeToOrder RUB pricing", () => {
   assert.equal(
     isNewYearProductPurchasable(
-      product({ madeToOrder: true, price: 150, currency: "RUB" }),
+      product({ madeToOrder: true, price: 108, currency: "RUB" }),
     ),
     true,
   );
   assert.equal(
     isNewYearProductPurchasable(
-      product({ madeToOrder: false, price: 150, currency: "RUB" }),
+      product({ madeToOrder: false, price: 108, currency: "RUB" }),
     ),
     false,
   );

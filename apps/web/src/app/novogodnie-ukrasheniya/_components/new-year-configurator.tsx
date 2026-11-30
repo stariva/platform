@@ -884,6 +884,15 @@ export function NewYearConfigurator({
     return max > 0 ? formatPrice(max, currency) : undefined;
   }, [sets, ornaments]);
 
+  const customOrnamentPrice = useMemo(() => {
+    const prices = new Set(
+      ornaments
+        .filter((item) => item.price > 0)
+        .map((item) => formatPrice(item.price, item.currency)),
+    );
+    return prices.size === 1 ? [...prices][0] : "108 ₽";
+  }, [ornaments]);
+
   const selectedSet = sets.find((product) => product.slug === selectedSetSlug);
   const selectedSetMerchandising = useMemo(
     () =>
@@ -1136,7 +1145,7 @@ export function NewYearConfigurator({
         <ModeButton
           active={mode === "custom"}
           title="Свой набор поштучно"
-          text="Любые фигурки по 150 ₽ — разные или парные. Печатаем партиями, поэтому минимальный заказ — 7 штук."
+          text={`Любые фигурки по ${customOrnamentPrice} — разные или парные. Печатаем партиями, поэтому минимальный заказ — 7 штук.`}
           onClick={() => setMode("custom")}
         />
       </div>
