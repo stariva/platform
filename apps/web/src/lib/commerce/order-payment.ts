@@ -233,10 +233,15 @@ async function handleMadeToOrderPayment(
   }
 
   // Оплату и этап пишем раздельно: если этап не продвинулся после отметки,
-  // повтор вебхука или сверка продвинут его — заказ сам проверяет, ждёт ли он
-  // этот этап, так что повтор безопасен
+  // повтор вебхука или сверка продвинут его. Но только пока мастеру о платеже
+  // не сообщали: о незачтённом платеже мастер уже знает и могла его вернуть,
+  // и новое утверждение условий не должно зачесть его задним числом
+  const refunded = Number(payment.refunded_amount?.value ?? 0) > 0;
   const firstMark = await markOrderPaymentSucceeded(row.id);
-  const applied = await applyMadeToOrderPayment(orderId, row.type, row.amount);
+  const applied =
+    !refunded &&
+    (firstMark || !row.staffNotifiedAt) &&
+    (await applyMadeToOrderPayment(orderId, row.type, row.amount));
   if (applied) {
     console.info(
       `[payments/webhook] Заказ под заказ ${orderId}: оплачен этап ${row.type}`,

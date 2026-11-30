@@ -23,6 +23,12 @@ const yooKassaPaymentSchema = z.object({
     value: z.string().regex(/^\d+\.\d{2}$/),
     currency: z.string().min(1),
   }),
+  refunded_amount: z
+    .object({
+      value: z.string().regex(/^\d+\.\d{2}$/),
+      currency: z.string().min(1),
+    })
+    .optional(),
   created_at: z.string().optional(),
   captured_at: z.string().optional(),
   metadata: z.record(z.string(), z.string()).optional(),

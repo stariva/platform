@@ -38,6 +38,7 @@ const getOrderPayment = mock(
     orderId: string;
     type: string;
     amount: number;
+    staffNotifiedAt?: Date | null;
   } | null> => null,
 );
 const applyMadeToOrderPayment = mock(async () => true);
@@ -390,6 +391,46 @@ await test("a recorded payment whose stage did not advance is advanced when the 
   );
   expect(notifyCustomer).toHaveBeenCalledWith(order.id);
   expect(synced.status).toBe("in_production");
+});
+
+await test("a payment the master was told about is not applied after the terms are approved again", async () => {
+  order.kind = "made_to_order";
+  order.status = "awaiting_deposit";
+  const row = {
+    ...depositRow("row-1", "succeeded", "provider-1"),
+    staffNotifiedAt: new Date(),
+  };
+  listOrderPayments.mockResolvedValueOnce([row]);
+  getOrderPayment.mockResolvedValueOnce(row);
+  fetchPayment.mockResolvedValueOnce(paidDeposit("provider-1", row.id));
+
+  const synced = await syncPendingProductOrder(
+    order as unknown as Parameters<typeof syncPendingProductOrder>[0],
+  );
+
+  expect(applyMadeToOrderPayment).not.toHaveBeenCalled();
+  expect(notifyCustomer).not.toHaveBeenCalled();
+  expect(synced.status).toBe("awaiting_deposit");
+});
+
+await test("a refunded payment never advances the stage", async () => {
+  order.kind = "made_to_order";
+  order.status = "awaiting_deposit";
+  const row = depositRow("row-1", "pending", "provider-1");
+  listOrderPayments.mockResolvedValueOnce([row]);
+  getOrderPayment.mockResolvedValueOnce(row);
+  markOrderPaymentSucceeded.mockResolvedValueOnce(true);
+  fetchPayment.mockResolvedValueOnce({
+    ...paidDeposit("provider-1", row.id),
+    refunded_amount: { value: "120.00", currency: "RUB" },
+  });
+
+  await syncPendingProductOrder(
+    order as unknown as Parameters<typeof syncPendingProductOrder>[0],
+  );
+
+  expect(markOrderPaymentSucceeded).toHaveBeenCalledWith("row-1");
+  expect(applyMadeToOrderPayment).not.toHaveBeenCalled();
 });
 
 await test("every paid link is checked when the order opens", async () => {

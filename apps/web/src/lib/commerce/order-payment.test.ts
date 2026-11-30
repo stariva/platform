@@ -26,6 +26,8 @@ for (const scenario of [
   "an overdue made-to-order payment is checked when the order opens",
   "a recorded payment whose stage did not advance is advanced when the order opens",
   "every paid link is checked when the order opens",
+  "a payment the master was told about is not applied after the terms are approved again",
+  "a refunded payment never advances the stage",
 ]) {
   test(scenario, () => {
     const result = spawnSync(
