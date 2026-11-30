@@ -25,7 +25,6 @@ import {
   isNewYearProductPurchasable,
   MIN_NEW_YEAR_ORNAMENT_QUANTITY,
   NEW_YEAR_GIFT_BOX_CAPACITY,
-  NEW_YEAR_MATERIAL_COPY,
   type NewYearConfiguratorProduct,
   newYearDisplayName,
   newYearFigurinesPerItem,
@@ -45,6 +44,14 @@ import {
 } from "@/lib/new-year";
 import { formatPrice, productHref } from "@/lib/products";
 import { cn } from "@/lib/utils";
+
+/** «Больше N фигурок» в родительном падеже — для нецелой выгоды в подарок. */
+const GENITIVE_FREEBIES: Record<number, string> = {
+  1: "одной фигурки",
+  2: "двух фигурок",
+  3: "трёх фигурок",
+  4: "четырёх фигурок",
+};
 
 const ADDED_MS = 1800;
 const NUDGE_MS = 6000;
@@ -387,16 +394,20 @@ function SetCard({
     merchandising.separateTotal !== undefined && merchandising.items.length > 0
       ? merchandising.separateTotal / merchandising.items.length
       : 0;
-  const freebies =
+  const savingsRatio =
     merchandising.savings !== undefined && unitPrice > 0
-      ? Math.floor(merchandising.savings / unitPrice)
+      ? merchandising.savings / unitPrice
       : 0;
+  const freebies = Math.floor(savingsRatio);
+  const exactFreebies = Math.abs(savingsRatio - freebies) < 0.01;
   const savingsGift =
-    freebies === 1
-      ? `${merchandising.items.length}-я фигурка в подарок`
-      : freebies > 1
-        ? `${freebies} ${pluralFigurines(freebies)} в подарок`
-        : undefined;
+    freebies < 1
+      ? undefined
+      : exactFreebies
+        ? freebies === 1
+          ? `${merchandising.items.length}-я фигурка в подарок`
+          : `${freebies} ${pluralFigurines(freebies)} в подарок`
+        : `больше ${GENITIVE_FREEBIES[freebies] ?? `${freebies} фигурок`} в подарок`;
 
   return (
     <div className="flex flex-col">
@@ -1125,7 +1136,7 @@ export function NewYearConfigurator({
         <ModeButton
           active={mode === "custom"}
           title="Свой набор поштучно"
-          text="Любые фигурки от 7 штук по 150 ₽ — разные или парные."
+          text="Любые фигурки по 150 ₽ — разные или парные. Печатаем партиями, поэтому минимальный заказ — 7 штук."
           onClick={() => setMode("custom")}
         />
       </div>
@@ -1406,7 +1417,8 @@ export function NewYearConfigurator({
               )}
             </Button>
             <p className="mt-3 rounded-xl border border-espresso/10 bg-(--ny-paper) px-3 py-2.5 text-xs leading-relaxed text-taupe">
-              {NEW_YEAR_MATERIAL_COPY}
+              Небьющиеся и лёгкие — переживут падение с ветки и переезды.
+              Подвесы уже в комплекте.
             </p>
             <p className="mt-3 text-xs leading-relaxed text-taupe">
               Создадим ваш набор в мастерской после оплаты за 2–4 дня. Доставка
