@@ -197,6 +197,13 @@ export async function applyProductOrderPayment(
   }
 }
 
+function refundedInFull(payment: Payment, row: { amount: number }): boolean {
+  const refunded = payment.refunded_amount?.value;
+  return (
+    refunded !== undefined && Math.round(Number(refunded) * 100) >= row.amount
+  );
+}
+
 /**
  * Оплата этапа заказа под заказ. Сумму сверяем со строкой платежа — ровно
  * столько мы запросили у YooKassa. Успешная оплата записывается всегда, даже
@@ -237,6 +244,12 @@ async function handleMadeToOrderPayment(
   // не сообщали: о незачтённом платеже мастер уже знает и могла его вернуть,
   // и новое утверждение условий не должно зачесть его задним числом
   const refunded = Number(payment.refunded_amount?.value ?? 0) > 0;
+  if (refunded && row.status === "pending" && refundedInFull(payment, row)) {
+    // Деньги вернули раньше, чем мы узнали об оплате: этап она не оплатила, и
+    // как успешная она сделала бы следующую оплату этапа «двойной»
+    await markOrderPaymentCanceled(row.id);
+    return;
+  }
   const firstMark = await markOrderPaymentSucceeded(row.id);
   const applied =
     !refunded &&

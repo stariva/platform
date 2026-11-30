@@ -38,12 +38,14 @@ const getOrderPayment = mock(
     orderId: string;
     type: string;
     amount: number;
+    status?: string;
     staffNotifiedAt?: Date | null;
   } | null> => null,
 );
 const applyMadeToOrderPayment = mock(async () => true);
 const listOrderPayments = mock(async (): Promise<unknown[]> => []);
 const markOrderPaymentSucceeded = mock(async () => false);
+const markOrderPaymentCanceled = mock(async (_id: string) => {});
 mock.module("../../src/lib/commerce/orders", () => ({
   getProductOrderById: async () => order,
   markProductOrderPaid: async () => true,
@@ -55,7 +57,7 @@ mock.module("../../src/lib/commerce/orders", () => ({
   applyMadeToOrderPayment,
   getOrderPayment,
   listOrderPayments,
-  markOrderPaymentCanceled: async () => {},
+  markOrderPaymentCanceled,
   markOrderPaymentSucceeded,
   markProductOrderCanceled: async () => {},
 }));
@@ -416,10 +418,10 @@ await test("a payment the master was told about is not applied after the terms a
 await test("a refunded payment never advances the stage", async () => {
   order.kind = "made_to_order";
   order.status = "awaiting_deposit";
-  const row = depositRow("row-1", "pending", "provider-1");
+  // Записана прошлой попыткой, мастеру о ней не сообщали, а деньги уже вернули
+  const row = depositRow("row-1", "succeeded", "provider-1");
   listOrderPayments.mockResolvedValueOnce([row]);
   getOrderPayment.mockResolvedValueOnce(row);
-  markOrderPaymentSucceeded.mockResolvedValueOnce(true);
   fetchPayment.mockResolvedValueOnce({
     ...paidDeposit("provider-1", row.id),
     refunded_amount: { value: "120.00", currency: "RUB" },
@@ -429,8 +431,31 @@ await test("a refunded payment never advances the stage", async () => {
     order as unknown as Parameters<typeof syncPendingProductOrder>[0],
   );
 
-  expect(markOrderPaymentSucceeded).toHaveBeenCalledWith("row-1");
   expect(applyMadeToOrderPayment).not.toHaveBeenCalled();
+  expect(markOrderPaymentCanceled).not.toHaveBeenCalled();
+});
+
+await test("a payment refunded before it was recorded is not counted as paid", async () => {
+  order.kind = "made_to_order";
+  order.status = "awaiting_deposit";
+  const row = depositRow("row-1", "pending", "provider-1");
+  listOrderPayments.mockResolvedValueOnce([row]);
+  getOrderPayment.mockResolvedValueOnce(row);
+  fetchPayment.mockResolvedValueOnce({
+    ...paidDeposit("provider-1", row.id),
+    refunded_amount: { value: "120.00", currency: "RUB" },
+  });
+
+  await syncPendingProductOrder(
+    order as unknown as Parameters<typeof syncPendingProductOrder>[0],
+  );
+
+  // Иначе следующая оплата этапа сочтётся двойной
+  expect(markOrderPaymentCanceled).toHaveBeenCalledWith("row-1");
+  expect(markOrderPaymentSucceeded).not.toHaveBeenCalled();
+  expect(applyMadeToOrderPayment).not.toHaveBeenCalled();
+  expect(issueNpdReceipt).not.toHaveBeenCalled();
+  expect(notifyMadeToOrderPayment).not.toHaveBeenCalled();
 });
 
 await test("every paid link is checked when the order opens", async () => {

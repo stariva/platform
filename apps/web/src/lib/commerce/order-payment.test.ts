@@ -28,6 +28,7 @@ for (const scenario of [
   "every paid link is checked when the order opens",
   "a payment the master was told about is not applied after the terms are approved again",
   "a refunded payment never advances the stage",
+  "a payment refunded before it was recorded is not counted as paid",
 ]) {
   test(scenario, () => {
     const result = spawnSync(
