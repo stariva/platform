@@ -346,7 +346,7 @@ test("every ornament and set provides a symbolic meaning and detail decoding", (
   );
   assert.equal(
     ornamentMeaningForSlug(ornamentSlug("bublik")),
-    "Символ полного круга, изобилия и гостеприимства.",
+    "Символ круга жизни, изобилия и гостеприимства.",
   );
   assert.equal(
     ornamentMeaningForSlug(ornamentSlug("koza")),

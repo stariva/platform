@@ -131,7 +131,7 @@ function LinkGroup({
 export function Footer() {
   return (
     <footer data-location="footer" className="bg-espresso text-parchment">
-      <div className="max-w-[1400px] mx-auto px-6 lg:px-10 pt-20 lg:pt-28 pb-10">
+      <div className="max-w-350 mx-auto px-6 lg:px-10 pt-20 lg:pt-28 pb-10">
         <div className="grid grid-cols-2 lg:grid-cols-12 gap-x-10 gap-y-12 lg:gap-12">
           {/* Brand + contacts */}
           <div className="col-span-2 lg:col-span-5">
@@ -139,7 +139,7 @@ export function Footer() {
               Stariva
             </div>
             <div className="label-caps text-parchment/60 mb-10">
-              Ручное плетение с 2018
+              Ручное плетение с 2018 года
             </div>
 
             <a
@@ -228,7 +228,7 @@ export function Footer() {
         <div className="mt-12 pt-8 border-t border-parchment/15">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5 text-[11px] leading-relaxed text-parchment/70">
             <div>
-              {SELLER.shortName}, ИНН {SELLER.inn} — самозанятый (НПД)
+              {SELLER.shortName}, ИНН {SELLER.inn} — самозанятая (НПД)
             </div>
             <div className="flex flex-wrap gap-x-5 gap-y-2">
               <a
