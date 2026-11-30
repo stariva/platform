@@ -885,7 +885,7 @@ export function NewYearConfigurator({
   }, [sets, ornaments]);
 
   const customOrnamentPrice = useMemo(() => {
-    const priced = ornaments.filter((item) => item.price > 0);
+    const priced = ornaments.filter(purchasable);
     if (priced.length === 0) return "по 108 ₽";
     const cheapest = priced.reduce((min, item) =>
       item.price < min.price ? item : min,
