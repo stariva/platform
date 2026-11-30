@@ -23,6 +23,7 @@ for (const scenario of [
   "a deposit never touches the shipment",
   "a full prepayment receipt lists the items and delivery rather than a deposit",
   "an old deposit link issues a receipt for the amount actually paid",
+  "an overdue made-to-order payment is checked when the order opens",
 ]) {
   test(scenario, () => {
     const result = spawnSync(
