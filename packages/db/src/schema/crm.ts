@@ -7,6 +7,7 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -64,6 +65,24 @@ export const adCampaigns = pgTable(
     check(
       "ad_campaigns_utm_campaign_needs_source",
       sql`${table.utmCampaign} IS NULL OR ${table.utmSource} IS NOT NULL`,
+    ),
+  ],
+);
+
+export const adCampaignDirectIds = pgTable(
+  "ad_campaign_direct_ids",
+  {
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => adCampaigns.id, { onDelete: "cascade" }),
+    directCampaignId: bigint("direct_campaign_id", {
+      mode: "number",
+    }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.campaignId, table.directCampaignId] }),
+    uniqueIndex("ad_campaign_direct_ids_direct_campaign_idx").on(
+      table.directCampaignId,
     ),
   ],
 );
