@@ -1,13 +1,16 @@
 import { expect, mock } from "bun:test";
+import type { Payment } from "../../src/lib/payments/payment";
 
 const order = {
   id: "order-1",
   number: 42,
   kind: "stock",
+  status: "pending",
   amountTotal: 12000,
   amountDiscount: 0,
   amountDelivery: 2000,
   depositAmount: null as number | null,
+  paymentDueAt: null as Date | null,
   deliveryMethod: "pickup",
   deliveryPointId: "point-1",
 };
@@ -37,6 +40,9 @@ const getOrderPayment = mock(
     amount: number;
   } | null> => null,
 );
+const applyMadeToOrderPayment = mock(async () => true);
+const listOrderPayments = mock(async (): Promise<unknown[]> => []);
+const markOrderPaymentSucceeded = mock(async () => false);
 mock.module("../../src/lib/commerce/orders", () => ({
   getProductOrderById: async () => order,
   markProductOrderPaid: async () => true,
@@ -45,11 +51,11 @@ mock.module("../../src/lib/commerce/orders", () => ({
   claimProductOrderShipment,
   markProductOrderOzonFailed,
   attachOzonOrder,
-  applyMadeToOrderPayment: async () => true,
+  applyMadeToOrderPayment,
   getOrderPayment,
-  listOrderPayments: async () => [],
+  listOrderPayments,
   markOrderPaymentCanceled: async () => {},
-  markOrderPaymentSucceeded: async () => false,
+  markOrderPaymentSucceeded,
   markProductOrderCanceled: async () => {},
 }));
 const createMadeToOrderShipment = mock(
@@ -82,9 +88,11 @@ mock.module("@/lib/payments/yookassa", () => ({
   getPayment: async () => null,
   kopecksToValue: (amount: number) => (amount / 100).toFixed(2),
 }));
+const fetchPayment = mock(async (_id: string): Promise<Payment | null> => null);
+mock.module("@/lib/payments/status", () => ({ fetchPayment }));
 const grantKitWorkshops = mock(async (_id: string) => {});
 mock.module("@/lib/workshops/kit-access", () => ({ grantKitWorkshops }));
-const { applyProductOrderPayment } = await import(
+const { applyProductOrderPayment, syncPendingProductOrder } = await import(
   "../../src/lib/commerce/order-payment"
 );
 const apply = () =>
@@ -290,6 +298,49 @@ await test("balance fulfillment retries after shipment failure", async () => {
   await applyStage("balance");
   expect(createMadeToOrderShipment).toHaveBeenCalledTimes(2);
   expect(grantKitWorkshops).toHaveBeenCalledTimes(2);
+});
+
+await test("an overdue made-to-order payment is checked when the order opens", async () => {
+  order.kind = "made_to_order";
+  order.status = "awaiting_deposit";
+  order.paymentDueAt = new Date(Date.now() - 60_000);
+  const row = {
+    id: "row-1",
+    orderId: order.id,
+    type: "deposit",
+    amount: 12000,
+    status: "pending",
+    yookassaPaymentId: "provider-1",
+    confirmationUrl: "https://pay.example.test",
+    createdAt: new Date(),
+    paidAt: null,
+    staffNotifiedAt: null,
+  };
+  listOrderPayments.mockResolvedValueOnce([row]);
+  getOrderPayment.mockResolvedValueOnce(row);
+  markOrderPaymentSucceeded.mockResolvedValueOnce(true);
+  applyMadeToOrderPayment.mockImplementationOnce(async () => {
+    order.status = "in_production";
+    return true;
+  });
+  fetchPayment.mockResolvedValueOnce({
+    id: "provider-1",
+    status: "succeeded",
+    paid: true,
+    amount: { value: "120.00", currency: "RUB" },
+    metadata: { orderPaymentId: row.id },
+  });
+
+  await syncPendingProductOrder(
+    order as unknown as Parameters<typeof syncPendingProductOrder>[0],
+  );
+
+  expect(fetchPayment).toHaveBeenCalledWith("provider-1");
+  expect(applyMadeToOrderPayment).toHaveBeenCalledWith(
+    order.id,
+    "deposit",
+    12000,
+  );
 });
 
 if (

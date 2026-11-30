@@ -1,5 +1,6 @@
 import {
   isFullyPrepaidMadeToOrder,
+  type MadeToOrderPaymentType,
   madeToOrderReceiptLines,
 } from "@/lib/commerce/made-to-order-flow";
 import {
@@ -315,31 +316,64 @@ async function handleMadeToOrderPayment(
   if (shipmentError) throw shipmentError;
 }
 
+function awaitedMadeToOrderPaymentType(
+  order: ProductOrder,
+): MadeToOrderPaymentType | null {
+  if (order.kind !== "made_to_order") return null;
+  if (order.status === "awaiting_deposit") return "deposit";
+  if (order.status === "awaiting_balance") return "balance";
+  return null;
+}
+
 /**
  * Покупатель открыл страницу заказа, а вебхук ещё не отметил оплату — потерян
- * или опаздывает. Спрашиваем статус у провайдера сами. Только заказы товаров
- * из наличия: у «под заказ» платежей несколько, их ведёт вебхук. Сбой не
- * страшен — вернём заказ как есть, вебхук или следующее открытие страницы
- * догонят.
+ * или опаздывает. Спрашиваем статус у провайдера сами: у заказа из наличия
+ * по paymentId, у заказа под заказ — по ожидаемой строке этапа. Срок оплаты
+ * здесь не отсекает сверку: деньги могли прийти по ссылке, выданной до срока.
+ * Сбой не страшен — вернём заказ как есть, вебхук или следующее открытие
+ * страницы догонят.
  */
 export async function syncPendingProductOrder(
   order: ProductOrder,
 ): Promise<ProductOrder> {
-  if (
-    order.kind !== "stock" ||
-    order.status !== "pending" ||
-    !order.paymentId
-  ) {
-    return order;
+  if (order.kind === "stock") {
+    if (order.status !== "pending" || !order.paymentId) return order;
+    try {
+      const payment = await fetchPayment(order.paymentId);
+      if (payment) await applyProductOrderPayment(order.id, payment);
+    } catch (error) {
+      console.error(
+        `[payments] Не удалось сверить заказ товаров ${order.id}:`,
+        error,
+      );
+    }
+    return (await getProductOrderById(order.id)) ?? order;
   }
-  try {
-    const payment = await fetchPayment(order.paymentId);
-    if (payment) await applyProductOrderPayment(order.id, payment);
-  } catch (error) {
-    console.error(
-      `[payments] Не удалось сверить заказ товаров ${order.id}:`,
-      error,
-    );
+
+  const type = awaitedMadeToOrderPaymentType(order);
+  if (!type) return order;
+
+  const rows = (await listOrderPayments(order.id))
+    .filter(
+      (row) =>
+        row.type === type && row.status === "pending" && row.yookassaPaymentId,
+    )
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+  let current = order;
+  for (const row of rows) {
+    if (!row.yookassaPaymentId) continue;
+    try {
+      const payment = await fetchPayment(row.yookassaPaymentId);
+      if (payment) await applyProductOrderPayment(order.id, payment);
+    } catch (error) {
+      console.error(
+        `[payments] Не удалось сверить платёж ${row.id} заказа под заказ ${order.id}:`,
+        error,
+      );
+    }
+    current = (await getProductOrderById(order.id)) ?? current;
+    if (current.status !== order.status) break;
   }
-  return (await getProductOrderById(order.id)) ?? order;
+  return current;
 }
