@@ -69,7 +69,11 @@ const treeParamSchema = z
       .map((item) => item.trim())
       .filter(Boolean),
   )
-  .pipe(z.array(z.string().regex(/^[a-z]+\.\d{1,2}$/)).max(TREE_SLOTS.length));
+  .pipe(
+    z
+      .array(z.string().regex(/^[a-z]+(?:-[a-z]+)*\.\d{1,2}$/))
+      .max(TREE_SLOTS.length),
+  );
 
 /**
  * Композиция из `?tree=petukh.0,loshadka.5`: мусор, дубликаты образов и
@@ -98,12 +102,14 @@ export function parseTreeParam(value: string | null): TreePlacement[] {
   return placements;
 }
 
-/** Стабильная строка для ссылки: точки по порядку, чтобы вид не зависел от очерёдности. */
+/**
+ * Строка для ссылки в порядке подвешивания: от него зависит пожелание
+ * `treeWish`, поэтому получатель открытки видит тот же смысл, что и автор.
+ */
 export function serializeTreeParam(
   placements: readonly TreePlacement[],
 ): string {
-  return [...placements]
-    .sort((a, b) => a.slot - b.slot)
+  return placements
     .map((placement) => `${placement.id}.${placement.slot}`)
     .join(",");
 }

@@ -70,6 +70,13 @@ function readStoredPlacements(): TreePlacement[] {
   }
 }
 
+function samePlacements(
+  a: readonly TreePlacement[],
+  b: readonly TreePlacement[],
+): boolean {
+  return a.length > 0 && serializeTreeParam(a) === serializeTreeParam(b);
+}
+
 interface DragState {
   id: Ornament["id"];
   x: number;
@@ -107,16 +114,19 @@ export function TreeGame({ data }: { data: TreeOrnamentMap }) {
   const suppressClick = useRef(false);
   const hydratedRef = useRef(false);
 
-  // Восстанавливаем наряд вкладки, если гость пришёл не по чужой ссылке.
+  // Восстанавливаем наряд вкладки. Ссылка, совпадающая с черновиком вкладки, —
+  // собственная ёлка после перезагрузки, а не чужая открытка.
   useEffect(() => {
-    if (isSharedArrival || hydratedRef.current) return;
+    if (hydratedRef.current) return;
     hydratedRef.current = true;
     const stored = readStoredPlacements();
+    if (isSharedArrival && !samePlacements(stored, sharedPlacements)) return;
     if (stored.length > 0) {
       setPlacements(stored);
+      setSharedView(false);
       setPhase("playing");
     }
-  }, [isSharedArrival]);
+  }, [isSharedArrival, sharedPlacements]);
 
   // Своя композиция живёт в адресной строке: ссылка всегда готова к отправке.
   useEffect(() => {
@@ -644,7 +654,10 @@ export function TreeGame({ data }: { data: TreeOrnamentMap }) {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setPhase("playing")}
+                  onClick={() => {
+                    setSharedView(false);
+                    setPhase("playing");
+                  }}
                   className="min-h-12 flex-1 rounded-2xl border-[#d9c9a8]/30 bg-transparent text-[#f3ede2] hover:bg-[#f5eee3]/10"
                 >
                   <RotateCcwIcon className="size-4" aria-hidden="true" />

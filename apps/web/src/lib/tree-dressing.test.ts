@@ -41,13 +41,34 @@ test("parseTreeParam переживает пробелы и лишние зап�
   ]);
 });
 
-test("serializeTreeParam сортирует по точкам и совместим с parse", () => {
+test("serializeTreeParam сохраняет порядок подвешивания и совместим с parse", () => {
   const placements = parseTreeParam("loshadka.5,petukh.0,samovar.12");
   const serialized = serializeTreeParam(placements);
-  assert.equal(serialized, "petukh.0,loshadka.5,samovar.12");
-  assert.deepEqual(
-    parseTreeParam(serialized),
-    [...placements].sort((a, b) => a.slot - b.slot),
+  assert.equal(serialized, "loshadka.5,petukh.0,samovar.12");
+  assert.deepEqual(parseTreeParam(serialized), placements);
+});
+
+test("parseTreeParam читает образы с дефисом в идентификаторе", () => {
+  const placements = [
+    { id: "petukh", slot: 0 },
+    { id: "ded-moroz", slot: 5 },
+  ] as const;
+  const serialized = serializeTreeParam(placements);
+  assert.equal(serialized, "petukh.0,ded-moroz.5");
+  assert.deepEqual(parseTreeParam(serialized), placements);
+});
+
+test("пожелание открытки совпадает с пожеланием автора", () => {
+  const hung = [
+    { id: "petukh", slot: 20 },
+    { id: "loshadka", slot: 18 },
+    { id: "bell", slot: 15 },
+    { id: "shar", slot: 0 },
+  ] as const;
+  const received = parseTreeParam(serializeTreeParam(hung));
+  assert.equal(
+    treeWish(received.map((p) => p.id)),
+    treeWish(hung.map((p) => p.id)),
   );
 });
 

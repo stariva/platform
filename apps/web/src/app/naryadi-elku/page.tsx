@@ -172,7 +172,7 @@ export default async function TreeGamePage() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="bg-[#0a140e] text-espresso"
+        className="ny-page bg-[#0a140e] text-espresso"
       >
         {/* ── Игра: ночная лесная сцена во весь экран ──────────────── */}
         <section
