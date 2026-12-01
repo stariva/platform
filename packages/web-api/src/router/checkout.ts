@@ -1,5 +1,12 @@
 import { checkout } from "../procedures";
 
+const saveLead = checkout.saveLead.handler(async ({ input, context }) => {
+  await context.services.checkout.saveLead(input, {
+    userId: (await context.getSession().catch(() => null))?.user.id ?? null,
+    headers: context.headers,
+  });
+});
+
 const checkPhone = checkout.checkPhone.handler(
   async ({ input, context, errors }) => {
     const result = await context.services.checkout.checkPhone(input.phone);
@@ -204,6 +211,7 @@ const requestMadeToOrder = checkout.requestMadeToOrder.handler(
 );
 
 export const checkoutRouter = {
+  saveLead,
   checkPhone,
   quote,
   create,

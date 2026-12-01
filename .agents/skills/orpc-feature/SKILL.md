@@ -15,7 +15,7 @@ Contract-first. Обслуживается `apps/web/src/app/api/rpc`, клие�
    - `oc` из `@orpc/contract`, схемы Zod, `error("CODE", { message })`.
    - Экспорт из `contract/index.ts` и добавление в `webContract`.
 2. **Процедуры**: `packages/web-api/src/procedures.ts`
-   - `jobs` (Bearer `JOBS_SECRET`), `admin` (`REVALIDATE_SECRET`), `forms` (публично), `orders`, `checkout`, `account` (+session).
+   - `jobs` (Bearer `JOBS_SECRET`), `admin` (`REVALIDATE_SECRET`), `forms` (публично), `cart`, `orders`, `checkout`, `workshops`, `account` (+session).
 3. **Роутер**: `packages/web-api/src/router/<domain>.ts`
    - `account.myCourses.handler(async ({ input, context, errors }) => ...)`.
    - Регистрация в `router/index.ts`.

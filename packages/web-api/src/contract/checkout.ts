@@ -5,6 +5,7 @@ import {
   PaymentCreateFailedError,
   PaymentsUnavailableError,
 } from "./orders";
+import { checkoutLeadInputSchema, voidOutputSchema } from "./tracking";
 
 /**
  * Оформление заказа: расчёт и проверка доставки Ozon, заказ готовых изделий
@@ -366,6 +367,8 @@ export type CreateInstantMadeToOrderInput = z.infer<
 >;
 
 export const checkoutContract = {
+  /** Лид оформления: пишется сразу при checkout start, не дожидаясь заказа. */
+  saveLead: oc.input(checkoutLeadInputSchema).output(voidOutputSchema),
   /** Принимает ли Ozon Доставка заказы на этот телефон. */
   checkPhone: oc
     .errors({

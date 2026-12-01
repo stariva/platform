@@ -1,5 +1,6 @@
 "use client";
 
+import { ORPCError } from "@orpc/client";
 import { type FormEvent, useId, useState } from "react";
 import { CodeInput } from "@/components/stariva/code-input";
 import {
@@ -12,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { useSession } from "@/lib/auth/client";
 import { suggestEmailFix } from "@/lib/email-typo";
+import { formErrorMessage, webApi } from "@/lib/web-api";
 import { SentNotice } from "../sent-notice";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -61,40 +63,37 @@ export function CodeForm({ initialCode = "" }: { initialCode?: string }) {
     setSending(true);
     const guestEmail = email.trim().toLowerCase();
     try {
-      const res = await fetch("/api/workshops/redeem", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          session
-            ? { code }
-            : { code, email: guestEmail, personalDataConsent: consent },
-        ),
-      });
-      const data = await res.json().catch(() => ({}));
+      const result = await webApi.workshops.redeem(
+        session
+          ? { code }
+          : { code, email: guestEmail, personalDataConsent: consent },
+      );
 
-      if (res.ok && data.coursePath) {
-        window.location.href = data.coursePath;
+      if (result.status === "activated") {
+        window.location.href = result.coursePath;
         return;
       }
-      if (res.ok) {
-        setSent({ email: data.email ?? guestEmail, title: data.title ?? "" });
-        setSending(false);
-        return;
-      }
-      if (res.status === 409 && data.alreadyOwned && data.coursePath) {
-        window.location.href = data.coursePath;
-        return;
-      }
-      setNotice({
-        tone: res.status === 409 ? "info" : "error",
-        text: data.error || "Не удалось проверить код. Попробуйте ещё раз.",
-      });
+      setSent({ email: result.email, title: result.title });
       setSending(false);
-    } catch {
-      setNotice({
-        tone: "error",
-        text: "Не удалось связаться с сервером. Проверьте подключение к интернету и попробуйте ещё раз.",
-      });
+    } catch (error) {
+      if (error instanceof ORPCError && error.code === "WORKSHOP_CODE_USED") {
+        const data = error.data as
+          | { alreadyOwned?: boolean; coursePath?: string }
+          | undefined;
+        if (data?.alreadyOwned && data.coursePath) {
+          window.location.href = data.coursePath;
+          return;
+        }
+        setNotice({ tone: "info", text: error.message });
+      } else {
+        setNotice({
+          tone: "error",
+          text: formErrorMessage(
+            error,
+            "Не удалось связаться с сервером. Проверьте подключение к интернету и попробуйте ещё раз.",
+          ),
+        });
+      }
       setSending(false);
     }
   }

@@ -1,21 +1,16 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/session";
-import { attributionFromRequest } from "@/lib/campaign-attribution";
-import { cartEventSchema, recordCartEvent } from "@/lib/cart/event-log";
+import { cartEventSchema } from "@/lib/cart/event-log";
+import { recordCartEventService } from "@/lib/cart/server-services";
 import { readJsonBody } from "@/lib/read-json";
 import { sameOrigin } from "@/lib/same-origin";
-import { collectVisitor } from "@/lib/visitor";
 
 export const runtime = "nodejs";
 
 // Сто строк корзины с названиями и ссылками на фото
 const MAX_BODY_BYTES = 64 * 1024;
 
-/**
- * Журнал корзин для админки: браузер присылает каждое изменение корзины
- * (lib/cart/events.ts). Без авторизации — корзина есть и у гостей; если
- * посетитель вошёл, событие привязывается к аккаунту. Боты не пишутся.
- */
+/** Legacy HTTP endpoint журнала корзины; браузер уже использует cart.recordEvent. */
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) {
     return NextResponse.json({ error: "Чужой сайт" }, { status: 403 });
@@ -27,15 +22,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Некорректный запрос" }, { status: 400 });
   }
 
-  const visitor = await collectVisitor(request);
-  if (visitor.device !== "bot") {
-    // Сбой авторизации не должен терять событие: тогда оно просто гостевое
-    const userId = (await getSession().catch(() => null))?.user.id ?? null;
-    await recordCartEvent(parsed.data, {
-      userId,
-      visitor,
-      attribution: attributionFromRequest(request),
-    });
-  }
+  // Сбой авторизации не должен терять событие: тогда оно просто гостевое
+  const userId = (await getSession().catch(() => null))?.user.id ?? null;
+  await recordCartEventService(parsed.data, {
+    userId,
+    headers: request.headers,
+  });
   return new NextResponse(null, { status: 204 });
 }

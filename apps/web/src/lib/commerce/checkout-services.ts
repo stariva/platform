@@ -1,6 +1,7 @@
 import type { CheckoutQuote, CheckoutServices } from "@stariva/web-api";
 import { normalizeTelegramHandle } from "@stariva/web-api/contract";
 import { attributionFromRequest } from "@/lib/campaign-attribution";
+import { saveCheckoutLeadService } from "@/lib/cart/server-services";
 import { LEGAL_VERSION } from "@/lib/legal";
 import { MADE_TO_ORDER_DAYS } from "@/lib/made-to-order";
 import { NEW_YEAR_PARCEL } from "@/lib/new-year";
@@ -176,6 +177,7 @@ async function quoteInstantParcel(input: {
  * атрибуция из cookie и уведомления мастеру.
  */
 export const checkoutServices: CheckoutServices = {
+  saveLead: saveCheckoutLeadService,
   async checkPhone(phone) {
     if (!isOzonDeliveryConfigured()) return { status: "unconfigured" };
     try {

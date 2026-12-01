@@ -1,5 +1,6 @@
 "use client";
 
+import { ORPCError } from "@orpc/client";
 import Link from "next/link";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import {
@@ -14,7 +15,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { reachGoalBeforeLeave } from "@/lib/analytics";
 import { useSession } from "@/lib/auth/client";
 import { suggestEmailFix } from "@/lib/email-typo";
-import { webApi } from "@/lib/web-api";
+import { formErrorMessage, webApi } from "@/lib/web-api";
 import { formatPrice } from "@/lib/workshops-data";
 
 interface WorkshopPurchaseProps {
@@ -174,43 +175,20 @@ export function WorkshopPurchase({
     const guestEmail = email.trim().toLowerCase();
     if (!session) saveEmailDraft(guestEmail);
     try {
-      const res = await fetch("/api/payments/create", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          session
-            ? { slug, bundle, provider: chosen }
-            : {
-                slug,
-                bundle,
-                email: guestEmail,
-                personalDataConsent: consent,
-                provider: chosen,
-              },
-        ),
-      });
-      const data = await res.json().catch(() => ({}));
+      const result = await webApi.workshops.createPayment(
+        session
+          ? { slug, bundle, provider: chosen }
+          : {
+              slug,
+              bundle,
+              email: guestEmail,
+              personalDataConsent: consent,
+              provider: chosen,
+            },
+      );
 
-      if (res.status === 409 && data.alreadyOwned) {
-        if (session) {
-          setOwned(true);
-        } else {
-          setNotice({ tone: "info", text: data.error });
-        }
-        setBuying(false);
-        return;
-      }
-      if (!res.ok) {
-        setNotice({
-          tone: "error",
-          text:
-            data.error || "Не удалось перейти к оплате. Попробуйте ещё раз.",
-        });
-        setBuying(false);
-        return;
-      }
       // Бесплатный мастер-класс — доступ уже выдан
-      if (data.free) {
+      if (result.status === "free") {
         if (session) {
           window.location.href = `/account/workshops/${slug}`;
           return;
@@ -222,19 +200,28 @@ export function WorkshopPurchase({
         setBuying(false);
         return;
       }
-      if (!data.confirmationUrl) {
-        setNotice({ tone: "error", text: "Не удалось перейти к оплате" });
-        setBuying(false);
-        return;
-      }
-      // Редирект на страницу оплаты YooKassa: иначе переход оборвёт цель
+      // Редирект на страницу оплаты: иначе переход оборвёт цель аналитики
       await goalSent;
-      window.location.href = data.confirmationUrl;
-    } catch {
-      setNotice({
-        tone: "error",
-        text: "Не удалось связаться с сервером. Проверьте подключение к интернету и попробуйте ещё раз.",
-      });
+      window.location.href = result.confirmationUrl;
+    } catch (error) {
+      if (
+        error instanceof ORPCError &&
+        error.code === "WORKSHOP_ALREADY_OWNED"
+      ) {
+        if (session) {
+          setOwned(true);
+        } else {
+          setNotice({ tone: "info", text: error.message });
+        }
+      } else {
+        setNotice({
+          tone: "error",
+          text: formErrorMessage(
+            error,
+            "Не удалось связаться с сервером. Проверьте подключение к интернету и попробуйте ещё раз.",
+          ),
+        });
+      }
       setBuying(false);
     }
   }
