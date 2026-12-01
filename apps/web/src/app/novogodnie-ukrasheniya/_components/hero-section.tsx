@@ -1,0 +1,124 @@
+import Image from "next/image";
+import Link from "next/link";
+import { NewYearCountdown } from "@/components/stariva/new-year-countdown";
+import { Button } from "@/components/ui/button";
+import { NEW_YEAR_MATERIAL_COPY } from "@/lib/new-year";
+import { NewYearHeroMedia } from "./new-year-hero-media";
+
+export function HeroSection({
+  setPrice,
+  ornamentPrice,
+}: {
+  setPrice?: string;
+  ornamentPrice?: string;
+}) {
+  return (
+    <>
+      <section className="ny-hero" aria-labelledby="new-year-title">
+        {/* На телефоне порядок задают order-*: заголовок, цена и кнопки —
+            сразу на первом экране, затем медиа-коллаж и описание. */}
+        <div className="ny-hero-copy">
+          <div className="order-1 flex flex-col items-start">
+            <nav
+              aria-label="Хлебные крошки"
+              className="mb-5 flex flex-wrap items-center gap-2 text-xs text-taupe"
+            >
+              <Link
+                href="/catalog"
+                className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+              >
+                Каталог
+              </Link>
+              <span aria-hidden="true">/</span>
+              <span>Новогодние украшения</span>
+            </nav>
+            <p className="ny-eyebrow">
+              Stariva · Новогодние наборы к 2027 году
+            </p>
+            <h1 id="new-year-title" className="ny-hero-title">
+              <span className="sr-only">Новогодние украшения </span>
+              Русская
+              <br />
+              <span>сказка</span>
+            </h1>
+            <p className="mt-4 inline-flex items-center rounded-full bg-(--ny-accent) px-3.5 py-1.5 text-[13px] font-medium text-white">
+              Символ 2027 года — Красная Коза — уже в коллекции
+            </p>
+            {(setPrice || ornamentPrice) && (
+              <p className="mt-4 font-serif text-2xl text-espresso">
+                {setPrice && <>Наборы {setPrice}</>}
+                {setPrice && ornamentPrice && (
+                  <span className="text-taupe"> · </span>
+                )}
+                {ornamentPrice && (
+                  <span className="text-lg text-taupe">
+                    фигурки {ornamentPrice}
+                  </span>
+                )}
+              </p>
+            )}
+            <div className="mt-5 flex flex-wrap gap-3">
+              <Button asChild size="lg" className="min-h-12 px-4 sm:px-6">
+                <a href="#configurator">Выбрать набор</a>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                size="lg"
+                className="min-h-12 px-4 sm:px-6"
+              >
+                <a href="#ornaments">Фигурки по отдельности</a>
+              </Button>
+            </div>
+            {/* Дедлайн сезонной отправки: после 20 декабря плашку нужно убрать. */}
+            <p className="mt-4 max-w-md text-[13px] leading-snug text-taupe">
+              <span className="font-medium text-espresso">
+                Закажите до 20 декабря
+              </span>{" "}
+              — успеем изготовить и отправить к празднику. До Нового года{" "}
+              <NewYearCountdown />.
+            </p>
+          </div>
+          <div className="order-3 flex flex-col items-start">
+            <p className="mt-5 max-w-md text-base leading-relaxed text-taupe xl:text-lg">
+              Готовые наборы ёлочных украшений с народными орнаментами. Выберите
+              близкий сердцу состав, добавьте подарочный футляр-шкатулку — и
+              тёплый семейный подарок собран.
+            </p>
+            <figure className="mt-5 flex max-w-md items-center gap-3 rounded-2xl border border-espresso/10 bg-(--ny-paper) p-2.5 pr-4">
+              <span className="relative size-24 shrink-0 overflow-hidden rounded-xl sm:size-28">
+                <Image
+                  src="/images/new-year/macro-hands.webp"
+                  alt="Макро-фото новогодней фигурки в руке: виден масштаб относительно пальцев и матовая красно-молочная фактура"
+                  fill
+                  sizes="(max-width: 640px) 96px, 112px"
+                  className="object-cover"
+                />
+              </span>
+              <figcaption className="text-[13px] leading-snug text-espresso sm:text-sm">
+                {NEW_YEAR_MATERIAL_COPY}
+              </figcaption>
+            </figure>
+            <p className="mt-6 text-xs tracking-wide text-taupe">
+              Авторская коллекция Ольги Карпычевой · вдохновлена русской домовой
+              резьбой и вышивкой
+            </p>
+          </div>
+        </div>
+        <figure className="ny-hero-art order-2">
+          <NewYearHeroMedia />
+          <figcaption className="sr-only">
+            Ёлочный шар, резной наличник, балалайка, петух и баранка.
+          </figcaption>
+        </figure>
+      </section>
+      <div className="ny-ribbon">
+        <span>Высота фигурок 8–10 см</span>
+        <span aria-hidden="true">✳</span>
+        <span>Лёгкие и небьющиеся · с подвесами</span>
+        <span aria-hidden="true">✳</span>
+        <span>Изготовим за 2–4 дня · доставка Ozon</span>
+      </div>
+    </>
+  );
+}
