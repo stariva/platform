@@ -122,9 +122,14 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans antialiased bg-white text-near-black">
+        <a href="#main-content" className="skip-link">
+          Перейти к содержимому
+        </a>
         <OrganizationJsonLd />
         <WebSiteJsonLd />
-        <CartProvider>{children}</CartProvider>
+        <div id="main-content" tabIndex={-1}>
+          <CartProvider>{children}</CartProvider>
+        </div>
         <Toaster position="top-center" richColors />
         <CookieBanner />
         <VisitorEnv />

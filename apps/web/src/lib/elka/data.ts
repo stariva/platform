@@ -1,5 +1,11 @@
 import type { Product } from "@/lib/catalog/types";
 
+export {
+  isOrderDeadlinePassed,
+  ORDER_DEADLINE_DAY,
+  ORDER_DEADLINE_LABEL,
+} from "@/lib/order-deadline";
+
 /**
  * Общее для страниц ёлки: мастер-класса (/elka-makrame) и готовых ёлок
  * (/elka-makrame-na-stenu), а ещё главной, блога и sitemap. Без серверных
@@ -49,10 +55,7 @@ export function treeDetails(tree: Pick<Product, "dimensions" | "color">) {
   return [tree.dimensions, tree.color].filter(Boolean).join(" · ");
 }
 
-/** Заказ до этой даты успевает к празднику: 2–3 дня плетения и доставка. */
-export const ORDER_DEADLINE_DAY = 20;
-export const ORDER_DEADLINE_LABEL = `${ORDER_DEADLINE_DAY} декабря`;
-
+/** Заказ до сезонного дедлайна успевает к празднику: 2–3 дня плетения и доставка. */
 /** Фото ёлки у покупателя с идеей украшения — для галереи на обеих страницах. */
 export interface CustomerLook {
   slug: string;
