@@ -29,10 +29,10 @@ export async function generateMetadata(): Promise<Metadata> {
     setPrice && ornamentPrice
       ? ` Наборы ${setPrice}, фигурки ${ornamentPrice}.`
       : "";
-  const description = `Небьющиеся ёлочные украшения с народными орнаментами: наборы и фигурки поштучно, подарочный футляр-шкатулка. Символ 2027 года — Красная Коза уже в коллекции.${pricePart} Изготовим за 2–4 дня, доставка Ozon.`;
+  const description = `Небьющиеся ёлочные украшения с народными орнаментами: красно-молочная «Русская сказка», сине-белый «Зимний лес», наборы и фигурки поштучно, подарочный футляр-шкатулка. Символ 2027 года — Красная Коза уже в коллекции.${pricePart} Изготовим за 2–4 дня, доставка Ozon.`;
 
   return {
-    title: "Новогодние украшения 2027 — небьющиеся наборы «Русская сказка»",
+    title: "Новогодние украшения 2027 — «Русская сказка» и «Зимний лес»",
     description,
     keywords: [
       "новогодние украшения",
@@ -50,7 +50,7 @@ export async function generateMetadata(): Promise<Metadata> {
     alternates: { canonical: `${SITE_URL}${NEW_YEAR_PATH}` },
     openGraph: {
       ...SITE_OPEN_GRAPH,
-      title: "Новогодние украшения 2027 — коллекция «Русская сказка» Stariva",
+      title: "Новогодние украшения 2027 — «Русская сказка» и «Зимний лес»",
       description: NEW_YEAR_DESCRIPTION,
       url: `${SITE_URL}${NEW_YEAR_PATH}`,
       images: [
@@ -64,7 +64,7 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     twitter: {
       card: "summary_large_image",
-      title: "Новогодние наборы «Русская сказка» — Stariva",
+      title: "Новогодние наборы «Русская сказка» и «Зимний лес» — Stariva",
       description: NEW_YEAR_DESCRIPTION,
       images: [`${SITE_URL}${NEW_YEAR_OG_IMAGE}`],
     },

@@ -1182,7 +1182,7 @@ export function NewYearConfigurator({
           </h2>
         </div>
         <p className="max-w-md leading-relaxed text-taupe">
-          Три шага: выберите готовый состав из 7 или 14 фигурок
+          Три шага: выберите готовый состав из 7, 10 или 14 фигурок
           {maxSetSavings ? ` (выгода до ${maxSetSavings})` : ""} или соберите
           свой поштучно, добавьте подарочный футляр — и в корзину.
         </p>
@@ -1193,7 +1193,7 @@ export function NewYearConfigurator({
         <ModeButton
           active={mode === "set"}
           title="Готовый набор"
-          text="Три продуманных состава на 7 или 14 фигурок — выгоднее поштучной покупки."
+          text="Четыре продуманных состава на 7, 10 или 14 фигурок — выгоднее поштучной покупки."
           badge="Выгодно"
           featured
           onClick={() => {
