@@ -219,8 +219,11 @@ export const metrikaOfflineUploads = pgTable(
       scale: 2,
       mode: "number",
     }).notNull(),
-    // id загрузки в Метрике — по нему в интерфейсе виден статус привязки
+    // id загрузки в Метрике — по нему в интерфейсе виден статус привязки.
+    // Пусто — строка зарезервирована, а ответ Метрики ещё не записан.
     uploadingId: bigint("uploading_id", { mode: "number" }),
+    // Статус обработки загрузки: PREPARED … PROCESSED или LINKAGE_FAILURE
+    status: text("status"),
     uploadedAt: timestamp("uploaded_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

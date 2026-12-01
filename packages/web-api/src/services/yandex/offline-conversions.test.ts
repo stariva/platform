@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import {
+  conversionPeriod,
   conversionsCsv,
   filterBrowserDuplicates,
+  hitOrderId,
   type OfflineConversion,
 } from "./offline-conversions";
 
@@ -68,4 +70,59 @@ test("старый хит той же цели не гасит повторну�
     ],
   ]);
   expect(filterBrowserDuplicates([conversion()], hits)).toHaveLength(1);
+});
+
+test("одна цель браузера гасит только одну из близких покупок", () => {
+  // Две оплаты в 12:00 и 12:30, браузер отправил цель только по первой
+  const first = conversion({ orderId: "ord-1" });
+  const second = conversion({
+    orderId: "ord-2",
+    conversionAt: new Date("2026-11-20T12:30:00Z"),
+  });
+  const hits = new Map([
+    [
+      "client-1",
+      [{ goal: "order_paid", at: new Date("2026-11-20T12:02:00Z") }],
+    ],
+  ]);
+  expect(filterBrowserDuplicates([first, second], hits)).toEqual([second]);
+});
+
+test("хит с order_id гасит только свой заказ", () => {
+  const first = conversion({ orderId: "ord-1" });
+  const second = conversion({
+    orderId: "ord-2",
+    conversionAt: new Date("2026-11-20T12:30:00Z"),
+  });
+  const hits = new Map([
+    [
+      "client-1",
+      [
+        {
+          goal: "order_paid",
+          at: new Date("2026-11-20T12:31:00Z"),
+          orderId: "ord-2",
+        },
+      ],
+    ],
+  ]);
+  expect(filterBrowserDuplicates([first, second], hits)).toEqual([first]);
+});
+
+test("order_id достаётся из параметров цели в хите", () => {
+  expect(
+    hitOrderId({ params: '[{"order_id":"ord-7","order_price":10}]' }),
+  ).toBe("ord-7");
+  expect(hitOrderId({ params: [{ order_id: "ord-8" }] })).toBe("ord-8");
+  expect(hitOrderId({ params: '[{"slug":"elka"}]' })).toBeUndefined();
+  expect(hitOrderId({})).toBeUndefined();
+});
+
+test("период: до начала вчерашних суток по Москве, не старше 20 дней", () => {
+  // 01:30 по Москве 21.11 — по UTC ещё 20.11
+  const now = new Date("2026-11-20T22:30:00Z");
+  const { from, to } = conversionPeriod(now);
+  // Хиты выгружены по 20.11 по Москве: окно +24 ч конверсии должно в него влезать
+  expect(to.toISOString()).toBe("2026-11-19T21:00:00.000Z");
+  expect(from.toISOString()).toBe("2026-10-31T22:30:00.000Z");
 });

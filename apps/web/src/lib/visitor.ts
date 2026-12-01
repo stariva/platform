@@ -2,6 +2,7 @@ import { isIP } from "node:net";
 import type { VisitorInfo } from "@stariva/db/schema";
 import { z } from "zod";
 import { attributionFromRequest } from "./campaign-attribution";
+import { ANALYTICS_OPT_OUT_COOKIE } from "./cookie-consent";
 
 /**
  * Данные о посетителе для заказа, записи на мастер-класс и заявки:
@@ -304,18 +305,22 @@ export function envFromCookie(cookieHeader: string | null) {
 export const METRIKA_UID_COOKIE = "_ym_uid";
 
 /**
- * ClientID Метрики: секунды первого визита и случайные цифры. Только храним
- * у себя — ни в уведомления, ни во внешние сервисы он не уходит.
+ * ClientID Метрики: секунды первого визита и случайные цифры. Уходит только
+ * обратно в Метрику (офлайн-конверсии), в уведомления не попадает. После
+ * отказа от аналитики не берём даже оставшуюся cookie.
  */
 export function metrikaClientId(cookieHeader: string | null) {
+  let clientId: string | undefined;
   for (const part of cookieHeader?.split(";") ?? []) {
     const separator = part.indexOf("=");
-    if (separator < 0 || part.slice(0, separator).trim() !== METRIKA_UID_COOKIE)
-      continue;
+    if (separator < 0) continue;
+    const name = part.slice(0, separator).trim();
+    if (name === ANALYTICS_OPT_OUT_COOKIE) return undefined;
+    if (name !== METRIKA_UID_COOKIE || clientId !== undefined) continue;
     const value = part.slice(separator + 1).trim();
-    return /^\d{10,30}$/.test(value) ? value : undefined;
+    clientId = /^\d{10,30}$/.test(value) ? value : "";
   }
-  return undefined;
+  return clientId || undefined;
 }
 
 /** Путь страницы, с которой отправлена форма (без query и хэша). */
