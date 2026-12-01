@@ -375,9 +375,9 @@ export const ornamentSets = [
   ids: Ornament["id"][];
 }[];
 
-const SET_FALLBACK_IMAGES = {
-  "novogodniy-nabor-zimniy-les": "/images/new-year/winter-forest-set.png",
-} as const;
+const SET_FALLBACK_IMAGES: ReadonlyMap<string, string> = new Map([
+  ["novogodniy-nabor-zimniy-les", "/images/new-year/winter-forest-set.png"],
+]);
 
 export function isNewYearProduct(slug: string): boolean {
   return (
@@ -637,10 +637,7 @@ export function newYearProductImage(
   if (image && !image.endsWith("/placeholder.jpg")) return image;
   const ornamentId = ornamentIdForSlug(product.slug);
   if (ornamentId) return ornamentImage(ornamentId);
-  return (
-    SET_FALLBACK_IMAGES[product.slug as keyof typeof SET_FALLBACK_IMAGES] ??
-    "/placeholder.jpg"
-  );
+  return SET_FALLBACK_IMAGES.get(product.slug) ?? "/placeholder.jpg";
 }
 
 const LEGACY_BOX_SLUGS = ["novogodnyaya-podarochnaya-korobka"];

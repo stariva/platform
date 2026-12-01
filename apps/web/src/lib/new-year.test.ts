@@ -122,6 +122,20 @@ test("new year image prefers the database photo and uses collection art only as 
   );
 });
 
+test("new year image falls back to the placeholder for slugs matching Object.prototype keys", () => {
+  for (const slug of [
+    "constructor",
+    "toString",
+    "__proto__",
+    "hasOwnProperty",
+  ]) {
+    assert.equal(
+      newYearProductImage(product({ slug, images: [] })),
+      "/placeholder.jpg",
+    );
+  }
+});
+
 test("ornament fallback art uses files that exist for every collection item", () => {
   for (const ornament of ornaments) {
     const image = ornamentImage(ornament.id);
