@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { authClient } from "@/lib/auth/client";
 import { PASSWORD_MIN_LENGTH } from "@/lib/auth/password-strength";
+import { formErrorMessage, webApi } from "@/lib/web-api";
 
 const nameSchema = z.object({
   name: z.string().trim().min(1, "Введите имя"),
@@ -138,17 +139,14 @@ export function ProfileForm({
 
   async function setFirstPassword(data: NewPasswordFormValues) {
     setSavingPassword(true);
-    const res = await fetch("/api/account/password", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ newPassword: data.newPassword }),
-    }).catch(() => null);
-    setSavingPassword(false);
-    if (!res?.ok) {
-      const body = await res?.json().catch(() => null);
-      toast.error(body?.error || "Не удалось задать пароль");
+    try {
+      await webApi.account.setPassword({ newPassword: data.newPassword });
+    } catch (error) {
+      setSavingPassword(false);
+      toast.error(formErrorMessage(error, "Не удалось задать пароль"));
       return;
     }
+    setSavingPassword(false);
     toast.success("Пароль задан. Теперь можно входить и с ним");
     newPasswordForm.reset({ newPassword: "" });
     router.refresh();

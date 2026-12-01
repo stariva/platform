@@ -388,3 +388,44 @@ test("review refusals become typed errors", async () => {
     expect(notifyWorkshopReview).not.toHaveBeenCalled();
   }
 });
+
+test("first password reaches the storefront auth service", async () => {
+  const seen: unknown[] = [];
+  await wireClient({
+    session,
+    services: {
+      account: {
+        setPassword: async (input, meta) => {
+          seen.push({ input, hasHeaders: !!meta.headers });
+          return { status: "ok" as const };
+        },
+      },
+    },
+  }).account.setPassword({ newPassword: "correct horse" });
+  expect(seen).toEqual([
+    {
+      input: { newPassword: "correct horse" },
+      hasHeaders: true,
+    },
+  ]);
+});
+
+test("first password failure keeps the translated message", async () => {
+  const { PasswordSetFailedError } = await import("../contract");
+  const [error] = await safe(
+    wireClient({
+      session,
+      services: {
+        account: {
+          setPassword: async () => ({
+            status: "failed" as const,
+            message: "Пароль уже задан",
+          }),
+        },
+      },
+    }).account.setPassword({ newPassword: "correct horse" }),
+  );
+  expect(error).toBeInstanceOf(PasswordSetFailedError);
+  expect(error).toMatchObject({ message: "Пароль уже задан" });
+  expect(lastStatus()).toBe(400);
+});

@@ -23,6 +23,8 @@ const policy: [path: string, access: Access][] = [
   ["forms.", "public"],
   // Покупателя подтверждает телефон из заказа: orders.test.ts
   ["orders.", "public"],
+  ["cart.", "public"],
+  ["workshops.", "public"],
   ["checkout.", "public"],
 ];
 

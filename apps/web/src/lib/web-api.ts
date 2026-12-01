@@ -8,6 +8,8 @@ interface WebApiCallContext {
    * браузер отправит его с fetch keepalive.
    */
   keepalive?: boolean;
+  /** Отмена/таймаут обычного запроса, например проверки корзины. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -19,7 +21,11 @@ export const webApi: WebClient<WebApiCallContext> = createORPCClient(
   new RPCLink<WebApiCallContext>({
     url: WEB_RPC_PATH,
     fetch: (url, init, { context }) =>
-      fetch(url, { ...init, keepalive: context.keepalive ?? false }),
+      fetch(url, {
+        ...init,
+        keepalive: context.keepalive ?? false,
+        signal: context.signal ?? init.signal,
+      }),
   }),
 );
 

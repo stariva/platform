@@ -1,5 +1,18 @@
 import { ORPCError } from "@orpc/server";
 import { account } from "../procedures";
+
+const setPassword = account.setPassword.handler(
+  async ({ input, context, errors }) => {
+    const result = await context.services.account.setPassword(input, {
+      headers: context.headers,
+    });
+    if (result.status === "unauthorized") throw new ORPCError("UNAUTHORIZED");
+    if (result.status === "failed") {
+      throw errors.PASSWORD_SET_FAILED({ message: result.message });
+    }
+  },
+);
+
 import {
   canWatchCourse,
   hasAccess,
@@ -202,6 +215,7 @@ const saveWorkshopReview = account.saveWorkshopReview.handler(
 );
 
 export const accountRouter = {
+  setPassword,
   catalogCourses,
   workshopAccess,
   myCourses,
