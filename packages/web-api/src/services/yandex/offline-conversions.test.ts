@@ -5,7 +5,6 @@ import {
   filterBrowserDuplicates,
   goalIdentifier,
   hitOrderId,
-  isMadeToOrderRequest,
   matchBrowserHits,
   type OfflineConversion,
 } from "./offline-conversions";
@@ -216,32 +215,4 @@ test("цель распознаётся по условию JavaScript-собы�
   expect(goalIdentifier({ name: "Звонок", data: { type: "call" } })).toBe(
     undefined,
   );
-});
-
-test("заявка под заказ отличается от мгновенного заказа", () => {
-  const createdAt = new Date("2026-11-20T12:00:00Z");
-  expect(
-    isMadeToOrderRequest({ kind: "stock", createdAt, approvedAt: null }),
-  ).toBe(false);
-  expect(
-    isMadeToOrderRequest({
-      kind: "made_to_order",
-      createdAt,
-      approvedAt: null,
-    }),
-  ).toBe(true);
-  expect(
-    isMadeToOrderRequest({
-      kind: "made_to_order",
-      createdAt,
-      approvedAt: new Date("2026-11-20T12:00:00.020Z"),
-    }),
-  ).toBe(false);
-  expect(
-    isMadeToOrderRequest({
-      kind: "made_to_order",
-      createdAt,
-      approvedAt: new Date("2026-11-21T09:00:00Z"),
-    }),
-  ).toBe(true);
 });

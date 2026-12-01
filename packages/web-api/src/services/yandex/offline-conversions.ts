@@ -105,21 +105,6 @@ export function conversionPeriod(now = new Date()): { from: Date; to: Date } {
   };
 }
 
-/**
- * Заказ под заказ из формы заявки, а не из мгновенного оформления. Оба вида
- * made_to_order, но мгновенный заказ одобрен в момент создания, а заявку
- * мастер одобряет позже (или ещё не одобрила).
- */
-export function isMadeToOrderRequest(order: {
-  kind: "stock" | "made_to_order";
-  createdAt: Date;
-  approvedAt: Date | null;
-}): boolean {
-  if (order.kind !== "made_to_order") return false;
-  if (!order.approvedAt) return true;
-  return order.approvedAt.getTime() - order.createdAt.getTime() > 60_000;
-}
-
 const REVERSED_STATUSES = new Set(["refunded", "canceled"]);
 
 /** Конверсии по всем заказам с ClientID, которых ещё нет в загрузках. */
@@ -162,9 +147,8 @@ export async function collectOfflineConversions(
   const productRows = await db
     .select({
       id: productOrders.id,
-      kind: productOrders.kind,
       status: productOrders.status,
-      approvedAt: productOrders.approvedAt,
+      requestedAt: productOrders.requestedAt,
       amountTotal: productOrders.amountTotal,
       createdAt: productOrders.createdAt,
       paidAt: productOrders.paidAt,
@@ -217,7 +201,7 @@ export async function collectOfflineConversions(
     // Заявка под заказ — не оформленный заказ: браузер шлёт для неё
     // made_to_order_request, а оплату по ней учитывает order_paid
     if (
-      !isMadeToOrderRequest(row) &&
+      row.requestedAt === null &&
       inPeriod(row.createdAt) &&
       !uploaded.has(`product:${row.id}:order_created`)
     )
