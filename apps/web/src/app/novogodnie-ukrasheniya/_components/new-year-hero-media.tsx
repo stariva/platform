@@ -31,8 +31,8 @@ export function NewYearHeroMedia() {
           src={newYearHero}
           alt="Шар, резной наличник, балалайка, петух и баранка с красно-молочными узорами на еловых ветвях в тёплом свете гирлянды"
           fill
+          priority
           placeholder="blur"
-          fetchPriority="high"
           sizes="(max-width: 1023px) 76vw, 560px"
           className="object-cover"
         />

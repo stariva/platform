@@ -16,10 +16,10 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { reachGoal, trackProductEvent } from "@/lib/analytics";
-import { type CartItem, useCart } from "@/lib/cart/cart-context";
+import { useCart } from "@/lib/cart/cart-context";
 import { flyToCart } from "@/lib/cart/fly-to-cart";
 import { MAX_MADE_TO_ORDER_QUANTITY } from "@/lib/commerce/made-to-order-options";
-import { PHOTO_COLOR, PHOTO_SIZE } from "@/lib/made-to-order";
+import { newYearCartLine } from "@/lib/commerce/new-year-cart-line";
 import {
   accusativeFigurines,
   isNewYearProductPurchasable,
@@ -31,16 +31,18 @@ import {
   newYearGiftBoxCapacity,
   newYearGiftBoxMerchandising,
   newYearProductImage,
-  newYearSetContents,
+  newYearSetHasKoza,
   newYearSetMerchandising,
-  newYearSubcategoryFor,
   ornamentDetailForSlug,
+  ornamentIdForSlug,
   ornamentImage,
   ornamentMeaningForSlug,
   ornamentSets,
   ornamentSlug,
+  pluralCells,
   pluralFigurines,
   pluralGiftBoxes,
+  sortNewYearSets,
 } from "@/lib/new-year";
 import { formatPrice, productHref } from "@/lib/products";
 import { cn } from "@/lib/utils";
@@ -56,12 +58,20 @@ const GENITIVE_FREEBIES: Record<number, string> = {
 const ADDED_MS = 1800;
 const NUDGE_MS = 6000;
 const CHARM_TOAST_MS = 5200;
-const CHARM_IDEAL_COUNT = 9;
-const CHARM_TOAST_TITLE = "Отличный баланс!";
-const CHARM_TOAST_TEXT =
-  "Набор из 9 символов идеально ложится в подарочный футляр";
+// Составы, которые точно ложатся в реальные футляры на 7 и 14 ячеек —
+// без пустых мест. Других размеров футляра у коллекции нет.
+const CHARM_TOASTS: Record<number, { title: string; text: string }> = {
+  7: {
+    title: "Ровно семь!",
+    text: "Такой состав точно ляжет в подарочный футляр на 7 ячеек — без единого пустого места",
+  },
+  14: {
+    title: "Полное собрание!",
+    text: "14 фигурок — в точности большой футляр: все ячейки займут ваши обереги",
+  },
+};
 const CUSTOM_CHARM_HINT =
-  "Соберите свой оберег на 2027 год: выберите 7 или 9 фигурок, которые откликаются именно вам.";
+  "Соберите свой оберег на 2027 год: выберите фигурки, которые откликаются именно вам. Подарочные футляры рассчитаны ровно на 7 и 14 ячеек.";
 const SELECT_ORNAMENT_EVENT = "stariva:select-new-year-ornament";
 
 type Mode = "custom" | "set";
@@ -111,39 +121,6 @@ export function SelectOrnamentButton({
       В свой набор
     </Button>
   );
-}
-
-function cartLine(
-  product: NewYearConfiguratorProduct,
-): Omit<CartItem, "quantity"> {
-  const subcategory = newYearSubcategoryFor(product);
-  const figurines =
-    subcategory === "ornaments"
-      ? 1
-      : subcategory === "ornament_sets"
-        ? newYearFigurinesPerItem(product.slug)
-        : 0;
-  const contents =
-    subcategory === "ornament_sets"
-      ? newYearSetContents(product.slug)
-      : undefined;
-  return {
-    productId: product.id,
-    productSlug: product.slug,
-    fulfillmentType: "made_to_order",
-    instantMadeToOrder: true,
-    options: {
-      size: PHOTO_SIZE,
-      color: PHOTO_COLOR,
-      measurements: [],
-      ...(contents?.length ? { contents } : {}),
-    },
-    name: product.name,
-    image: newYearProductImage(product),
-    price: Math.round(product.price * 100),
-    ...(figurines > 0 ? { newYearFigurines: figurines } : {}),
-    ...(subcategory ? { newYearSubcategory: subcategory } : {}),
-  };
 }
 
 function stockLabel(product: NewYearConfiguratorProduct): string {
@@ -297,12 +274,17 @@ function OrnamentCard({
             <CheckIcon className="size-4" strokeWidth={2.5} />
           )}
         </span>
-        <span className="grid min-h-36 place-items-center rounded-xl bg-(--ny-paper) p-3 sm:min-h-44">
+        <span className="relative grid min-h-36 place-items-center rounded-xl bg-(--ny-paper) p-3 sm:min-h-44">
           <ProductImage
             product={product}
             sizes="(max-width: 640px) 42vw, 180px"
             className="max-h-36 transition-transform duration-300 motion-safe:group-hover:scale-105 sm:max-h-44"
           />
+          {ornamentIdForSlug(product.slug) === "koza" && (
+            <span className="absolute bottom-2 left-2 rounded-full bg-(--ny-accent) px-2 py-0.5 text-[10px] font-medium text-white shadow-sm">
+              Символ 2027 года
+            </span>
+          )}
         </span>
         <span className="mt-4 block font-serif text-xl leading-tight text-espresso">
           {displayName}
@@ -373,12 +355,15 @@ function SetCard({
   ornamentProducts,
   selected,
   disabled,
+  featured,
   onSelect,
 }: {
   product: NewYearConfiguratorProduct;
   ornamentProducts: NewYearConfiguratorProduct[];
   selected: boolean;
   disabled: boolean;
+  /** Главный набор коллекции — занимает всю ширину первого ряда. */
+  featured?: boolean;
   onSelect: () => void;
 }) {
   const merchandising = newYearSetMerchandising(product, ornamentProducts);
@@ -410,7 +395,7 @@ function SetCard({
         : `больше ${GENITIVE_FREEBIES[freebies] ?? `${freebies} фигурок`} в подарок`;
 
   return (
-    <div className="flex flex-col">
+    <div className={cn("flex flex-col", featured && "md:col-span-2")}>
       <button
         type="button"
         aria-pressed={selected}
@@ -427,12 +412,20 @@ function SetCard({
           <ProductImage
             product={product}
             sizes="(max-width: 768px) 88vw, 300px"
-            className="max-h-52 transition-transform duration-300 motion-safe:group-hover:scale-105"
+            className={cn(
+              "max-h-52 transition-transform duration-300 motion-safe:group-hover:scale-105",
+              featured && "md:max-h-64",
+            )}
           />
           {merchandising.items.length > 0 && (
             <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-espresso shadow-sm">
               {merchandising.items.length}{" "}
               {pluralFigurines(merchandising.items.length)}
+            </span>
+          )}
+          {newYearSetHasKoza(product.slug) && (
+            <span className="absolute right-4 top-4 rounded-full bg-(--ny-accent) px-3 py-1 text-xs font-medium text-white shadow-sm">
+              С символом 2027 года
             </span>
           )}
         </span>
@@ -722,12 +715,14 @@ export function NewYearConfigurator({
   catalogUnavailable,
 }: NewYearConfiguratorProps) {
   const { add, items } = useCart();
+  // «Сказочный терем» первым: у него наибольшая выгода, он и выбран по умолчанию.
+  const orderedSets = sortNewYearSets(sets);
   const [mode, setMode] = useState<Mode>(sets.length > 0 ? "set" : "custom");
   const [selectedQuantities, setSelectedQuantities] = useState<
     Record<string, number>
   >({});
   const [selectedSetSlug, setSelectedSetSlug] = useState<string | null>(
-    sets.find(purchasable)?.slug ?? sets[0]?.slug ?? null,
+    orderedSets.find(purchasable)?.slug ?? orderedSets[0]?.slug ?? null,
   );
   const [giftBox, setGiftBox] = useState(false);
   const [added, setAdded] = useState(false);
@@ -838,6 +833,29 @@ export function NewYearConfigurator({
       window.removeEventListener(SELECT_ORNAMENT_EVENT, onSelectOrnament);
   }, [ornaments, quantityInCart, selectedQuantities]);
 
+  // Ссылка «Собрать набор с этой фигуркой» с карточки товара:
+  // /novogodnie-ukrasheniya?ornament=<slug>#configurator
+  const preselectApplied = useRef(false);
+  useEffect(() => {
+    if (preselectApplied.current) return;
+    preselectApplied.current = true;
+    const slug = new URLSearchParams(window.location.search).get("ornament");
+    if (!slug) return;
+    const product = ornaments.find(
+      (item) => item.slug === slug && purchasable(item),
+    );
+    if (!product) return;
+    setMode("custom");
+    setSelectedQuantities((current) => ({
+      ...current,
+      [product.slug]: (current[product.slug] ?? 0) + 1,
+    }));
+    setSelectionAnnouncement(({ version }) => ({
+      version: version + 1,
+      text: `«${newYearDisplayName(product)}» — в вашем наборе, количество: 1`,
+    }));
+  }, [ornaments]);
+
   const selectedOrnamentEntries = useMemo<SelectedProductEntry[]>(() => {
     const bySlug = new Map(ornaments.map((product) => [product.slug, product]));
     return Object.entries(selectedQuantities).flatMap(([slug, quantity]) => {
@@ -858,10 +876,14 @@ export function NewYearConfigurator({
     if (
       mode !== "custom" ||
       selectedCustomFigurinesCount <= previousCount ||
-      (selectedCustomFigurinesCount !== MIN_NEW_YEAR_ORNAMENT_QUANTITY &&
-        selectedCustomFigurinesCount !== CHARM_IDEAL_COUNT)
+      !(selectedCustomFigurinesCount in CHARM_TOASTS)
     ) {
       return;
+    }
+    if (selectedCustomFigurinesCount === MIN_NEW_YEAR_ORNAMENT_QUANTITY) {
+      reachGoal("ny_custom_minimum_reached", {
+        count: selectedCustomFigurinesCount,
+      });
     }
     setCharmMilestone(selectedCustomFigurinesCount);
     window.clearTimeout(charmTimer.current);
@@ -939,6 +961,11 @@ export function NewYearConfigurator({
   const boxesNeeded = selectedBox
     ? Math.max(1, Math.ceil(selectedFigurinesCount / selectedBoxCapacity))
     : 1;
+  // Пустые места в подобранном футляре: честно показываем их, а не обещаем
+  // «идеальную» укладку составов, которым ячеек не хватает или много.
+  const freeCells = selectedBox
+    ? Math.max(0, boxesNeeded * selectedBoxCapacity - selectedFigurinesCount)
+    : 0;
   const entriesToAdd: SelectedProductEntry[] = selectedBox
     ? [...mainEntries, { product: selectedBox, quantity: boxesNeeded }]
     : mainEntries;
@@ -1017,7 +1044,7 @@ export function NewYearConfigurator({
   const addSelection = (trigger: HTMLButtonElement) => {
     if (!canAdd) return;
     for (const { product, quantity } of entriesToAdd) {
-      add(cartLine(product), quantity);
+      add(newYearCartLine(product), quantity);
     }
 
     const box = selectedBox ? " в подарочном футляре" : "";
@@ -1144,13 +1171,20 @@ export function NewYearConfigurator({
           text="Три продуманных состава на 7 или 14 фигурок — выгоднее поштучной покупки."
           badge="Выгодно"
           featured
-          onClick={() => setMode("set")}
+          onClick={() => {
+            if (mode !== "set") reachGoal("ny_mode_change", { mode: "set" });
+            setMode("set");
+          }}
         />
         <ModeButton
           active={mode === "custom"}
           title="Свой набор поштучно"
           text={`Любые фигурки ${customOrnamentPrice} — разные или парные. Печатаем партиями, поэтому минимальный заказ — 7 штук.`}
-          onClick={() => setMode("custom")}
+          onClick={() => {
+            if (mode !== "custom")
+              reachGoal("ny_mode_change", { mode: "custom" });
+            setMode("custom");
+          }}
         />
       </div>
 
@@ -1254,16 +1288,22 @@ export function NewYearConfigurator({
             ) : (
               <EmptyState unavailable={catalogUnavailable} />
             )
-          ) : sets.length > 0 ? (
+          ) : orderedSets.length > 0 ? (
             <div className="grid gap-4 md:grid-cols-2">
-              {sets.map((product) => (
+              {orderedSets.map((product, index) => (
                 <SetCard
                   key={product.slug}
                   product={product}
                   ornamentProducts={ornaments}
                   selected={selectedSetSlug === product.slug}
                   disabled={!purchasable(product)}
-                  onSelect={() => setSelectedSetSlug(product.slug)}
+                  featured={index === 0}
+                  onSelect={() => {
+                    if (selectedSetSlug !== product.slug) {
+                      reachGoal("ny_set_select", { set: product.slug });
+                    }
+                    setSelectedSetSlug(product.slug);
+                  }}
                 />
               ))}
             </div>
@@ -1274,7 +1314,7 @@ export function NewYearConfigurator({
 
         <aside
           ref={summaryRef}
-          className="rounded-3xl border border-espresso/10 bg-(--ny-paper) p-5 shadow-[0_24px_70px_-46px_rgba(22,21,19,0.55)] lg:sticky lg:top-24"
+          className="rounded-3xl border border-espresso/10 bg-(--ny-paper) p-5 shadow-[0_24px_70px_-46px_rgba(22,21,19,0.55)] lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
         >
           <div className="flex items-baseline justify-between gap-2">
             <StepLabel n={3}>Ваш выбор</StepLabel>
@@ -1298,10 +1338,9 @@ export function NewYearConfigurator({
             </p>
           )}
           <div className="mt-5">
-            <Preview
-              tiles={previewTiles}
-              limit={mode === "custom" ? 8 : undefined}
-            />
+            {/* Всегда не больше двух рядов миниатюр: состав «Сказочного терема»
+                из 14 фигурок иначе отталкивает кнопку за нижний край экрана. */}
+            <Preview tiles={previewTiles} limit={8} />
           </div>
 
           <div className="mt-5 space-y-2 text-sm">
@@ -1372,7 +1411,15 @@ export function NewYearConfigurator({
                   text={`${newYearGiftBoxMerchandising(fittingBox.slug).text} — подобран под ваш состав`}
                   price={fittingBox.price}
                   product={fittingBox}
-                  onSelect={() => setGiftBox((current) => !current)}
+                  onSelect={() =>
+                    setGiftBox((current) => {
+                      reachGoal("ny_box_toggle", {
+                        enabled: !current,
+                        box: fittingBox.slug,
+                      });
+                      return !current;
+                    })
+                  }
                 />
               </div>
               {selectedBox && boxesNeeded > 1 && (
@@ -1383,6 +1430,17 @@ export function NewYearConfigurator({
                   количество можно изменить в корзине.
                 </p>
               )}
+              {selectedBox && freeCells > 0 && (
+                <p className="mt-3 text-xs leading-relaxed text-taupe">
+                  В футляре останется {freeCells} свободных{" "}
+                  {pluralCells(freeCells)} — можно добрать ещё фигурки сейчас
+                  или оставить место для своих игрушек.
+                </p>
+              )}
+              <p className="mt-3 rounded-xl bg-(--ny-accent)/8 px-3 py-2.5 text-xs leading-relaxed text-espresso">
+                Дарите двоим? При заказе двух наборов футляр для второго — за
+                полцены: скидка посчитается в корзине автоматически.
+              </p>
             </fieldset>
           ) : (
             <p className="mt-6 rounded-xl border border-dashed border-espresso/15 p-3 text-xs leading-relaxed text-taupe">
@@ -1429,10 +1487,6 @@ export function NewYearConfigurator({
                 </>
               )}
             </Button>
-            <p className="mt-3 rounded-xl border border-espresso/10 bg-(--ny-paper) px-3 py-2.5 text-xs leading-relaxed text-taupe">
-              Небьющиеся и лёгкие — переживут падение с ветки и переезды.
-              Подвесы уже в комплекте.
-            </p>
             <p className="mt-3 text-xs leading-relaxed text-taupe">
               Создадим ваш набор в мастерской после оплаты за 2–4 дня. Доставка
               в удобный пункт выдачи Ozon рассчитается на следующем шаге.
@@ -1442,7 +1496,9 @@ export function NewYearConfigurator({
       </div>
 
       {showStickyBar && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-espresso/10 bg-parchment/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">
+        // bottom поднимается над плашкой cookie: она выставляет
+        // --cookie-banner-height, пока видна (см. cookie-banner.tsx).
+        <div className="fixed inset-x-0 [bottom:var(--cookie-banner-height,0px)] z-40 border-t border-espresso/10 bg-parchment/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">
           <div className="mx-auto flex max-w-xl items-center gap-2">
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-espresso">
@@ -1494,8 +1550,12 @@ export function NewYearConfigurator({
             <SparklesIcon className="size-4" aria-hidden="true" />
           </span>
           <p className="min-w-0 flex-1 text-sm leading-snug">
-            <span className="block font-medium">{CHARM_TOAST_TITLE}</span>
-            <span className="mt-0.5 block text-taupe">{CHARM_TOAST_TEXT}</span>
+            <span className="block font-medium">
+              {CHARM_TOASTS[charmMilestone]?.title}
+            </span>
+            <span className="mt-0.5 block text-taupe">
+              {CHARM_TOASTS[charmMilestone]?.text}
+            </span>
           </p>
           <button
             type="button"
@@ -1520,7 +1580,7 @@ export function NewYearConfigurator({
               .getElementById("configurator")
               ?.scrollIntoView({ behavior: "smooth", block: "start" });
           }}
-          className="fixed bottom-4 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-2xl border border-espresso/15 bg-(--ny-deep) px-4 py-3 text-left text-parchment shadow-[0_18px_44px_-18px_rgba(127,45,38,0.55)] sm:left-auto sm:right-6 sm:w-auto sm:translate-x-0"
+          className="fixed [bottom:calc(var(--cookie-banner-height,0px)+1rem)] left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-2xl border border-espresso/15 bg-(--ny-deep) px-4 py-3 text-left text-parchment shadow-[0_18px_44px_-18px_rgba(127,45,38,0.55)] sm:left-auto sm:right-6 sm:w-auto sm:translate-x-0"
         >
           <CheckIcon
             className="size-5 shrink-0 text-parchment"

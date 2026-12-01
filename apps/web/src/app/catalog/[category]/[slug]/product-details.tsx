@@ -4,6 +4,7 @@ import { CalendarClockIcon } from "lucide-react";
 import { motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { AddToCartButton } from "@/components/stariva/add-to-cart-button";
 import { ContactMasterButton } from "@/components/stariva/contact-master";
 import { MadeToOrder } from "@/components/stariva/made-to-order";
@@ -17,10 +18,14 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
+import { reachGoal, trackProductEvent } from "@/lib/analytics";
+import { cartLineKey, useCart } from "@/lib/cart/cart-context";
+import { flyToCart } from "@/lib/cart/fly-to-cart";
 import { descriptionWithoutLead } from "@/lib/catalog/description-lead";
-import { kitFaq } from "@/lib/catalog/product-faq";
+import { kitFaq, NEW_YEAR_FAQ } from "@/lib/catalog/product-faq";
 import type { RatingSummary } from "@/lib/catalog/service";
 import type { Category, Product } from "@/lib/catalog/types";
+import { newYearCartLine } from "@/lib/commerce/new-year-cart-line";
 import { CONTACTS } from "@/lib/contacts";
 import {
   IN_STOCK_SHIP_DAYS,
@@ -34,6 +39,16 @@ import {
   getProductMadeToOrder,
   madeToOrderLeadTime,
 } from "@/lib/made-to-order";
+import {
+  isNewYearProductPurchasable,
+  isNewYearSubcategory,
+  MIN_NEW_YEAR_ORNAMENT_QUANTITY,
+  NEW_YEAR_PATH,
+  type NewYearSubcategory,
+  newYearFigurinesPerItem,
+  ornamentMeaningForSlug,
+  pluralFigurines,
+} from "@/lib/new-year";
 import { formatPrice, getProductSection, productHref } from "@/lib/products";
 import { formatRating, pluralRatings, ratingSourcesLabel } from "@/lib/ratings";
 import { ProductGallery } from "./product-gallery";
@@ -138,6 +153,132 @@ function productSpecs(product: Product, categorySlug: string): Spec[] {
   return specs;
 }
 
+/**
+ * Покупка сезонного новогоднего изделия: печать за 2–4 дня и оплата на сайте,
+ * без заявки мастеру, мерок и предоплаты. Отдельные фигурки уходят
+ * в конфигуратор набора, наборы и футляры кладутся в корзину сразу.
+ */
+function NewYearPurchasePanel({
+  product,
+  subcategory,
+}: {
+  product: Product;
+  subcategory: NewYearSubcategory;
+}) {
+  const { add } = useCart();
+  const [added, setAdded] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const purchasable = isNewYearProductPurchasable(product);
+
+  if (subcategory === "ornaments") {
+    const meaning = ornamentMeaningForSlug(product.slug);
+    return (
+      <div className="mb-8 rounded-xl border border-espresso/8 bg-sand p-5">
+        <div className="flex items-center gap-2 label-caps text-[11px] text-terracotta mb-2">
+          <span className="size-1.5 rounded-full bg-terracotta" />
+          Новогодняя коллекция · изготовим за 2–4 дня
+        </div>
+        {meaning && (
+          <p className="text-espresso text-[13px] font-medium leading-snug mb-2">
+            {meaning}
+          </p>
+        )}
+        <p className="text-taupe text-[13px] leading-relaxed mb-5">
+          Отдельные фигурки печатаем партиями — минимальный заказ{" "}
+          {MIN_NEW_YEAR_ORNAMENT_QUANTITY} штук. Соберите свой набор в
+          конфигураторе: разные образы или парные игрушки, эта фигурка уже будет
+          внутри.
+        </p>
+        {purchasable ? (
+          <Button
+            asChild
+            className="w-full bg-terracotta hover:bg-espresso text-white py-3.5 h-auto rounded-2xl transition-colors label-caps"
+          >
+            <Link
+              href={`${NEW_YEAR_PATH}?ornament=${product.slug}#configurator`}
+            >
+              Собрать набор с этой фигуркой
+            </Link>
+          </Button>
+        ) : (
+          <p className="text-taupe text-[13px]">Скоро появится в продаже.</p>
+        )}
+      </div>
+    );
+  }
+
+  const figurines =
+    subcategory === "ornament_sets" ? newYearFigurinesPerItem(product.slug) : 0;
+
+  return (
+    <div className="mb-8 rounded-xl border border-espresso/8 bg-sand p-5">
+      <div className="flex items-center gap-2 label-caps text-[11px] text-terracotta mb-2">
+        <span className="size-1.5 rounded-full bg-terracotta" />
+        Новогодняя коллекция · изготовим за 2–4 дня
+      </div>
+      <p className="text-taupe text-[13px] leading-relaxed mb-5">
+        {figurines > 0
+          ? `${figurines} ${pluralFigurines(figurines)} с подвесами в комплекте. `
+          : ""}
+        Оплата на сайте — без звонков и согласований, доставка в пункт выдачи
+        Ozon рассчитается при оформлении. Подарочный футляр-шкатулка добавляется
+        в конфигураторе коллекции.
+      </p>
+      {purchasable ? (
+        <>
+          <Button
+            type="button"
+            onClick={(event) => {
+              const line = newYearCartLine(product);
+              flyToCart({
+                trigger: event.currentTarget,
+                item: {
+                  lineKey: cartLineKey(line),
+                  name: line.name,
+                  image: line.image,
+                  price: line.price,
+                },
+              });
+              add(line);
+              trackProductEvent("add", [
+                {
+                  id: product.slug,
+                  name: product.name,
+                  price: product.price,
+                  quantity: 1,
+                  category: product.category,
+                },
+              ]);
+              reachGoal("add_to_cart", { product_id: product.slug });
+              setAdded(true);
+              window.clearTimeout(timer.current);
+              timer.current = window.setTimeout(() => setAdded(false), 1800);
+            }}
+            className="w-full bg-terracotta hover:bg-espresso text-white py-3.5 h-auto rounded-2xl transition-colors label-caps"
+          >
+            {added
+              ? "Добавлено в корзину"
+              : `В корзину · ${formatPrice(product.price)}`}
+          </Button>
+          <p className="mt-3 text-center text-[13px] text-taupe">
+            Нужен подарочный футляр?{" "}
+            <Link
+              href={`${NEW_YEAR_PATH}#configurator`}
+              className="text-espresso underline underline-offset-4 decoration-espresso/25 hover:text-terracotta transition-colors"
+            >
+              Собрать в конфигураторе
+            </Link>
+          </p>
+        </>
+      ) : (
+        <p className="text-taupe text-[13px]">Скоро появится в продаже.</p>
+      )}
+    </div>
+  );
+}
+
 /** Displays product details and links the rating to the reviews section. */
 export function ProductDetails({
   product,
@@ -149,6 +290,11 @@ export function ProductDetails({
   const faq = categoryFaq(madeToOrderLeadTime(product));
   // Набор покупатель плетёт сам: тексты про готовое изделие ему не подходят
   const kit = isKit(product);
+  // Новогодние фигурки печатаются, а не плетутся: тексты про шнур, мерки
+  // и абажуры им не подходят, как и заявка с предоплатой.
+  const newYearSubcategory = isNewYearSubcategory(product.subcategory)
+    ? product.subcategory
+    : null;
   // Покупать можно сразу, но отправляем с даты: вместо «1–2 дня» пишем её
   const shipsFrom = shipsFromLabel(product.slug);
   const faqItems = kit
@@ -158,11 +304,18 @@ export function ProductDetails({
           a: answer,
         }),
       )
-    : (faq[categorySlug] ?? faq.interior);
+    : newYearSubcategory
+      ? NEW_YEAR_FAQ.map(({ question, answer }) => ({
+          q: question,
+          a: answer,
+        }))
+      : (faq[categorySlug] ?? faq.interior);
   // Два независимых способа купить: готовое со склада и сплести под заказ.
   // Одежду готовой не продаём — только на заказ
   const readyToShip = isPurchasable(product);
-  const madeToOrder = getProductMadeToOrder(product);
+  const madeToOrder = newYearSubcategory
+    ? null
+    : getProductMadeToOrder(product);
   const productUrl = `https://stariva.ru/catalog/${categorySlug}/${product.slug}`;
   // Бейдж не должен обещать хлопок там, где шнур полиэфирный или пряжа шерстяная.
   // Материал не задан вовсе (печатные новогодние украшения) — бейдж не показываем.
@@ -431,7 +584,7 @@ export function ProductDetails({
                 </div>
               )}
 
-              {!readyToShip && !madeToOrder && (
+              {!readyToShip && !madeToOrder && !newYearSubcategory && (
                 <div className="mb-4 rounded-xl border border-espresso/8 bg-sand p-5">
                   <p className="label-caps text-[11px] text-taupe mb-1.5">
                     Нет в наличии
@@ -444,7 +597,12 @@ export function ProductDetails({
                 </div>
               )}
 
-              {madeToOrder ? (
+              {newYearSubcategory ? (
+                <NewYearPurchasePanel
+                  product={product}
+                  subcategory={newYearSubcategory}
+                />
+              ) : madeToOrder ? (
                 <MadeToOrder
                   product={product}
                   config={madeToOrder}
@@ -465,7 +623,7 @@ export function ProductDetails({
 
               {/* CTA Buttons */}
               <div className="space-y-3 mt-auto">
-                {!readyToShip && (
+                {!readyToShip && !newYearSubcategory && (
                   <Button
                     asChild
                     className="flex items-center justify-center gap-2 w-full bg-espresso hover:bg-terracotta text-white py-4 h-auto rounded-2xl transition-colors label-caps"

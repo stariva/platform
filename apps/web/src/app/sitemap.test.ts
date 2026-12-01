@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { NEW_YEAR_PATH } from "@/lib/new-year";
 import { ELKA_KIT_PATH } from "./nabor-elka/_data";
 import sitemap from "./sitemap";
 
@@ -8,4 +9,20 @@ test("лендинг набора для плетения ёлки есть в s
     (entry) => new URL(entry.url).pathname === ELKA_KIT_PATH,
   );
   expect(kitEntry).toBeDefined();
+});
+
+test("лендинг новогодних украшений есть в sitemap", async () => {
+  const entries = await sitemap();
+  const entry = entries.find(
+    (item) => new URL(item.url).pathname === NEW_YEAR_PATH,
+  );
+  expect(entry).toBeDefined();
+});
+
+test("категория interior со страницами фигурок есть в sitemap", async () => {
+  const entries = await sitemap();
+  const entry = entries.find(
+    (item) => new URL(item.url).pathname === "/catalog/interior",
+  );
+  expect(entry).toBeDefined();
 });

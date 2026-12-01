@@ -492,7 +492,13 @@ export function CourseJsonLd({
 interface ItemListJsonLdProps {
   name: string;
   url: string;
-  items: { name: string; url: string; image?: string }[];
+  items: {
+    name: string;
+    url: string;
+    image?: string;
+    price?: number;
+    currency?: string;
+  }[];
 }
 
 export function ItemListJsonLd({ name, url, items }: ItemListJsonLdProps) {
@@ -508,6 +514,21 @@ export function ItemListJsonLd({ name, url, items }: ItemListJsonLdProps) {
       name: item.name,
       url: `${BASE_URL}${item.url}`,
       ...(item.image ? { image: item.image } : {}),
+      ...(item.price && item.currency
+        ? {
+            item: {
+              "@type": "Product",
+              name: item.name,
+              url: `${BASE_URL}${item.url}`,
+              offers: {
+                "@type": "Offer",
+                price: item.price,
+                priceCurrency: item.currency,
+                availability: "https://schema.org/InStock",
+              },
+            },
+          }
+        : {}),
     })),
   };
 
