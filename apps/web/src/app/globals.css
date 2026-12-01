@@ -103,6 +103,37 @@
   .ny-set-art { min-height: 460px; }
 }
 
+/* ── Игра «Оберег на 2027 год» — парящие фигурки и крупная цифра результата ── */
+.ob-hero {
+  background:
+    radial-gradient(ellipse 60% 45% at 85% 10%, rgba(165, 33, 39, 0.07), transparent 70%),
+    radial-gradient(ellipse 55% 40% at 10% 90%, rgba(165, 33, 39, 0.06), transparent 70%),
+    var(--ny-paper);
+}
+@keyframes ob-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-12px) rotate(2deg);
+  }
+}
+.ob-float {
+  animation: ob-float 5.2s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+.ob-result-number {
+  display: inline-block;
+  font-size: clamp(96px, 20vw, 168px);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ob-float {
+    animation: none;
+  }
+}
+
 :root {
   /* ── Stariva · Luxury Monochrome palette ─────────────────────────
      Inspired by The Row / Loro Piana / Jil Sander.
