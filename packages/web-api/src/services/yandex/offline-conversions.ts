@@ -296,6 +296,69 @@ async function browserGoalHits(
  * гасит только свой заказ; хит без номера — ближайшую по времени конверсию
  * с той же целью в окне −1 ч/+24 ч.
  */
+/**
+ * Сопоставляет хиты без order_id с конверсиями одного клиента и цели:
+ * сначала максимум пар, затем минимальная суммарная разница во времени.
+ * Окна у всех конверсий одинаковой длины, поэтому оптимум есть среди
+ * непересекающихся пар упорядоченных списков — его находит ДП.
+ */
+function matchByTime(
+  conversions: OfflineConversion[],
+  hits: BrowserGoalHit[],
+): OfflineConversion[] {
+  const cs = [...conversions].sort(
+    (a, b) => a.conversionAt.getTime() - b.conversionAt.getTime(),
+  );
+  const hs = hits.map((hit) => hit.at.getTime()).sort((a, b) => a - b);
+  const gap = (i: number, j: number): number | undefined => {
+    const time = (cs[i] as OfflineConversion).conversionAt.getTime();
+    const at = hs[j] as number;
+    if (at < time - HIT_WINDOW_BEFORE_MS || at > time + HIT_WINDOW_AFTER_MS)
+      return undefined;
+    return Math.abs(at - time);
+  };
+  type Cell = { count: number; cost: number };
+  const better = (a: Cell, b: Cell) =>
+    a.count > b.count || (a.count === b.count && a.cost < b.cost);
+  const dp: Cell[][] = Array.from({ length: cs.length + 1 }, () =>
+    Array.from({ length: hs.length + 1 }, () => ({ count: 0, cost: 0 })),
+  );
+  const at = (i: number, j: number) => (dp[i] as Cell[])[j] as Cell;
+  for (let i = 1; i <= cs.length; i++) {
+    for (let j = 1; j <= hs.length; j++) {
+      let best = better(at(i - 1, j), at(i, j - 1))
+        ? at(i - 1, j)
+        : at(i, j - 1);
+      const g = gap(i - 1, j - 1);
+      if (g !== undefined) {
+        const prev = at(i - 1, j - 1);
+        const paired = { count: prev.count + 1, cost: prev.cost + g };
+        if (better(paired, best)) best = paired;
+      }
+      (dp[i] as Cell[])[j] = best;
+    }
+  }
+  const matched: OfflineConversion[] = [];
+  let i = cs.length;
+  let j = hs.length;
+  while (i > 0 && j > 0) {
+    const cell = at(i, j);
+    const g = gap(i - 1, j - 1);
+    const prev = at(i - 1, j - 1);
+    if (
+      g !== undefined &&
+      cell.count === prev.count + 1 &&
+      cell.cost === prev.cost + g
+    ) {
+      matched.push(cs[i - 1] as OfflineConversion);
+      i--;
+      j--;
+    } else if (cell === at(i - 1, j)) i--;
+    else j--;
+  }
+  return matched;
+}
+
 export function filterBrowserDuplicates(
   conversions: OfflineConversion[],
   hits: Map<string, BrowserGoalHit[]>,
@@ -317,28 +380,21 @@ export function filterBrowserDuplicates(
     duplicates.add(conversion);
   }
 
-  const pairs: {
-    conversion: OfflineConversion;
-    hit: BrowserGoalHit;
-    gap: number;
-  }[] = [];
+  const groups = new Map<string, OfflineConversion[]>();
   for (const conversion of conversions) {
     if (duplicates.has(conversion)) continue;
-    const time = conversion.conversionAt.getTime();
-    for (const hit of hits.get(conversion.clientId) ?? []) {
-      if (used.has(hit) || hit.orderId !== undefined) continue;
-      if (hit.goal !== conversion.goal) continue;
-      const at = hit.at.getTime();
-      if (at < time - HIT_WINDOW_BEFORE_MS || at > time + HIT_WINDOW_AFTER_MS)
-        continue;
-      pairs.push({ conversion, hit, gap: Math.abs(at - time) });
-    }
+    const key = `${conversion.clientId}\u0000${conversion.goal}`;
+    groups.set(key, [...(groups.get(key) ?? []), conversion]);
   }
-  pairs.sort((a, b) => a.gap - b.gap);
-  for (const { conversion, hit } of pairs) {
-    if (used.has(hit) || duplicates.has(conversion)) continue;
-    used.add(hit);
-    duplicates.add(conversion);
+  for (const group of groups.values()) {
+    const first = group[0] as OfflineConversion;
+    const free = (hits.get(first.clientId) ?? []).filter(
+      (hit) =>
+        !used.has(hit) && hit.orderId === undefined && hit.goal === first.goal,
+    );
+    for (const conversion of matchByTime(group, free)) {
+      duplicates.add(conversion);
+    }
   }
 
   return conversions.filter((conversion) => !duplicates.has(conversion));

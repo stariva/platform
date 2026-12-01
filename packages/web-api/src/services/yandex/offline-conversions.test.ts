@@ -105,6 +105,30 @@ test("хит без order_id гасит ближайшую по времени �
   expect(filterBrowserDuplicates([first, second], hits)).toEqual([first]);
 });
 
+test("хиты без order_id: сначала максимум пар, потом близость", () => {
+  // Оплаты в 10:00 и 18:00; хит 17:45 подходит обеим, хит 10:10 следующего дня — только второй
+  const first = conversion({
+    goal: "workshop_paid",
+    orderId: "ord-1",
+    conversionAt: new Date("2026-11-20T10:00:00Z"),
+  });
+  const second = conversion({
+    goal: "workshop_paid",
+    orderId: "ord-2",
+    conversionAt: new Date("2026-11-20T18:00:00Z"),
+  });
+  const hits = new Map([
+    [
+      "client-1",
+      [
+        { goal: "workshop_paid", at: new Date("2026-11-20T17:45:00Z") },
+        { goal: "workshop_paid", at: new Date("2026-11-21T10:10:00Z") },
+      ],
+    ],
+  ]);
+  expect(filterBrowserDuplicates([first, second], hits)).toEqual([]);
+});
+
 test("хит с order_id гасит только свой заказ", () => {
   const first = conversion({ orderId: "ord-1" });
   const second = conversion({
