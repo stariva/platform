@@ -358,7 +358,7 @@ export function ProductDetails({
                 <ul className="-mt-3 mb-8 space-y-2 text-sm text-espresso">
                   {product.highlights.map((highlight) => (
                     <li key={highlight} className="flex gap-2.5 leading-snug">
-                      <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-sage" />
+                      <span className="mt-1.75 size-1.5 shrink-0 rounded-full bg-sage" />
                       {highlight}
                     </li>
                   ))}
@@ -647,7 +647,7 @@ export function ProductDetails({
                       viewBox="0 0 16 16"
                       fill="none"
                       aria-hidden="true"
-                      className="flex-shrink-0 transition-transform duration-200 group-open:rotate-180"
+                      className="shrink-0 transition-transform duration-200 group-open:rotate-180"
                     >
                       <path
                         d="M3 6l5 5 5-5"
@@ -716,7 +716,7 @@ export function ProductDetails({
                     href={productHref(p)}
                     className="group block bg-parchment rounded-2xl overflow-hidden border border-espresso/8 hover:shadow-[0_8px_32px_rgba(44,36,27,0.10)] hover:-translate-y-0.5 transition-all duration-300"
                   >
-                    <div className="relative aspect-[3/4] overflow-hidden bg-sand">
+                    <div className="relative aspect-3/4 overflow-hidden bg-sand">
                       <Image
                         src={p.images[0] ?? "/placeholder.jpg"}
                         alt={p.name}
