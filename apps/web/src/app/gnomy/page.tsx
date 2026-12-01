@@ -87,7 +87,7 @@ export default async function GnomesPage() {
       <FAQJsonLd items={faq} />
 
       <Header variant="solid" />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <GnomesHero gnomes={gnomes} offer={offer} />
         <GnomesCards gnomes={gnomes} offer={offer} />
         <GnomesIdeas

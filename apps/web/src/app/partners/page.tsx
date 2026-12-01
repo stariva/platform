@@ -42,7 +42,7 @@ export default function PartnersPage() {
 
       <Header variant="transparent" />
 
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <PartnersHero />
         <PartnersProcess />
         <PartnersFaq />

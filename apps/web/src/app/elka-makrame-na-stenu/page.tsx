@@ -87,7 +87,7 @@ export default async function ElkaTreesPage() {
       <FAQJsonLd items={faq} />
 
       <Header variant="solid" />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <ElkaHero leadTime={madeToOrderLeadTimeOf(trees)} />
         <ElkaModels
           trees={trees}

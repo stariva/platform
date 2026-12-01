@@ -7,7 +7,6 @@ import {
   WebSiteJsonLd,
 } from "@/components/stariva/json-ld";
 import { Metrika } from "@/components/stariva/metrika";
-import { SkipLink } from "@/components/stariva/skip-link";
 import { VisitorEnv } from "@/components/stariva/visitor-env";
 import { Toaster } from "@/components/ui/sonner";
 import { CartProvider } from "@/lib/cart/cart-context";
@@ -123,7 +122,9 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans antialiased bg-white text-near-black">
-        <SkipLink />
+        <a href="#main-content" className="skip-link">
+          Перейти к содержимому
+        </a>
         <OrganizationJsonLd />
         <WebSiteJsonLd />
         <CartProvider>{children}</CartProvider>

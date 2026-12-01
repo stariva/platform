@@ -50,22 +50,24 @@ export default function ResortPage() {
 
       <Header variant="transparent" />
 
-      <ResortHero />
-      <ResortScenarios />
-      <ResortAdvantages />
-      <ResortProcess />
-      <B2BFormat />
-      <div className="bg-parchment">
-        <B2BOrder
-          source="resort_order"
-          placeTypes={RESORT_PLACE_TYPES}
-          defaultQuantities={{ panel: 3, lampshade: 3 }}
-        />
-      </div>
-      <ResortCtaDownload />
-      <ResortFaq />
-      <Reviews limit={3} heading="Нас выбирают — и возвращаются" />
-      <ResortContactStrip />
+      <main id="main-content" tabIndex={-1}>
+        <ResortHero />
+        <ResortScenarios />
+        <ResortAdvantages />
+        <ResortProcess />
+        <B2BFormat />
+        <div className="bg-parchment">
+          <B2BOrder
+            source="resort_order"
+            placeTypes={RESORT_PLACE_TYPES}
+            defaultQuantities={{ panel: 3, lampshade: 3 }}
+          />
+        </div>
+        <ResortCtaDownload />
+        <ResortFaq />
+        <Reviews limit={3} heading="Нас выбирают — и возвращаются" />
+        <ResortContactStrip />
+      </main>
 
       <Footer />
     </>

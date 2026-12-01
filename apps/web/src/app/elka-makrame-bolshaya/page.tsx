@@ -91,7 +91,7 @@ export default async function ElkaMakrameBolshayaPage() {
       />
 
       <Header variant="solid" />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <BigTreeWorkshop workshop={bigTree} readyTreePrice={readyTreePrice} />
         <ElkaCustomerLooks
           source="elka_big"

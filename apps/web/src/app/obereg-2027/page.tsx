@@ -219,7 +219,11 @@ export default async function OberegPage() {
         ]}
       />
       <FAQJsonLd items={faq} />
-      <main className="ny-page bg-parchment pt-15 text-espresso lg:pt-17">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="ny-page bg-parchment pt-15 text-espresso lg:pt-17"
+      >
         {/* ── Первый экран: игра сразу, без скролла ─────────────────── */}
         <section
           className="ob-hero relative overflow-hidden"

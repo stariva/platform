@@ -99,7 +99,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         datePublished={post.date}
         url={url}
       />
-      <main className="pt-24 lg:pt-32 pb-20">
+      <main id="main-content" tabIndex={-1} className="pt-24 lg:pt-32 pb-20">
         {/* Back Link */}
         <div className="max-w-[1400px] mx-auto px-6 lg:px-10 mb-8">
           <Link

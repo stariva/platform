@@ -141,7 +141,11 @@ export default async function CatalogPage() {
           image: absoluteImageUrl(BASE_URL, section.image),
         }))}
       />
-      <main className="min-h-screen bg-parchment">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="min-h-screen bg-parchment"
+      >
         {/* Hero */}
         <section className="pt-32 pb-16 px-4">
           <div className="max-w-6xl mx-auto text-center">

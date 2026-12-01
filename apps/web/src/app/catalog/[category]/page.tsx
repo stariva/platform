@@ -105,7 +105,11 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
             : `${BASE_URL}${p.images[0]}`,
         }))}
       />
-      <main className="min-h-screen bg-parchment pt-[60px] lg:pt-[68px]">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="min-h-screen bg-parchment pt-[60px] lg:pt-[68px]"
+      >
         {/* ── Category Hero ── */}
         <section className="relative overflow-hidden bg-espresso">
           <div className="absolute inset-0">

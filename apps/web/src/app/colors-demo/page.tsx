@@ -33,7 +33,11 @@ export default function ColorsDemo() {
   };
 
   return (
-    <main className="min-h-screen bg-parchment py-24 px-4">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="min-h-screen bg-parchment py-24 px-4"
+    >
       <div className="max-w-6xl mx-auto">
         <h1 className="font-serif text-4xl text-espresso mb-4">
           Демонстрация цветов
