@@ -368,5 +368,6 @@ test("parseOrnamentParam accepts catalog slugs and drops anything else", () => {
   assert.equal(parseOrnamentParam(""), undefined);
   assert.equal(parseOrnamentParam("<script>"), undefined);
   assert.equal(parseOrnamentParam("Koza"), undefined);
-  assert.equal(parseOrnamentParam("a".repeat(121)), undefined);
+  assert.equal(parseOrnamentParam("a".repeat(200)), "a".repeat(200));
+  assert.equal(parseOrnamentParam("a".repeat(201)), undefined);
 });

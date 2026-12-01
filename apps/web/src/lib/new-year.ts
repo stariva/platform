@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { productSlugSchema } from "@stariva/validators";
 import type { Product } from "./catalog/types";
 
 /** Merchandising only: prices, photos and descriptions always come from products.
@@ -315,14 +315,9 @@ export function isNewYearSubcategory(
   return (NEW_YEAR_SUBCATEGORIES as readonly string[]).includes(subcategory);
 }
 
-const ornamentParamSchema = z
-  .string()
-  .max(120)
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-
 /** Slug фигурки из `?ornament=` ссылки «Собрать набор»; мусор отбрасываем. */
 export function parseOrnamentParam(value: string | null): string | undefined {
-  const parsed = ornamentParamSchema.safeParse(value);
+  const parsed = productSlugSchema.safeParse(value);
   return parsed.success ? parsed.data : undefined;
 }
 
