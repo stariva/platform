@@ -205,6 +205,17 @@ export function setOzonTokenRetryPauseForTests(ms: number) {
   tokenPropagationPauseMs = ms;
 }
 
+/**
+ * Пауза перед повтором подтверждения отправления: Ozon может вернуть номер
+ * из order/create раньше, чем отправление станет видно его posting API.
+ */
+let approvePostingRetryPauseMs = 1_000;
+
+/** Тестам — ускорить паузы повтора подтверждения отправления. */
+export function setOzonApproveRetryPauseForTests(ms: number) {
+  approvePostingRetryPauseMs = ms;
+}
+
 /** Заголовки ответа для диагностики: чей отказ — сам API или шлюз перед ним. */
 function diagnosticHeaders(res: Response): Record<string, string> {
   const picked: Record<string, string> = {};
@@ -224,12 +235,17 @@ async function call<T>(
   path: string,
   body: unknown,
   schema: z.ZodType<T>,
+  headers: Record<string, string> = {},
 ): Promise<T> {
   const payload = JSON.stringify(body);
   for (let attempt = 0; ; attempt++) {
     const res = await post(
       `${API_ORIGIN}${path}`,
-      { ...JSON_HEADERS, Authorization: `Bearer ${await accessToken()}` },
+      {
+        ...JSON_HEADERS,
+        ...headers,
+        Authorization: `Bearer ${await accessToken()}`,
+      },
       payload,
     );
     // Токен могли отозвать раньше срока: один раз берём новый
@@ -494,6 +510,44 @@ function contents(items: CreateParcelRequest["items"]): string {
   return (text || "Изделие ручной работы").slice(0, 500);
 }
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Ozon принимает ключ идемпотентности только в формате UUID. */
+function idempotencyKey(externalOrderId: string): Record<string, string> {
+  return UUID_PATTERN.test(externalOrderId)
+    ? { "Idempotency-Key": externalOrderId }
+    : {};
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Подтверждение только что созданного отправления. 404 здесь не значит, что
+ * номер неверный: он пришёл в ответе order/create, а posting API Ozon иногда
+ * узнаёт о нём с задержкой. Поэтому несколько коротких повторов, а сбой после
+ * них уже остаётся ручным разбором с сохранёнными номерами.
+ */
+async function approvePosting(postingNumber: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await call(
+        "/v1/posting/approve",
+        { posting_number: postingNumber },
+        approveSchema,
+      );
+      return;
+    } catch (error) {
+      const notFoundYet =
+        error instanceof OzonBusinessDeliveryError && error.status === 404;
+      if (!notFoundYet || attempt >= 3) throw error;
+      await sleep(approvePostingRetryPauseMs * (attempt + 1));
+    }
+  }
+}
+
 /**
  * Создаёт заказ и подтверждает отправление к отгрузке: у Ozon это два шага, и
  * подтверждение требует положительного баланса кабинета доставки. Если заказ
@@ -523,6 +577,7 @@ export async function createParcelShipment(
       ],
     },
     createSchema,
+    idempotencyKey(request.externalOrderId),
   );
   const parcel: CreatedParcel = {
     orderId: created.order_number,
@@ -534,11 +589,7 @@ export async function createParcelShipment(
 
   try {
     for (const postingNumber of parcel.postingNumbers) {
-      await call(
-        "/v1/posting/approve",
-        { posting_number: postingNumber },
-        approveSchema,
-      );
+      await approvePosting(postingNumber);
     }
   } catch (error) {
     throw new ParcelNotApprovedError(parcel, error);

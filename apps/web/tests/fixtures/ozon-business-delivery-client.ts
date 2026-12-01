@@ -12,10 +12,12 @@ const {
   probeOzonBusinessDelivery,
   quoteParcel,
   resetOzonBusinessSession,
+  setOzonApproveRetryPauseForTests,
   setOzonTokenRetryPauseForTests,
 } = await import("../../src/lib/ozon-business-delivery/client");
-// Пауза повтора токена — часть продакшен-поведения, тестам она не нужна
+// Паузы повторов — часть продакшен-поведения, тестам они не нужны
 setOzonTokenRetryPauseForTests(0);
+setOzonApproveRetryPauseForTests(0);
 const {
   isOzonBusinessAccessError,
   isOzonBusinessOutage,
@@ -307,9 +309,10 @@ const created = {
   order_number: "YY-123-90YY",
   postings: [{ request_id: 1, posting_number: "123-90YY-1" }],
 };
+const ORDER_EXTERNAL_ID = "123e4567-e89b-42d3-a456-426614174000";
 const shipment = {
   ...request,
-  externalOrderId: "order-1",
+  externalOrderId: ORDER_EXTERNAL_ID,
   recipientName: "Анна",
   items: [{ name: "Ёлка", quantity: 2, priceKopecks: 195_000 }],
 };
@@ -327,21 +330,80 @@ test("a shipment is created and then approved for pick-up", async () => {
 
   expect(urlOf(1)).toBe("https://api-delivery.ozon.ru/v1/order/create");
   expect(bodyOf(1)).toMatchObject({
-    order_external_id: "order-1",
+    order_external_id: ORDER_EXTERNAL_ID,
     recipient: { phone_number: "+79001234567", full_name: "Анна" },
     delivery: { delivery_point: { delivery_point_id: 1234 } },
     postings: [
       {
         request_id: 1,
-        posting_external_id: "order-1",
+        posting_external_id: ORDER_EXTERNAL_ID,
         shipment_method_id: 42,
         description: "Ёлка × 2",
         declared_value: { amount: "3900.00", currency_code: "RUB" },
       },
     ],
   });
+  expect(headersOf(1)["Idempotency-Key"]).toBe(ORDER_EXTERNAL_ID);
   expect(urlOf(2)).toBe("https://api-delivery.ozon.ru/v1/posting/approve");
   expect(bodyOf(2)).toEqual({ posting_number: "123-90YY-1" });
+});
+
+test("a posting that is not visible yet is approved after a short retry", async () => {
+  fetchSpy
+    .mockResolvedValueOnce(tokenResponse())
+    .mockResolvedValueOnce(json(created))
+    .mockResolvedValueOnce(
+      json(
+        { error: { code: "posting_not_found", message: "Постинг не найден" } },
+        404,
+      ),
+    )
+    .mockResolvedValueOnce(
+      json(
+        { error: { code: "PostingNotFound", message: "Постинг не найден" } },
+        404,
+      ),
+    )
+    .mockResolvedValueOnce(json({}));
+
+  expect(await createParcelShipment(shipment)).toEqual({
+    orderId: "YY-123-90YY",
+    postingNumbers: ["123-90YY-1"],
+  });
+
+  // Токен, создание заказа и три подтверждения: первые два 404 — гонка
+  // создания внутри Ozon, третье отправление уже видно
+  expect(fetchSpy).toHaveBeenCalledTimes(5);
+  expect(urlOf(2)).toBe("https://api-delivery.ozon.ru/v1/posting/approve");
+  expect(urlOf(3)).toBe("https://api-delivery.ozon.ru/v1/posting/approve");
+  expect(urlOf(4)).toBe("https://api-delivery.ozon.ru/v1/posting/approve");
+});
+
+test("a posting that never appears still keeps the created order numbers", async () => {
+  const notFound = () =>
+    json(
+      { error: { code: "posting_not_found", message: "Постинг не найден" } },
+      404,
+    );
+  fetchSpy
+    .mockResolvedValueOnce(tokenResponse())
+    .mockResolvedValueOnce(json(created))
+    .mockResolvedValueOnce(notFound())
+    .mockResolvedValueOnce(notFound())
+    .mockResolvedValueOnce(notFound())
+    .mockResolvedValueOnce(notFound());
+
+  const error = await createParcelShipment(shipment).catch((e: unknown) => e);
+
+  expect(error).toBeInstanceOf(ParcelNotApprovedError);
+  expect((error as InstanceType<typeof ParcelNotApprovedError>).parcel).toEqual(
+    {
+      orderId: "YY-123-90YY",
+      postingNumbers: ["123-90YY-1"],
+    },
+  );
+  // После четырёх попыток ручной разбор лучше бесконечного ожидания webhook
+  expect(fetchSpy).toHaveBeenCalledTimes(6);
 });
 
 test("an approval that fails keeps the numbers of the created order", async () => {
