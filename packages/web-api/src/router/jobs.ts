@@ -38,6 +38,7 @@ import {
   syncMetrikaGoals,
   syncMetrikaLogs,
 } from "../services/yandex/metrika";
+import { uploadOfflineConversions } from "../services/yandex/offline-conversions";
 
 // ffmpeg читает исходник по этой ссылке всё время нарезки
 const SOURCE_URL_TTL_SECONDS = 6 * 60 * 60;
@@ -232,6 +233,18 @@ const ozonPvzSync = jobs.pvz.sync.handler(async ({ errors, signal }) => {
   }
 });
 
+const metrikaConversions = jobs.analytics.metrikaConversions.handler(
+  async ({ errors }) => {
+    if (!isMetrikaConfigured()) throw errors.ANALYTICS_NOT_CONFIGURED();
+    try {
+      return await uploadOfflineConversions();
+    } catch (error) {
+      if (error instanceof ORPCError) throw error;
+      throw errors.ANALYTICS_FAILED(failureDetails(error));
+    }
+  },
+);
+
 export const jobsRouter = {
   videos: { claim, heartbeat, uploadUrls, complete, fail },
   emails: {
@@ -241,7 +254,7 @@ export const jobsRouter = {
   },
   reminders: { sweep },
   storage: { sweep: storageSweep, mirrorSync: storageMirrorSync },
-  analytics: { metrikaGoals, metrikaLogs, directReport },
+  analytics: { metrikaGoals, metrikaLogs, directReport, metrikaConversions },
   pagespeed: {
     report: jobs.pagespeed.report.handler(async ({ input }) => ({
       saved: await savePagespeedResults(input.results),

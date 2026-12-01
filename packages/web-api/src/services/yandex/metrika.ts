@@ -208,7 +208,7 @@ const logRequestSchema = z.object({
 });
 type LogRequest = z.infer<typeof logRequestSchema>;
 
-async function metrikaFetch(path: string, init: RequestInit = {}) {
+export async function metrikaFetch(path: string, init: RequestInit = {}) {
   const token = env.YANDEX_METRIKA_TOKEN;
   if (!token) throw new Error("metrika_not_configured");
   const res = await fetch(
