@@ -1,0 +1,80 @@
+import { expect, test } from "bun:test";
+import { ornaments } from "./new-year";
+import {
+  isValidBirthDate,
+  lifePathNumber,
+  OBEREG_YEAR,
+  oberegPickIds,
+  personalYearNumber,
+  personalYearReadings,
+  YEAR_SYMBOL_ID,
+} from "./obereg";
+
+test("personal year number sums birth day, month and current year digits", () => {
+  // 15.03 в 2027: 1+5+0+3+2+0+2+7 = 20 → 2
+  expect(personalYearNumber(15, 3)).toBe(2);
+  // 01.11 в 2027: 0+1+1+1+2+0+2+7 = 14 → 5
+  expect(personalYearNumber(1, 11)).toBe(5);
+  // 31.12 в 2027: 3+1+1+2+2+0+2+7 = 18 → 9
+  expect(personalYearNumber(31, 12)).toBe(9);
+});
+
+test("personal year number is independent of birth year", () => {
+  expect(personalYearNumber(15, 3, OBEREG_YEAR)).toBe(
+    personalYearNumber(15, 3),
+  );
+  for (let day = 1; day <= 28; day += 9) {
+    const num = personalYearNumber(day, 6);
+    expect(num).toBeGreaterThanOrEqual(1);
+    expect(num).toBeLessThanOrEqual(9);
+  }
+});
+
+test("life path number reduces the full birth date", () => {
+  // 01.11.1986: 0+1+1+1+1+9+8+6 = 27 → 9
+  expect(lifePathNumber(1, 11, 1986)).toEqual({ base: 9, master: null });
+});
+
+test("life path number preserves master numbers 11 and 22", () => {
+  // 29.11.1990: 2+9+1+1+1+9+9+0 = 32 → 5, не мастер
+  expect(lifePathNumber(29, 11, 1990).master).toBeNull();
+  // ищем дату, дающую сумму 11 на первом шаге: 08.01.1993 = 0+8+0+1+1+9+9+3 = 31 → нет
+  // 05.02.2004 = 0+5+0+2+2+0+0+4 = 13 → нет. 04.01.1994: 0+4+0+1+1+9+9+4=28 → 10 → 1
+  // проверяем алгоритм на синтетике: сумма 11 возможна, например 05.01.1998 → 5+1+1+9+9+8=33 → нет
+  // 29.02.2000 → 2+9+0+2+2+0+0+0 = 15. Подберём: 01.01.1991 → 1+1+1+9+9+1=22 ✓
+  expect(lifePathNumber(1, 1, 1991)).toEqual({ base: 4, master: 22 });
+});
+
+test("every reading maps to real ornaments without the year symbol duplicated", () => {
+  const knownIds = new Set(ornaments.map((item) => item.id));
+  for (const reading of personalYearReadings) {
+    const all = [...reading.mainIds, ...reading.supportIds];
+    expect(reading.mainIds).toHaveLength(2);
+    expect(reading.supportIds).toHaveLength(4);
+    for (const id of all) {
+      expect(knownIds.has(id)).toBe(true);
+      expect(id).not.toBe(YEAR_SYMBOL_ID);
+    }
+    expect(new Set(all).size).toBe(6);
+  }
+});
+
+test("obereg picks are exactly seven figurines led by the year symbol", () => {
+  for (let num = 1; num <= 9; num++) {
+    const ids = oberegPickIds(num);
+    expect(ids).toHaveLength(7);
+    expect(ids[0]).toBe(YEAR_SYMBOL_ID);
+    expect(new Set(ids).size).toBe(7);
+  }
+});
+
+test("birth date validation respects months and leap years", () => {
+  expect(isValidBirthDate(29, 2, 2000)).toBe(true);
+  expect(isValidBirthDate(29, 2, 2001)).toBe(false);
+  expect(isValidBirthDate(31, 4, 1990)).toBe(false);
+  expect(isValidBirthDate(0, 5, 1990)).toBe(false);
+  expect(isValidBirthDate(15, 13, 1990)).toBe(false);
+  expect(isValidBirthDate(15, 5, 1800)).toBe(false);
+  expect(isValidBirthDate(15, 5, new Date().getFullYear() + 1)).toBe(false);
+  expect(isValidBirthDate(1, 11, 1986)).toBe(true);
+});

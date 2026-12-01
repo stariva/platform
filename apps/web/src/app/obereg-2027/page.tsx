@@ -1,0 +1,408 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
+import { Footer } from "@/components/stariva/footer";
+import { Header } from "@/components/stariva/header";
+import { BreadcrumbJsonLd, FAQJsonLd } from "@/components/stariva/json-ld";
+import { Button } from "@/components/ui/button";
+import { getProductsResult } from "@/lib/catalog/service";
+import {
+  NEW_YEAR_MATERIAL_COPY,
+  NEW_YEAR_PATH,
+  ornamentIdForSlug,
+} from "@/lib/new-year";
+import { OBEREG_PATH, OBEREG_YEAR, personalYearReadings } from "@/lib/obereg";
+import { formatPrice } from "@/lib/products";
+import { SITE_OPEN_GRAPH, SITE_URL } from "@/lib/site-url";
+import { OberegGame, type OberegOrnamentMap } from "./_components/obereg-game";
+
+// Игровая страница — вход рекламного трафика: отдаём из кэша,
+// цены и наличие подтягиваются с ревалидацией раз в 5 минут.
+export const revalidate = 300;
+
+const OBEREG_TITLE = `Оберег на ${OBEREG_YEAR} год по дате рождения — игра-подборка`;
+const OBEREG_DESCRIPTION =
+  "Введите дату рождения — узнайте своё число 2027 года Красной Козы и получите персональную подборку из 7 небьющихся ёлочных фигурок-оберегов со смыслом. Ровно заполняют подарочный футляр.";
+
+export function generateMetadata(): Metadata {
+  return {
+    title: OBEREG_TITLE,
+    description: OBEREG_DESCRIPTION,
+    keywords: [
+      "оберег по дате рождения",
+      "символ 2027 года",
+      "год козы 2027",
+      "красная огненная коза",
+      "нумерология 2027",
+      "личное число года",
+      "число жизненного пути",
+      "новогодние обереги",
+      "что подарить на 2027 год",
+      "небьющиеся ёлочные игрушки",
+      "Stariva",
+    ],
+    alternates: { canonical: `${SITE_URL}${OBEREG_PATH}` },
+    openGraph: {
+      ...SITE_OPEN_GRAPH,
+      title: `Какой оберег ждёт вас в ${OBEREG_YEAR} году? — Stariva`,
+      description:
+        "Игра-подборка: дата рождения складывается в число года, а число — в семь фигурок-оберегов с народными орнаментами.",
+      url: `${SITE_URL}${OBEREG_PATH}`,
+      images: [
+        {
+          url: `${SITE_URL}/images/new-year/og-russkaya-skazka.jpg`,
+          width: 1200,
+          height: 630,
+          alt: "Новогодние фигурки-обереги «Русская сказка» на еловых ветвях",
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `Какой оберег ждёт вас в ${OBEREG_YEAR} году?`,
+      description: OBEREG_DESCRIPTION,
+      images: [`${SITE_URL}/images/new-year/og-russkaya-skazka.jpg`],
+    },
+  };
+}
+
+const OBEREG_FAQ = [
+  {
+    question: "Как работает подбор оберега?",
+    answer:
+      "Цифры дня и месяца вашего рождения складываются с цифрами 2027 года и сворачиваются до числа от 1 до 9 — это личное число года по пифагорейской традиции. Каждому числу мы сопоставили образы коллекции по их смыслам: например, в год единицы — звезда и лошадка как знаки нового пути. Это лёгкая игра, а не предсказание — и честный способ выбрать украшения, которые откликаются именно вам.",
+  },
+  {
+    question: "Почему в каждой подборке есть коза?",
+    answer:
+      "Коза — символ 2027 года, она нужна всем независимо от личного числа. Остальные шесть фигурок персональны: две главные и четыре дополняющие подбираются по вашему числу года.",
+  },
+  {
+    question: "Почему именно 7 фигурок?",
+    answer:
+      "Семь фигурок ровно заполняют ячейки подарочного футляра-шкатулки — без пустых мест. Это и минимальная партия для индивидуальной печати: фигурки изготавливаются под ваш заказ в мастерской.",
+  },
+  {
+    question: "Из чего сделаны фигурки?",
+    answer:
+      "Фигурки создаются в мастерской Stariva методом 3D-печати: они лёгкие и небьющиеся, а двухцветный красно-молочный узор вплавлен в саму форму и не стирается. Фактура напоминает резную кость и вышивку крестиком.",
+  },
+  {
+    question: "Как быстро я получу заказ?",
+    answer:
+      "Изготовление занимает 2–4 дня после оплаты, доставка — в пункт выдачи Ozon, стоимость рассчитывается при оформлении. Закажите до 20 декабря, чтобы получить украшения к празднику.",
+  },
+  {
+    question: "Можно ли заменить фигурку из подборки?",
+    answer:
+      "Конечно. Подборка — это отправная точка: в конфигураторе вы можете убрать любые фигурки и добавить другие из 16 образов коллекции — главное, чтобы в наборе осталось не меньше 7.",
+  },
+];
+
+const GAME_STEPS = [
+  {
+    num: "01",
+    title: "Введите дату рождения",
+    text: "Цифры складываются прямо в браузере — дата никуда не отправляется.",
+  },
+  {
+    num: "02",
+    title: "Узнайте число года",
+    text: "Пифагорейская свёртка покажет, под каким числом пройдёт ваш 2027 год, и что оно сулит.",
+  },
+  {
+    num: "03",
+    title: "Получите подборку",
+    text: "Семь фигурок-оберегов по смыслу вашего числа — коза плюс шесть персональных образов.",
+  },
+] as const;
+
+export default async function OberegPage() {
+  const result = await getProductsResult();
+
+  // Статика коллекции плюс живые товары: цена, фото и доступность.
+  const ornamentData: OberegOrnamentMap = {};
+  for (const product of result.products) {
+    const id = ornamentIdForSlug(product.slug);
+    if (!id) continue;
+    ornamentData[id] = {
+      slug: product.slug,
+      image: product.images[0] ?? "",
+      price: product.price,
+      currency: product.currency,
+      purchasable:
+        product.madeToOrder && product.currency === "RUB" && product.price > 0,
+    };
+  }
+
+  const somePrice = Object.values(ornamentData).find(
+    (item) => item?.purchasable && item.price,
+  );
+
+  return (
+    <>
+      <Header variant="solid" selectedSectionHref={NEW_YEAR_PATH} />
+      <BreadcrumbJsonLd
+        items={[
+          { name: "Главная", href: "/" },
+          { name: "Новогодние украшения", href: NEW_YEAR_PATH },
+          { name: `Оберег на ${OBEREG_YEAR} год`, href: OBEREG_PATH },
+        ]}
+      />
+      <FAQJsonLd items={OBEREG_FAQ} />
+      <main className="ny-page bg-parchment pt-15 text-espresso lg:pt-17">
+        {/* ── Первый экран: игра сразу, без скролла ─────────────────── */}
+        <section
+          className="ob-hero relative overflow-hidden"
+          aria-labelledby="obereg-title"
+        >
+          {/* Парящие фигурки коллекции — чистая атмосфера, без смысловой нагрузки */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 hidden select-none lg:block"
+          >
+            <span className="ob-float absolute left-[4%] top-[12%] block w-28 opacity-90">
+              <Image
+                src="/images/new-year/koza.png"
+                alt=""
+                width={224}
+                height={224}
+                className="h-auto w-full"
+              />
+            </span>
+            <span
+              className="ob-float absolute right-[5%] top-[8%] block w-24 opacity-90"
+              style={{ animationDelay: "0.9s" }}
+            >
+              <Image
+                src="/images/new-year/star.png"
+                alt=""
+                width={192}
+                height={192}
+                className="h-auto w-full"
+              />
+            </span>
+            <span
+              className="ob-float absolute bottom-[8%] left-[7%] block w-20 opacity-80"
+              style={{ animationDelay: "1.7s" }}
+            >
+              <Image
+                src="/images/new-year/snowflake.png"
+                alt=""
+                width={160}
+                height={160}
+                className="h-auto w-full"
+              />
+            </span>
+            <span
+              className="ob-float absolute bottom-[12%] right-[8%] block w-20 opacity-80"
+              style={{ animationDelay: "0.5s" }}
+            >
+              <Image
+                src="/images/new-year/bell.png"
+                alt=""
+                width={160}
+                height={160}
+                className="h-auto w-full"
+              />
+            </span>
+          </div>
+
+          <div className="relative mx-auto max-w-3xl px-5 pb-16 pt-10 text-center sm:pt-14 lg:pb-20">
+            <p className="ny-eyebrow">
+              Игра-подборка · к {OBEREG_YEAR} году Красной Козы
+            </p>
+            <h1
+              id="obereg-title"
+              className="font-serif text-[42px] leading-[1.02] tracking-[-0.03em] text-espresso sm:text-6xl lg:text-7xl"
+            >
+              Какой <span className="italic text-(--ny-accent)">оберег</span>
+              <br />
+              ждёт вас в {OBEREG_YEAR} году?
+            </h1>
+            <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-taupe sm:text-lg">
+              Дата рождения складывается в число года, а число — в семь
+              фигурок-оберегов с народными орнаментами.
+              {somePrice?.price
+                ? ` Фигурки по ${formatPrice(somePrice.price)} — небьющиеся, с подвесами.`
+                : ""}
+            </p>
+            <div className="mt-8 sm:mt-10">
+              <OberegGame data={ornamentData} />
+            </div>
+          </div>
+        </section>
+
+        {/* ── Как работает игра — прозрачность механики ────────────── */}
+        <section className="ny-section" aria-labelledby="how-title">
+          <div className="mx-auto max-w-4xl">
+            <p className="ny-eyebrow text-center">Честная механика</p>
+            <h2 id="how-title" className="ny-heading text-center">
+              Как работает подбор
+            </h2>
+            <div className="mt-10 grid gap-4 sm:grid-cols-3 sm:gap-6">
+              {GAME_STEPS.map((step) => (
+                <div
+                  key={step.num}
+                  className="rounded-2xl border border-espresso/8 bg-white p-6"
+                >
+                  <span className="font-serif text-3xl text-(--ny-accent)/40">
+                    {step.num}
+                  </span>
+                  <h3 className="mt-3 font-medium text-espresso">
+                    {step.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-taupe">
+                    {step.text}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <p className="mx-auto mt-8 max-w-2xl text-center text-sm leading-relaxed text-taupe">
+              Мы не обещаем предсказаний: нумерология здесь — красивая игра и
+              повод выбрать украшения со смыслом. А смыслы оберегов — настоящие:
+              они выросли из народной резьбы, вышивки и святочных образов.
+            </p>
+          </div>
+        </section>
+
+        {/* ── Все девять чисел — SEO-контент и точки входа по ссылкам ── */}
+        <section
+          className="ny-section bg-(--ny-paper)"
+          aria-labelledby="numbers-title"
+        >
+          <div className="mx-auto max-w-5xl">
+            <p className="ny-eyebrow text-center">Девять чисел года</p>
+            <h2 id="numbers-title" className="ny-heading text-center">
+              Что сулит каждое число в {OBEREG_YEAR} году
+            </h2>
+            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {personalYearReadings.map((reading) => (
+                <article
+                  key={reading.number}
+                  id={`chislo-${reading.number}`}
+                  className="scroll-mt-24 rounded-2xl border border-espresso/8 bg-white p-6"
+                >
+                  <div className="flex items-baseline gap-3">
+                    <span className="font-serif text-4xl text-(--ny-accent)">
+                      {reading.number}
+                    </span>
+                    <h3 className="font-medium leading-snug text-espresso">
+                      {reading.title}
+                    </h3>
+                  </div>
+                  <p className="mt-3 text-sm leading-relaxed text-taupe">
+                    {reading.text}
+                  </p>
+                  <p className="mt-3 border-t border-espresso/8 pt-3 text-[13px] italic leading-snug text-espresso/80">
+                    {reading.wish}
+                  </p>
+                </article>
+              ))}
+            </div>
+            <p className="mx-auto mt-8 max-w-2xl text-center text-sm leading-relaxed text-taupe">
+              Кстати: сам {OBEREG_YEAR} год в сумме цифр даёт 11 — в нумерологии
+              это мастер-число вдохновения. Хороший фон для года Красной Козы:
+              интуиция и символы придутся в пору.
+            </p>
+          </div>
+        </section>
+
+        {/* ── О коллекции — переход на основной лендинг ────────────── */}
+        <section className="ny-section" aria-labelledby="collection-title">
+          <div className="mx-auto grid max-w-4xl items-center gap-8 lg:grid-cols-2">
+            <div>
+              <p className="ny-eyebrow">Коллекция «Русская сказка»</p>
+              <h2 id="collection-title" className="ny-heading">
+                Небьющиеся украшения со смыслом
+              </h2>
+              <p className="mt-5 leading-relaxed text-taupe">
+                {NEW_YEAR_MATERIAL_COPY}
+              </p>
+              <p className="mt-4 leading-relaxed text-taupe">
+                Каждый образ — из народной традиции: петух стережёт достаток,
+                баранка несёт изобилие, резной наличник хранит очаг. В коллекции
+                16 фигурок, три готовых набора и подарочные футляры-шкатулки.
+              </p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <Button
+                  asChild
+                  size="lg"
+                  className="min-h-12 rounded-2xl bg-(--ny-accent) text-white hover:bg-(--ny-deep)"
+                >
+                  <Link href={NEW_YEAR_PATH}>Смотреть всю коллекцию</Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="min-h-12 rounded-2xl border-espresso/15"
+                >
+                  <Link href={`${NEW_YEAR_PATH}#configurator`}>
+                    Собрать свой набор
+                  </Link>
+                </Button>
+              </div>
+            </div>
+            <div className="relative overflow-hidden rounded-3xl">
+              <Image
+                src="/images/new-year/collection-russkaya-skazka.webp"
+                alt="Коллекция новогодних фигурок-оберегов «Русская сказка» на еловых ветвях"
+                width={960}
+                height={720}
+                className="h-auto w-full object-cover"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* ── FAQ ───────────────────────────────────────────────────── */}
+        <section
+          className="ny-section bg-(--ny-paper)"
+          aria-labelledby="faq-title"
+        >
+          <div className="mx-auto max-w-3xl">
+            <p className="ny-eyebrow">Частые вопросы</p>
+            <h2 id="faq-title" className="ny-heading mb-8">
+              Об игре и украшениях
+            </h2>
+            <div className="space-y-3">
+              {OBEREG_FAQ.map((item) => (
+                <details
+                  key={item.question}
+                  className="group overflow-hidden rounded-xl border border-espresso/10 bg-white"
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-espresso transition-colors hover:bg-sand">
+                    <span className="text-sm font-medium leading-snug">
+                      {item.question}
+                    </span>
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      aria-hidden="true"
+                      className="shrink-0 transition-transform duration-200 group-open:rotate-180"
+                    >
+                      <path
+                        d="M3 6l5 5 5-5"
+                        stroke="currentColor"
+                        strokeWidth="1.3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </summary>
+                  <div className="border-t border-espresso/8 px-5 pb-4 pt-3 text-sm leading-relaxed text-taupe">
+                    {item.answer}
+                  </div>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+      </main>
+      <Footer />
+    </>
+  );
+}
