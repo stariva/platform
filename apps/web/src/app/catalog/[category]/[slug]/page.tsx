@@ -11,7 +11,7 @@ import {
 import { MobileStickyBar } from "@/components/stariva/mobile-sticky-bar";
 import { ProductAnalytics } from "@/components/stariva/product-analytics";
 import { Reviews } from "@/components/stariva/reviews";
-import { kitFaq } from "@/lib/catalog/product-faq";
+import { kitFaq, NEW_YEAR_FAQ } from "@/lib/catalog/product-faq";
 import {
   productMetaDescription,
   productMetaTitle,
@@ -34,6 +34,7 @@ import {
   madeToOrderLeadTime,
   madeToOrderLeadTimeDays,
 } from "@/lib/made-to-order";
+import { newYearSubcategoryFor } from "@/lib/new-year";
 import {
   getCategoryBySlug,
   getProductSection,
@@ -263,7 +264,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
             ? kitFaq(
                 isPurchasable(product) ? shipsFromLabel(product.slug) : null,
               )
-            : (faq[categorySlug] ?? faq.interior)
+            : newYearSubcategoryFor(product)
+              ? NEW_YEAR_FAQ
+              : (faq[categorySlug] ?? faq.interior)
         }
       />
       <ProductDetails

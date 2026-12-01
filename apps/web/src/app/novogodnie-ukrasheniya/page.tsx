@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Suspense } from "react";
 import { AddToCartButton } from "@/components/stariva/add-to-cart-button";
 import { ContactMasterButton } from "@/components/stariva/contact-master";
 import { Footer } from "@/components/stariva/footer";
 import { Header } from "@/components/stariva/header";
-import { BreadcrumbJsonLd, ItemListJsonLd } from "@/components/stariva/json-ld";
+import {
+  BreadcrumbJsonLd,
+  FAQJsonLd,
+  ItemListJsonLd,
+} from "@/components/stariva/json-ld";
+import { NewYearCountdown } from "@/components/stariva/new-year-countdown";
 import { Button } from "@/components/ui/button";
+import { NEW_YEAR_FAQ } from "@/lib/catalog/product-faq";
 import { getProductsResult } from "@/lib/catalog/service";
 import type { Product } from "@/lib/catalog/types";
 import { isCatalogProductBuyable } from "@/lib/commerce/catalog";
@@ -16,10 +21,12 @@ import {
   isNewYearProductPurchasable,
   NEW_YEAR_MATERIAL_COPY,
   NEW_YEAR_PATH,
+  type NewYearProductGroups,
   type NewYearSharedOrnamentSpecs,
   newYearDisplayName,
   newYearProductImage,
   ornamentDetailForSlug,
+  ornamentIdForSlug,
   ornamentMeaningForSlug,
   sharedNewYearOrnamentSpecs,
   toNewYearConfiguratorProduct,
@@ -34,7 +41,9 @@ import {
 import { NewYearHeroMedia } from "./_components/new-year-hero-media";
 import { NewYearVideo } from "./_components/new-year-video";
 
-export const dynamic = "force-dynamic";
+// Каталог меняется редко, а страница — главный вход сезонного трафика:
+// отдаём её из кэша и обновляем раз в 5 минут вместо рендера на каждый визит.
+export const revalidate = 300;
 
 const NEW_YEAR_EXAMPLES = [
   {
@@ -114,42 +123,76 @@ const NEW_YEAR_DESCRIPTION =
 // VK и старые клиенты Telegram не умеют WebP в превью ссылок — отдаём JPEG
 const NEW_YEAR_OG_IMAGE = "/images/new-year/og-russkaya-skazka.jpg";
 
-export const metadata: Metadata = {
-  title: "Новогодние наборы украшений — коллекция «Русская сказка»",
-  description:
-    "Готовые наборы ёлочных украшений с народными орнаментами: выберите состав Stariva, добавьте подарочный футляр-шкатулку или соберите свою подборку фигурок.",
-  keywords: [
-    "новогодние украшения",
-    "ёлочные украшения",
-    "набор ёлочных украшений",
-    "новогодние наборы",
-    "украшения на ёлку",
-    "новогодние фигурки",
-    "подарочный набор украшений",
-    "Stariva",
-  ],
-  alternates: { canonical: `${SITE_URL}${NEW_YEAR_PATH}` },
-  openGraph: {
-    ...SITE_OPEN_GRAPH,
-    title: "Русская сказка — новогодние наборы украшений Stariva",
-    description: NEW_YEAR_DESCRIPTION,
-    url: `${SITE_URL}${NEW_YEAR_PATH}`,
-    images: [
-      {
-        url: `${SITE_URL}${NEW_YEAR_OG_IMAGE}`,
-        width: 1200,
-        height: 630,
-        alt: "Новогодние украшения «Русская сказка» на еловых ветвях",
-      },
+/** «от 648 ₽» — самый доступный готовый набор коллекции. */
+function minSetPriceLabel(groups: NewYearProductGroups): string | undefined {
+  const prices = groups.sets
+    .filter(isNewYearProductPurchasable)
+    .map((product) => product.price);
+  if (prices.length === 0) return undefined;
+  return `от ${formatPrice(Math.min(...prices))}`;
+}
+
+/** «по 108 ₽» при единой цене фигурок, «от 108 ₽» — при разной. */
+function ornamentPriceLabel(groups: NewYearProductGroups): string | undefined {
+  const prices = groups.ornaments
+    .filter(isNewYearProductPurchasable)
+    .map((product) => product.price);
+  if (prices.length === 0) return undefined;
+  const min = Math.min(...prices);
+  const uniform = prices.every((price) => price === min);
+  return `${uniform ? "по" : "от"} ${formatPrice(min)}`;
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { products } = await getProductsResult();
+  const groups = groupNewYearProducts(products);
+  const setPrice = minSetPriceLabel(groups);
+  const ornamentPrice = ornamentPriceLabel(groups);
+  const pricePart =
+    setPrice && ornamentPrice
+      ? ` Наборы ${setPrice}, фигурки ${ornamentPrice}.`
+      : "";
+  const description = `Небьющиеся ёлочные украшения с народными орнаментами: наборы и фигурки поштучно, подарочный футляр-шкатулка. Символ 2027 года — Красная Коза уже в коллекции.${pricePart} Изготовим за 2–4 дня, доставка Ozon.`;
+
+  return {
+    title: "Новогодние украшения 2027 — небьющиеся наборы «Русская сказка»",
+    description,
+    keywords: [
+      "новогодние украшения",
+      "новогодние украшения 2027",
+      "ёлочные украшения",
+      "набор ёлочных украшений",
+      "небьющиеся ёлочные игрушки",
+      "новогодние наборы",
+      "украшения на ёлку",
+      "новогодние фигурки",
+      "подарочный набор украшений",
+      "символ 2027 года",
+      "Stariva",
     ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Новогодние наборы «Русская сказка» — Stariva",
-    description: NEW_YEAR_DESCRIPTION,
-    images: [`${SITE_URL}${NEW_YEAR_OG_IMAGE}`],
-  },
-};
+    alternates: { canonical: `${SITE_URL}${NEW_YEAR_PATH}` },
+    openGraph: {
+      ...SITE_OPEN_GRAPH,
+      title: "Новогодние украшения 2027 — коллекция «Русская сказка» Stariva",
+      description: NEW_YEAR_DESCRIPTION,
+      url: `${SITE_URL}${NEW_YEAR_PATH}`,
+      images: [
+        {
+          url: `${SITE_URL}${NEW_YEAR_OG_IMAGE}`,
+          width: 1200,
+          height: 630,
+          alt: "Новогодние украшения «Русская сказка» на еловых ветвях",
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: "Новогодние наборы «Русская сказка» — Stariva",
+      description: NEW_YEAR_DESCRIPTION,
+      images: [`${SITE_URL}${NEW_YEAR_OG_IMAGE}`],
+    },
+  };
+}
 
 function ornamentFulfillmentLabel(
   product: Product | undefined,
@@ -234,10 +277,13 @@ function Purchase({
   );
 }
 
-async function Collection() {
-  const result = await getProductsResult();
-  const groups = groupNewYearProducts(result.products);
-  const unavailable = result.status === "unavailable";
+function Collection({
+  groups,
+  unavailable,
+}: {
+  groups: NewYearProductGroups;
+  unavailable: boolean;
+}) {
   const sharedSpecs = sharedNewYearOrnamentSpecs(groups.ornaments);
   const ornamentFulfillments = groups.ornaments
     .filter(
@@ -271,6 +317,14 @@ async function Collection() {
             name: product.name,
             url: productHref(product),
             image: absoluteImageUrl(SITE_URL, newYearProductImage(product)),
+            price: product.price,
+            currency: product.currency,
+            // Как в ProductJsonLd: под заказ — BackOrder, снятое — OutOfStock
+            availability: isCatalogProductBuyable(product)
+              ? "InStock"
+              : isNewYearProductPurchasable(product)
+                ? "BackOrder"
+                : "OutOfStock",
           }))}
         />
       )}
@@ -394,6 +448,11 @@ async function Collection() {
                       height={260}
                       className="h-52 w-full object-contain p-4 transition-transform duration-300 motion-safe:hover:scale-105 sm:h-60"
                     />
+                    {ornamentIdForSlug(product.slug) === "koza" && (
+                      <span className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-(--ny-accent) px-3 py-1 text-xs font-medium text-white shadow-sm">
+                        Символ 2027 года
+                      </span>
+                    )}
                   </div>
                   <h3 className="mt-5 font-serif text-2xl">
                     <Link
@@ -446,7 +505,13 @@ async function Collection() {
   );
 }
 
-export default function NewYearPage() {
+export default async function NewYearPage() {
+  const result = await getProductsResult();
+  const groups = groupNewYearProducts(result.products);
+  const unavailable = result.status === "unavailable";
+  const setPrice = minSetPriceLabel(groups);
+  const ornamentPrice = ornamentPriceLabel(groups);
+
   return (
     <>
       <Header variant="solid" selectedSectionHref={NEW_YEAR_PATH} />
@@ -457,10 +522,11 @@ export default function NewYearPage() {
           { name: "Новогодние украшения", href: NEW_YEAR_PATH },
         ]}
       />
+      <FAQJsonLd items={NEW_YEAR_FAQ} />
       <main className="ny-page bg-parchment pt-15 text-espresso lg:pt-17">
         <section className="ny-hero" aria-labelledby="new-year-title">
-          {/* На телефоне порядок задают order-*: заголовок, сразу медиа-коллаж,
-              затем текст и кнопки — коллекция видна на первом экране. */}
+          {/* На телефоне порядок задают order-*: заголовок, цена и кнопки —
+              сразу на первом экране, затем медиа-коллаж и описание. */}
           <div className="ny-hero-copy">
             <div className="order-1 flex flex-col items-start">
               <nav
@@ -476,13 +542,59 @@ export default function NewYearPage() {
                 <span aria-hidden="true">/</span>
                 <span>Новогодние украшения</span>
               </nav>
-              <p className="ny-eyebrow">Stariva · Новогодние наборы</p>
+              <p className="ny-eyebrow">
+                Stariva · Новогодние наборы к 2027 году
+              </p>
               <h1 id="new-year-title" className="ny-hero-title">
                 <span className="sr-only">Новогодние украшения </span>
                 Русская
                 <br />
                 <span>сказка</span>
               </h1>
+              <p className="mt-4 inline-flex items-center rounded-full bg-(--ny-accent) px-3.5 py-1.5 text-[13px] font-medium text-white">
+                Символ 2027 года — Красная Коза — уже в коллекции
+              </p>
+              {(setPrice || ornamentPrice) && (
+                <p className="mt-4 font-serif text-2xl text-espresso">
+                  {setPrice && <>Наборы {setPrice}</>}
+                  {setPrice && ornamentPrice && (
+                    <span className="text-taupe"> · </span>
+                  )}
+                  {ornamentPrice && (
+                    <span className="text-lg text-taupe">
+                      фигурки {ornamentPrice}
+                    </span>
+                  )}
+                </p>
+              )}
+              <div className="mt-5 flex flex-wrap gap-3">
+                <Button asChild size="lg" className="min-h-12 px-4 sm:px-6">
+                  <a href="#configurator">Выбрать набор</a>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="min-h-12 px-4 sm:px-6"
+                >
+                  <a href="#ornaments">Фигурки по отдельности</a>
+                </Button>
+              </div>
+              {/* Дедлайн сезонной отправки: после 20 декабря плашку нужно убрать. */}
+              <p className="mt-4 max-w-md text-[13px] leading-snug text-taupe">
+                <span className="font-medium text-espresso">
+                  Закажите до 20 декабря
+                </span>{" "}
+                — успеем изготовить и отправить к празднику. До Нового года{" "}
+                <NewYearCountdown />.
+              </p>
+            </div>
+            <div className="order-3 flex flex-col items-start">
+              <p className="mt-5 max-w-md text-base leading-relaxed text-taupe xl:text-lg">
+                Готовые наборы ёлочных украшений с народными орнаментами.
+                Выберите близкий сердцу состав, добавьте подарочный
+                футляр-шкатулку — и тёплый семейный подарок собран.
+              </p>
               <figure className="mt-5 flex max-w-md items-center gap-3 rounded-2xl border border-espresso/10 bg-(--ny-paper) p-2.5 pr-4">
                 <span className="relative size-24 shrink-0 overflow-hidden rounded-xl sm:size-28">
                   <Image
@@ -497,26 +609,6 @@ export default function NewYearPage() {
                   {NEW_YEAR_MATERIAL_COPY}
                 </figcaption>
               </figure>
-            </div>
-            <div className="order-3 flex flex-col items-start">
-              <p className="mt-5 max-w-md text-base leading-relaxed text-taupe xl:text-lg">
-                Готовые наборы ёлочных украшений с народными орнаментами.
-                Выберите близкий сердцу состав, добавьте подарочный
-                футляр-шкатулку — и тёплый семейный подарок собран.
-              </p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Button asChild size="lg" className="min-h-12 px-4 sm:px-6">
-                  <a href="#configurator">Выбрать набор</a>
-                </Button>
-                <Button
-                  asChild
-                  variant="outline"
-                  size="lg"
-                  className="min-h-12 px-4 sm:px-6"
-                >
-                  <a href="#ornaments">Фигурки по отдельности</a>
-                </Button>
-              </div>
               <p className="mt-6 text-xs tracking-wide text-taupe">
                 Авторская коллекция Ольги Карпычевой · вдохновлена русской
                 домовой резьбой и вышивкой
@@ -537,15 +629,7 @@ export default function NewYearPage() {
           <span aria-hidden="true">✳</span>
           <span>Изготовим за 2–4 дня · доставка Ozon</span>
         </div>
-        <Suspense
-          fallback={
-            <div className="ny-section" role="status">
-              Загружаем коллекцию и проверяем наличие…
-            </div>
-          }
-        >
-          <Collection />
-        </Suspense>
+        <Collection groups={groups} unavailable={unavailable} />
         <section
           id="examples"
           className="ny-section"
@@ -682,6 +766,49 @@ export default function NewYearPage() {
                 8–10 см, подвесы уже входят в комплект.
               </p>
             </div>
+          </div>
+        </section>
+        <section id="faq" className="ny-section" aria-labelledby="faq-title">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <p className="ny-eyebrow">Частые вопросы</p>
+              <h2 id="faq-title" className="ny-heading">
+                Что спрашивают о коллекции
+              </h2>
+            </div>
+          </div>
+          <div className="mt-10 grid gap-3 lg:grid-cols-2">
+            {NEW_YEAR_FAQ.map((item) => (
+              <details
+                key={item.question}
+                className="group self-start overflow-hidden rounded-2xl border border-espresso/10 bg-(--ny-paper)"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-espresso transition-colors hover:bg-white/60">
+                  <span className="text-sm font-medium leading-snug">
+                    {item.question}
+                  </span>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    aria-hidden="true"
+                    className="shrink-0 transition-transform duration-200 group-open:rotate-180"
+                  >
+                    <path
+                      d="M3 6l5 5 5-5"
+                      stroke="currentColor"
+                      strokeWidth="1.3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </summary>
+                <p className="border-t border-espresso/8 px-5 pb-4 pt-3 text-sm leading-relaxed text-taupe">
+                  {item.answer}
+                </p>
+              </details>
+            ))}
           </div>
         </section>
         <section

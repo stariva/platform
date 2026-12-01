@@ -1,3 +1,4 @@
+import { productSlugSchema } from "@stariva/validators";
 import type { Product } from "./catalog/types";
 
 /** Merchandising only: prices, photos and descriptions always come from products.
@@ -98,6 +99,16 @@ export function pluralGiftBoxes(count: number): string {
     return "футляра";
   }
   return "футляров";
+}
+
+export function pluralCells(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return "ячейка";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return "ячейки";
+  }
+  return "ячеек";
 }
 
 export const ornaments = [
@@ -216,39 +227,9 @@ const ornamentImageFile: Partial<Record<Ornament["id"], string>> = {
 export const ornamentImage = (id: Ornament["id"]) =>
   `/images/new-year/${ornamentImageFile[id] ?? `${id}.png`}`;
 
+// «Сказочный терем» первый: у него наибольшая выгода, и конфигуратор
+// подаёт его как главный набор коллекции.
 export const ornamentSets = [
-  {
-    slug: "novogodniy-nabor-zimniy-uyut",
-    name: "Зимний уют",
-    meaning: "Пожелание домашнего тепла, заботы и хлебосольного достатка.",
-    description:
-      "Семь тёплых образов-оберегов для дома: баранка — символ круга жизни, изобилия и гостеприимства, самовар — к душевным встречам, домик и варежка — к уюту и заботе, кокошник, колокольчик и снежинка — к ладу и добрым вестям.",
-    ids: [
-      "snowflake",
-      "varezhka",
-      "bell",
-      "kokoshnik",
-      "house",
-      "samovar",
-      "bublik",
-    ],
-  },
-  {
-    slug: "novogodniy-nabor-russkaya-skazka",
-    name: "Русская сказка",
-    meaning: "Пожелание достатка, защиты семейного очага и лёгкой удачи.",
-    description:
-      "Семь образов народной сказки со смыслом: петух — символ достатка и защиты дома от невзгод, резной наличник — хранитель семейного очага и уюта, коза — знак весёлого года, плодородия и лёгкой удачи, балалайка, лошадка, матрёшка и шар — к радости и крепкой семье.",
-    ids: [
-      "shar",
-      "matryoshka",
-      "petukh",
-      "loshadka",
-      "balalaika",
-      "window",
-      "koza",
-    ],
-  },
   {
     slug: "novogodniy-nabor-skazochniy-terem",
     name: "Сказочный терем",
@@ -271,6 +252,38 @@ export const ornamentSets = [
       "bell",
       "kokoshnik",
       "varezhka",
+    ],
+  },
+  {
+    slug: "novogodniy-nabor-russkaya-skazka",
+    name: "Русская сказка",
+    meaning: "Пожелание достатка, защиты семейного очага и лёгкой удачи.",
+    description:
+      "Семь образов народной сказки со смыслом: петух — символ достатка и защиты дома от невзгод, резной наличник — хранитель семейного очага и уюта, коза — знак весёлого года, плодородия и лёгкой удачи, балалайка, лошадка, матрёшка и шар — к радости и крепкой семье.",
+    ids: [
+      "shar",
+      "matryoshka",
+      "petukh",
+      "loshadka",
+      "balalaika",
+      "window",
+      "koza",
+    ],
+  },
+  {
+    slug: "novogodniy-nabor-zimniy-uyut",
+    name: "Зимний уют",
+    meaning: "Пожелание домашнего тепла, заботы и хлебосольного достатка.",
+    description:
+      "Семь тёплых образов-оберегов для дома: баранка — символ круга жизни, изобилия и гостеприимства, самовар — к душевным встречам, домик и варежка — к уюту и заботе, кокошник, колокольчик и снежинка — к ладу и добрым вестям.",
+    ids: [
+      "snowflake",
+      "varezhka",
+      "bell",
+      "kokoshnik",
+      "house",
+      "samovar",
+      "bublik",
     ],
   },
 ] satisfies {
@@ -300,6 +313,12 @@ export function isNewYearSubcategory(
   subcategory: string,
 ): subcategory is NewYearSubcategory {
   return (NEW_YEAR_SUBCATEGORIES as readonly string[]).includes(subcategory);
+}
+
+/** Slug фигурки из `?ornament=` ссылки «Собрать набор»; мусор отбрасываем. */
+export function parseOrnamentParam(value: string | null): string | undefined {
+  const parsed = productSlugSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
 }
 
 /** Компактная карточка товара для интерактивного конфигуратора. */
@@ -532,6 +551,27 @@ export function newYearSubcategoryFor(
     return "ornament_sets";
   }
   if (LEGACY_BOX_SLUGS.includes(product.slug)) return "gift_boxes";
+}
+
+/**
+ * Готовые наборы в порядке коллекции: «Сказочный терем» первым, затем
+ * семёрки. Наборы вне статической коллекции — в конце, в исходном порядке.
+ */
+export function sortNewYearSets<TSet extends { slug: string }>(
+  sets: readonly TSet[],
+): TSet[] {
+  const rank = (slug: string) => {
+    const index = ornamentSets.findIndex((set) => set.slug === slug);
+    return index === -1 ? ornamentSets.length : index;
+  };
+  return [...sets].sort((a, b) => rank(a.slug) - rank(b.slug));
+}
+
+/** В составе набора есть коза — символ 2027 года. */
+export function newYearSetHasKoza(slug: string): boolean {
+  return (
+    ornamentSets.find((set) => set.slug === slug)?.ids.includes("koza") ?? false
+  );
 }
 
 export interface NewYearProductGroups {

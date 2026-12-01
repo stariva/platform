@@ -1,4 +1,5 @@
 import type { Product } from "@/lib/catalog/types";
+import { newYearSubcategoryFor } from "@/lib/new-year";
 
 const MAX_DESCRIPTION = 160;
 
@@ -11,9 +12,11 @@ export function productMetaDescription(product: Product): string {
   const custom = product.seoDescription?.trim();
   if (custom) return custom;
 
-  // Набор покупатель плетёт сам — «ручная работа» обещала бы готовое изделие
-  const tail =
-    product.subcategory === "kits"
+  // Набор покупатель плетёт сам — «ручная работа» обещала бы готовое изделие.
+  // Новогодние фигурки печатаются, а не плетутся — не обещаем ручную работу.
+  const tail = newYearSubcategoryFor(product)
+    ? "Небьющиеся, печатаем за 2–4 дня, доставка по России."
+    : product.subcategory === "kits"
       ? "Доставка по России."
       : "Ручная работа, доставка по России.";
   const text = `${product.shortDescription} ${tail}`;
