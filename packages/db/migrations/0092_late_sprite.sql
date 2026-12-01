@@ -1,0 +1,1 @@
+ALTER TABLE "metrika_offline_uploads" ADD COLUMN "browser_hit_id" text;
