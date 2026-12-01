@@ -21,6 +21,7 @@ import {
   ornamentSlug,
   ornaments,
   parseOrnamentParam,
+  parseOrnamentsParam,
   pluralGiftBoxes,
   sharedNewYearOrnamentSpecs,
 } from "./new-year";
@@ -370,4 +371,19 @@ test("parseOrnamentParam accepts catalog slugs and drops anything else", () => {
   assert.equal(parseOrnamentParam("Koza"), undefined);
   assert.equal(parseOrnamentParam("a".repeat(200)), "a".repeat(200));
   assert.equal(parseOrnamentParam("a".repeat(201)), undefined);
+});
+
+test("parseOrnamentsParam validates comma-separated slugs with zod", () => {
+  const first = ornamentSlug(ornaments[0].id);
+  const second = ornamentSlug(ornaments[1].id);
+  assert.deepEqual(parseOrnamentsParam(`${first},${second}`), [first, second]);
+  assert.deepEqual(parseOrnamentsParam(` ${first} , ${second} `), [
+    first,
+    second,
+  ]);
+  assert.deepEqual(parseOrnamentsParam(null), []);
+  assert.deepEqual(parseOrnamentsParam(""), []);
+  assert.deepEqual(parseOrnamentsParam(`${first},<script>`), []);
+  assert.deepEqual(parseOrnamentsParam("Koza"), []);
+  assert.deepEqual(parseOrnamentsParam(Array(33).fill(first).join(",")), []);
 });

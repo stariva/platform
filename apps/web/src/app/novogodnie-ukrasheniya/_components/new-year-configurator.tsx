@@ -40,6 +40,7 @@ import {
   ornamentSets,
   ornamentSlug,
   parseOrnamentParam,
+  parseOrnamentsParam,
   pluralCells,
   pluralFigurines,
   pluralGiftBoxes,
@@ -836,26 +837,47 @@ export function NewYearConfigurator({
 
   // Ссылка «Собрать набор с этой фигуркой» с карточки товара:
   // /novogodnie-ukrasheniya?ornament=<slug>#configurator
+  // Персональная подборка из игры «Оберег на 2027 год» передаёт сразу
+  // несколько фигурок: ?ornaments=<slug>,<slug>,...
   const preselectApplied = useRef(false);
   useEffect(() => {
     if (preselectApplied.current) return;
     preselectApplied.current = true;
-    const slug = parseOrnamentParam(
-      new URLSearchParams(window.location.search).get("ornament"),
-    );
-    if (!slug) return;
-    const product = ornaments.find(
-      (item) => item.slug === slug && purchasable(item),
-    );
-    if (!product) return;
+    const params = new URLSearchParams(window.location.search);
+    const singleSlug = parseOrnamentParam(params.get("ornament"));
+    const slugs = [
+      ...parseOrnamentsParam(params.get("ornaments")),
+      ...(singleSlug ? [singleSlug] : []),
+    ];
+    if (slugs.length === 0) return;
+    const additions = new Map<string, number>();
+    for (const slug of slugs) {
+      const product = ornaments.find(
+        (item) => item.slug === slug && purchasable(item),
+      );
+      if (product) {
+        additions.set(product.slug, (additions.get(product.slug) ?? 0) + 1);
+      }
+    }
+    if (additions.size === 0) return;
     setMode("custom");
-    setSelectedQuantities((current) => ({
-      ...current,
-      [product.slug]: (current[product.slug] ?? 0) + 1,
-    }));
+    setSelectedQuantities((current) => {
+      const next = { ...current };
+      for (const [slug, count] of additions) {
+        next[slug] = (next[slug] ?? 0) + count;
+      }
+      return next;
+    });
+    const count = [...additions.values()].reduce((sum, item) => sum + item, 0);
+    const firstSlug = [...additions.keys()][0];
+    const firstProduct = ornaments.find((item) => item.slug === firstSlug);
+    const firstName = firstProduct ? newYearDisplayName(firstProduct) : "";
     setSelectionAnnouncement(({ version }) => ({
       version: version + 1,
-      text: `«${newYearDisplayName(product)}» — в вашем наборе, количество: 1`,
+      text:
+        count > 1
+          ? `Персональная подборка в вашем наборе — ${count} ${pluralFigurines(count)}`
+          : `«${firstName}» — в вашем наборе, количество: 1`,
     }));
   }, [ornaments]);
 
