@@ -55,6 +55,12 @@ interface BirthDate {
 const CALCULATING_MS = 1400;
 const STORAGE_KEY = "stariva:obereg-2027-result";
 const digitOnly = (value: string) => value.replace(/\D/g, "");
+/**
+ * -metrika-nokeys — класс Яндекса: Вебвизор не записывает ввод в этих полях,
+ * поэтому обещание «дата никуда не отправляется» остаётся честным.
+ */
+const DATE_INPUT_CLASS =
+  "h-14 w-full rounded-2xl border border-espresso/15 bg-parchment text-center font-serif text-2xl text-espresso outline-none transition-colors placeholder:text-espresso/25 focus:border-(--ny-accent) focus:ring-2 focus:ring-(--ny-accent)/20 -metrika-nokeys";
 
 function ornamentMeta(id: Ornament["id"]) {
   return ornaments.find((item) => item.id === id);
@@ -296,7 +302,7 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
     if (!resultNumber || !reading) return;
     const url = new URL(window.location.href);
     url.searchParams.set("god", String(resultNumber));
-    const text = `Мой оберег на ${OBEREG_YEAR} год — число ${resultNumber}, «${reading.title}». А какой оберег у тебя?`;
+    const text = `Мой оберег на ${OBEREG_YEAR} год — число ${resultNumber}, «${reading.title}». А какой оберег у тебя? Подбери свой по дате рождения.`;
     reachGoal("obereg_share", { number: resultNumber });
     if (navigator.share) {
       try {
@@ -364,7 +370,7 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
                     aria-label="День рождения"
                     value={date.day}
                     onChange={update("day", 2, () => monthRef.current?.focus())}
-                    className="h-14 w-full rounded-2xl border border-espresso/15 bg-parchment text-center font-serif text-2xl text-espresso outline-none transition-colors placeholder:text-espresso/25 focus:border-(--ny-accent) focus:ring-2 focus:ring-(--ny-accent)/20"
+                    className={DATE_INPUT_CLASS}
                   />
                 </label>
                 <label className="flex-1">
@@ -382,7 +388,7 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
                     onChange={update("month", 2, () =>
                       yearRef.current?.focus(),
                     )}
-                    className="h-14 w-full rounded-2xl border border-espresso/15 bg-parchment text-center font-serif text-2xl text-espresso outline-none transition-colors placeholder:text-espresso/25 focus:border-(--ny-accent) focus:ring-2 focus:ring-(--ny-accent)/20"
+                    className={DATE_INPUT_CLASS}
                   />
                 </label>
                 <label className="flex-[1.4]">
@@ -400,7 +406,7 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
                     onKeyDown={(event) => {
                       if (event.key === "Enter") calculate();
                     }}
-                    className="h-14 w-full rounded-2xl border border-espresso/15 bg-parchment text-center font-serif text-2xl text-espresso outline-none transition-colors placeholder:text-espresso/25 focus:border-(--ny-accent) focus:ring-2 focus:ring-(--ny-accent)/20"
+                    className={DATE_INPUT_CLASS}
                   />
                 </label>
               </div>
@@ -415,12 +421,11 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
                 size="lg"
                 className="mt-6 min-h-13 w-full rounded-2xl bg-(--ny-accent) text-base text-white transition-colors hover:bg-(--ny-deep)"
               >
-                Узнать свой оберег
+                Подобрать мой оберег
               </Button>
               <p className="mt-4 text-center text-[13px] leading-snug text-taupe">
-                Игра по мотивам нумерологии — лёгкий способ выбрать украшения со
-                смыслом. Дата никуда не отправляется: расчёт происходит в вашем
-                браузере.
+                Это просто игра с числами. Дата никуда не отправляется: расчёт
+                происходит прямо в вашем браузере.
               </p>
             </>
           ) : (
@@ -445,21 +450,26 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
       )}
 
       {phase === "result" && reading && (
-        <div ref={resultRef} className="scroll-mt-24">
+        // id="game" — тот же якорь, что у формы: ссылка «Сыграть» из блока
+        // «Как работает подбор» ведёт сюда и при показанном результате.
+        <div ref={resultRef} id="game" className="scroll-mt-24">
           {sharedView && (
             <div className="mx-auto mb-6 max-w-xl rounded-2xl border border-(--ny-accent)/20 bg-white/90 p-4 text-center text-sm leading-snug text-espresso shadow-sm">
-              Это чужая подборка — число {resultNumber}.{" "}
+              Это подборка для числа {resultNumber} — её собрали для другого
+              человека.{" "}
               <button
                 type="button"
                 onClick={reset}
                 className="font-medium text-(--ny-accent) underline underline-offset-4 decoration-(--ny-accent)/30 hover:decoration-(--ny-accent)"
               >
-                Рассчитайте свою
+                Подобрать свой оберег
               </button>
             </div>
           )}
           <div className="mx-auto max-w-3xl text-center">
-            <p className="ny-eyebrow">Ваше число {OBEREG_YEAR} года</p>
+            <p className="ny-eyebrow">
+              {sharedView ? "Число" : "Ваше число"} {OBEREG_YEAR} года
+            </p>
             <div className="animate-in fade-in zoom-in-90 duration-500 fill-mode-backwards motion-reduce:animate-none">
               <span className="ob-result-number font-serif text-(--ny-accent)">
                 {resultNumber}
@@ -473,9 +483,12 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
             </p>
             {lifePath && (
               <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-taupe">
-                Число жизненного пути — {lifePath.base}:{" "}
-                {lifePathEssences[lifePath.base]}.{" "}
-                {lifePath.master ? masterNumberNotes[lifePath.master] : ""}
+                А если сложить всю дату рождения целиком, выйдет ещё одно число
+                — {lifePath.master ?? lifePath.base}. В нашей игре оно{" "}
+                {lifePath.master
+                  ? masterNumberNotes[lifePath.master]
+                  : lifePathEssences[lifePath.base]}
+                .
               </p>
             )}
           </div>
@@ -523,26 +536,26 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
           <div className="mx-auto mt-10 max-w-xl rounded-3xl border border-espresso/8 bg-white/90 p-6 text-center shadow-[0_24px_60px_-32px_rgba(127,45,38,0.35)] sm:p-8">
             {isCompleteSet ? (
               <p className="text-sm leading-relaxed text-taupe">
-                Семь фигурок вашей подборки{" "}
+                Семь фигурок {sharedView ? "этого набора" : "вашей подборки"}
                 {picksTotal !== undefined && (
                   <>
+                    {" "}
                     —{" "}
                     <span className="font-medium text-espresso">
                       {formatPrice(picksTotal)}
-                    </span>{" "}
-                    —{" "}
+                    </span>
                   </>
                 )}
-                ровно заполняют подарочный футляр-шкатулку: ни одной пустой
-                ячейки.
+                . Они ровно входят в подарочный футляр-шкатулку, без пустых
+                ячеек. Футляр добавляется по желанию на следующем шаге.
               </p>
             ) : (
               <p className="text-sm leading-relaxed text-taupe">
-                Сейчас доступно {pickIds.length}{" "}
+                Сейчас в продаже {pickIds.length}{" "}
                 {pluralFigurines(pickIds.length)} из{" "}
-                {MIN_NEW_YEAR_ORNAMENT_QUANTITY}: для заказа нужно не меньше{" "}
-                {MIN_NEW_YEAR_ORNAMENT_QUANTITY} фигурок — дополните набор в
-                конфигураторе.
+                {MIN_NEW_YEAR_ORNAMENT_QUANTITY}. Для заказа нужно не меньше{" "}
+                {MIN_NEW_YEAR_ORNAMENT_QUANTITY} — недостающие легко добавить на
+                следующем шаге.
               </p>
             )}
             <Button
@@ -559,8 +572,10 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
                 }
               >
                 {isCompleteSet
-                  ? "Собрать мой набор"
-                  : "Дополнить набор в конфигураторе"}
+                  ? sharedView
+                    ? "Собрать такой же набор"
+                    : "Собрать мой набор"
+                  : "Дополнить набор"}
               </Link>
             </Button>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
@@ -588,18 +603,18 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
                 onClick={reset}
                 className="min-h-12 flex-1 rounded-2xl border-espresso/15"
               >
-                Рассчитать заново
+                Подобрать заново
               </Button>
             </div>
             <p className="mt-4 text-[13px] leading-snug text-taupe">
-              Не откликается?{" "}
+              Подборка не по душе?{" "}
               <Link
                 href={`${NEW_YEAR_PATH}#configurator`}
                 className="text-espresso underline underline-offset-4 decoration-espresso/25 transition-colors hover:text-(--ny-accent)"
               >
-                Соберите набор сами
+                Соберите свой набор
               </Link>{" "}
-              — в коллекции 16 образов со смыслом.
+              — в коллекции 16 образов с народными узорами.
             </p>
           </div>
         </div>

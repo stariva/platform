@@ -3,7 +3,9 @@ import { ornaments } from "./new-year";
 import {
   birthDateSchema,
   isValidBirthDate,
+  lifePathEssences,
   lifePathNumber,
+  masterNumberNotes,
   OBEREG_YEAR,
   oberegPickIds,
   parseOberegNumberParam,
@@ -115,6 +117,39 @@ test("birthDateSchema validates user input with zod", () => {
   expect(invalid.success).toBe(false);
   if (!invalid.success) {
     expect(invalid.error.issues[0]?.message).toContain("не существует");
+  }
+  // Год вне диапазона — не «не существует», а подсказка с границами
+  for (const year of ["1899", String(new Date().getFullYear() + 1)]) {
+    const outOfRange = birthDateSchema.safeParse({
+      day: "15",
+      month: "03",
+      year,
+    });
+    expect(outOfRange.success).toBe(false);
+    if (!outOfRange.success) {
+      expect(outOfRange.error.issues[0]?.message).toContain("год рождения");
+    }
+  }
+});
+
+test("readings speak plainly: no esoteric terms, no promises to the reader", () => {
+  // Редакционное правило страницы: нумерология подаётся как игра,
+  // числа — как настроение года, а не предсказание.
+  const banned =
+    /нумеролог|пифагор|мастер-числ|судьб|карм|энерг|вибрац|предскаж|сулит|жд[её]т вас/i;
+  for (const reading of personalYearReadings) {
+    for (const field of [reading.title, reading.text, reading.wish]) {
+      expect(field).not.toMatch(banned);
+    }
+    // Длина — как у прежних карточек: тексты не разъезжают по сетке
+    expect(reading.text.length).toBeLessThan(170);
+    expect(reading.wish.length).toBeLessThan(90);
+  }
+  for (const note of [
+    ...Object.values(lifePathEssences),
+    ...Object.values(masterNumberNotes),
+  ]) {
+    expect(note).not.toMatch(banned);
   }
 });
 

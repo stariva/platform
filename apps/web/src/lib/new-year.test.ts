@@ -352,7 +352,7 @@ test("every ornament and set provides a symbolic meaning and detail decoding", (
   );
   assert.equal(
     ornamentMeaningForSlug(ornamentSlug("koza")),
-    "Знак весёлого года, плодородия и лёгкой удачи.",
+    "Знак весёлого, щедрого года и лёгкой удачи.",
   );
   assert.equal(ornamentMeaningForSlug("unknown-ornament"), undefined);
 
