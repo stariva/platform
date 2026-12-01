@@ -113,6 +113,8 @@ export function TreeGame({ data }: { data: TreeOrnamentMap }) {
 
   const suppressClick = useRef(false);
   const hydratedRef = useRef(false);
+  // Чужая ёлка, взятая в редактирование: черновик вкладки не трогаем до первой правки.
+  const adoptedRef = useRef<TreePlacement[] | null>(null);
 
   // Восстанавливаем наряд вкладки. Ссылка, совпадающая с черновиком вкладки, —
   // собственная ёлка после перезагрузки, а не чужая открытка.
@@ -131,6 +133,8 @@ export function TreeGame({ data }: { data: TreeOrnamentMap }) {
   // Своя композиция живёт в адресной строке: ссылка всегда готова к отправке.
   useEffect(() => {
     if (sharedView || phase === "intro") return;
+    if (adoptedRef.current === placements) return;
+    adoptedRef.current = null;
     const url = new URL(window.location.href);
     const serialized = serializeTreeParam(placements);
     if (serialized) {
@@ -655,6 +659,7 @@ export function TreeGame({ data }: { data: TreeOrnamentMap }) {
                   type="button"
                   variant="outline"
                   onClick={() => {
+                    if (sharedView) adoptedRef.current = placements;
                     setSharedView(false);
                     setPhase("playing");
                   }}
