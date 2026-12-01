@@ -1,0 +1,1 @@
+ALTER TABLE "metrika_offline_uploads" ADD COLUMN "status" text;

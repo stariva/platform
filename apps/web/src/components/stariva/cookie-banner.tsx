@@ -10,6 +10,7 @@ import {
   hasAnalyticsConsent,
   openCookieSettings,
   setCookieChoice,
+  syncOptOutCookie,
 } from "@/lib/cookie-consent";
 
 /** Метрика (_ym*), пиксель VK (tmr_*) и PostHog (ph_*, __ph_*). */
@@ -45,7 +46,9 @@ export function CookieBanner() {
   const bannerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (getCookieChoice() === null) setOpen(true);
+    const choice = getCookieChoice();
+    if (choice === null) setOpen(true);
+    syncOptOutCookie(choice);
     const onSettings = () => setOpen(true);
     window.addEventListener(COOKIE_SETTINGS_EVENT, onSettings);
     return () => window.removeEventListener(COOKIE_SETTINGS_EVENT, onSettings);
