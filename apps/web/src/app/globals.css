@@ -166,6 +166,160 @@
   }
 }
 
+/* ── Игра «Наряди свою ёлку» ─────────────────────────────────────────────
+   Ночная лесная сцена: снег, гирлянда, качание ветвей и маятник игрушки. */
+.tg-root {
+  background:
+    radial-gradient(ellipse 70% 40% at 50% 0%, rgba(60, 96, 74, 0.35), transparent 70%),
+    linear-gradient(180deg, #16281e 0%, #0e1c14 55%, #0a140e 100%);
+}
+@keyframes tg-snow-fall {
+  0% {
+    top: -3%;
+    transform: translateX(0);
+  }
+  100% {
+    top: 103%;
+    transform: translateX(var(--tg-drift, 8px));
+  }
+}
+.tg-snowflake {
+  position: absolute;
+  top: -2%;
+  border-radius: 9999px;
+  background: #f3ede2;
+  animation: tg-snow-fall linear infinite;
+  will-change: transform;
+}
+.tg-light {
+  opacity: 0.12;
+  transition: opacity 0.6s ease;
+}
+.tg-light-on {
+  opacity: 1;
+  animation: tg-light-pulse 2.8s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px rgba(255, 196, 110, 0.9));
+}
+@keyframes tg-light-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.tg-tier {
+  transition: filter 0.8s ease;
+}
+.tg-tier-dark {
+  filter: brightness(0.45) saturate(0.8);
+}
+@keyframes tg-tier-swaying {
+  0% {
+    transform: rotate(0deg);
+  }
+  18% {
+    transform: rotate(1.7deg);
+  }
+  42% {
+    transform: rotate(-1.2deg);
+  }
+  66% {
+    transform: rotate(0.6deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+.tg-tier-sway {
+  animation: tg-tier-swaying 1.05s cubic-bezier(0.37, 0, 0.63, 1);
+}
+/* Точки подвеса: видны только в режиме выбора места. */
+.tg-slot {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  pointer-events: none;
+  cursor: pointer;
+}
+.tg-slot-active {
+  pointer-events: auto;
+  background: radial-gradient(circle, rgba(255, 196, 110, 0.85) 0%, rgba(255, 196, 110, 0.25) 42%, transparent 70%);
+  animation: tg-slot-pulse 1.6s ease-in-out infinite;
+}
+@keyframes tg-slot-pulse {
+  0%,
+  100% {
+    transform: scale(0.82);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+.tg-hung {
+  transform-origin: 50% -6px;
+  animation: tg-idle-sway 5.4s ease-in-out infinite alternate;
+}
+@keyframes tg-idle-sway {
+  0% {
+    transform: rotate(-1.1deg);
+  }
+  100% {
+    transform: rotate(1.1deg);
+  }
+}
+/* Маятник после подвешивания: сильный первый взмах и затухание. */
+@keyframes tg-hang-swing {
+  0% {
+    transform: rotate(0deg);
+  }
+  12% {
+    transform: rotate(11deg);
+  }
+  30% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(4.5deg);
+  }
+  70% {
+    transform: rotate(-2.4deg);
+  }
+  88% {
+    transform: rotate(1deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+.tg-hung-swing {
+  animation: tg-hang-swing 2.3s cubic-bezier(0.37, 0, 0.63, 1);
+}
+.tg-tray {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(217, 201, 168, 0.35) transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tg-snowflake,
+  .tg-light-on,
+  .tg-slot-active,
+  .tg-hung,
+  .tg-hung-swing,
+  .tg-tier-sway {
+    animation: none;
+  }
+  .tg-light-on {
+    opacity: 0.9;
+  }
+}
+
 :root {
   /* ── Stariva · Luxury Monochrome palette ─────────────────────────
      Inspired by The Row / Loro Piana / Jil Sander.

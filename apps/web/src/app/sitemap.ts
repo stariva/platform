@@ -7,6 +7,7 @@ import { NEW_YEAR_PATH } from "@/lib/new-year";
 import { OBEREG_PATH } from "@/lib/obereg";
 import { productHref } from "@/lib/products";
 import { SITE_URL as BASE_URL } from "@/lib/site-url";
+import { TREE_GAME_PATH } from "@/lib/tree-dressing";
 import { fetchPublishedWorkshops } from "@/lib/workshops/workshops-db";
 import { absoluteImageUrl } from "@/lib/workshops-data";
 import { GNOMES_PATH } from "./gnomy/_data";
@@ -25,6 +26,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: `${BASE_URL}${OBEREG_PATH}`,
+      changeFrequency: "weekly",
+      priority: 0.85,
+    },
+    {
+      url: `${BASE_URL}${TREE_GAME_PATH}`,
       changeFrequency: "weekly",
       priority: 0.85,
     },

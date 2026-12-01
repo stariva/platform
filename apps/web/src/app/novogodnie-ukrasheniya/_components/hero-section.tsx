@@ -9,6 +9,7 @@ import {
   isOrderDeadlinePassed,
   ORDER_DEADLINE_LABEL,
 } from "@/lib/order-deadline";
+import { TREE_GAME_PATH } from "@/lib/tree-dressing";
 import { NewYearHeroMedia } from "./new-year-hero-media";
 
 export function HeroSection({
@@ -107,13 +108,22 @@ export function HeroSection({
               >
                 Подобрать оберег {OBEREG_YEAR} года по дате рождения →
               </TrackedLink>
+              <TrackedLink
+                href={TREE_GAME_PATH}
+                goal="newyear_to_tree_game"
+                beforeLeave
+                className="inline-flex min-h-11 items-center text-sm font-medium text-(--ny-accent) underline underline-offset-4 decoration-(--ny-accent)/30 hover:decoration-(--ny-accent)"
+              >
+                Нарядить виртуальную ёлку со смыслом →
+              </TrackedLink>
             </div>
           </div>
           <div className="order-3 flex flex-col items-start">
             <p className="mt-5 max-w-md text-base leading-relaxed text-taupe xl:text-lg">
-              Готовые наборы ёлочных украшений с народными орнаментами. Выберите
-              близкий сердцу состав, добавьте подарочный футляр-шкатулку — и
-              тёплый семейный подарок собран.
+              Готовые наборы ёлочных украшений с народными орнаментами:
+              красно-молочная «Русская сказка» и сине-белый «Зимний лес».
+              Выберите близкий сердцу состав, добавьте подарочный
+              футляр-шкатулку — и тёплый семейный подарок собран.
             </p>
             <figure className="mt-5 flex max-w-md items-center gap-3 rounded-2xl border border-espresso/10 bg-(--ny-paper) p-2.5 pr-4">
               <span className="relative size-24 shrink-0 overflow-hidden rounded-xl sm:size-28">
