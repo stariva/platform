@@ -248,8 +248,14 @@ const INCOMPLETE_DATE_ERROR =
   "Введите дату рождения полностью — день, месяц и год";
 const INVALID_DATE_ERROR =
   "Такой даты не существует — проверьте день, месяц и год";
-/** Для года вне диапазона «такой даты не существует» звучит неверно — подсказываем границы. */
-const BIRTH_YEAR_ERROR = `Укажите год рождения от ${MIN_BIRTH_YEAR} до ${new Date().getFullYear()}`;
+/**
+ * Для года вне диапазона «такой даты не существует» звучит неверно —
+ * подсказываем границы; для несуществующего дня отличаем от опечатки в месяце.
+ */
+const INVALID_CALENDAR_DATE_ERROR =
+  "Такой даты в календаре нет — проверьте день и месяц";
+const invalidBirthYearError = () =>
+  `Укажите год рождения от ${MIN_BIRTH_YEAR} до ${new Date().getFullYear()}`;
 
 /** Схема валидации даты рождения из формы игры. */
 export const birthDateSchema = z
@@ -275,11 +281,14 @@ export const birthDateSchema = z
     month: Number.parseInt(month, 10),
     year: Number.parseInt(year, 10),
   }))
-  .refine(({ year }) => isBirthYearAllowed(year), {
-    message: BIRTH_YEAR_ERROR,
-  })
-  .refine(({ day, month, year }) => isValidBirthDate(day, month, year), {
-    message: INVALID_DATE_ERROR,
+  .superRefine(({ day, month, year }, ctx) => {
+    if (!isBirthYearAllowed(year)) {
+      ctx.addIssue({ code: "custom", message: invalidBirthYearError() });
+      return;
+    }
+    if (!isValidBirthDate(day, month, year)) {
+      ctx.addIssue({ code: "custom", message: INVALID_CALENDAR_DATE_ERROR });
+    }
   });
 
 const storedOberegResultSchema = z.object({

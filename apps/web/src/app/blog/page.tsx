@@ -51,7 +51,7 @@ export default function BlogPage() {
           image: absoluteImageUrl(BASE_URL, post.coverImage),
         }))}
       />
-      <main className="pt-24 lg:pt-32 pb-20">
+      <main id="main-content" tabIndex={-1} className="pt-24 lg:pt-32 pb-20">
         {/* Hero Section */}
         <section className="max-w-[1400px] mx-auto px-6 lg:px-10 mb-16 lg:mb-24">
           <div className="text-center mb-12">

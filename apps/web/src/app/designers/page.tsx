@@ -54,14 +54,16 @@ export default function DesignersPage() {
         items={faq.map((item) => ({ question: item.q, answer: item.a }))}
       />
 
-      <DesignersHero />
-      <DesignersTerms />
-      <DesignersAssortment />
-      <DesignersChecklist />
-      <DesignersProcess />
-      <DesignerBrief />
-      <DesignersFaq />
-      <DesignersContact />
+      <main id="main-content" tabIndex={-1}>
+        <DesignersHero />
+        <DesignersTerms />
+        <DesignersAssortment />
+        <DesignersChecklist />
+        <DesignersProcess />
+        <DesignerBrief />
+        <DesignersFaq />
+        <DesignersContact />
+      </main>
 
       <Footer />
     </div>

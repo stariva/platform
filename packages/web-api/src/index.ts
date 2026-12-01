@@ -1,6 +1,7 @@
 export * from "./contract";
 export { type WebErrorCode, webErrorStatus, webErrorStatusMap } from "./errors";
 export {
+  type AccountServices,
   type CheckoutRejection,
   type CheckoutServices,
   type CustomOrderServices,
@@ -10,6 +11,7 @@ export {
   type WebORPCContext,
   type WebServices,
   type WorkshopFileServices,
+  type WorkshopPurchaseServices,
   type WorkshopReviewNotice,
 } from "./orpc";
 export { type WebRouter, webRouter } from "./router";

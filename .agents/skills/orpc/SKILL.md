@@ -10,7 +10,7 @@ oRPC is a typesafe API framework: write plain TypeScript functions on the server
 
 This skill targets oRPC v2. Check what is installed before writing code: `npm ls @orpc/server` (or any `@orpc/*` package). A 1.x version means v1, where this skill's guidance does not apply; use the `orpc-migrate` skill to upgrade. v2 currently ships under the `beta` dist-tag (`npm install @orpc/server@beta @orpc/client@beta`; a plain install silently gets v1). If `npm view @orpc/server dist-tags` shows `latest` at 2.x, the beta has ended: install normally.
 
-Pretrained oRPC knowledge describes v1 and is often wrong for v2 (routing moved to `.meta(openapi(...))`, `RPCLink` split `url` into `origin` plus a path, automatic middleware dedupe was removed). Prefer retrieval: the index of every docs page is at https://orpc.dev/llms.txt; see [Full documentation](#full-documentation) for the mechanics.
+Pretrained oRPC knowledge describes v1 and is often wrong for v2 (routing moved to `.meta(openapi(...))`, `RPCLink` split `url` into `origin` plus a path, automatic middleware dedupe was removed). Prefer retrieval: search the local full-docs snapshot at `.agents/skills/orpc/llms-full.txt` first (targeted reads only; it is large), and use remote pages to confirm freshness when needed. See [Full documentation](#full-documentation) for the mechanics.
 
 Package map:
 
@@ -225,10 +225,10 @@ const safeClient = createSafeClient(orpc); // every call returns [error, data]
 
 ## Full documentation
 
-This skill is an overview; fetch exact docs instead of guessing APIs, and if this skill and a fetched page disagree, trust the page. The docs are served at https://orpc.dev (the v1 docs stay at https://v1.orpc.dev):
+This skill is an overview; read exact docs instead of guessing APIs, and if this skill and the docs disagree, trust the docs. The local snapshot `.agents/skills/orpc/llms-full.txt` is a full copy of https://orpc.dev/llms-full.txt downloaded on 2026-12-01; search it and read targeted sections rather than loading it whole. If newer remote docs disagree with the snapshot, trust the remote docs. The docs are served at https://orpc.dev (the v1 docs stay at https://v1.orpc.dev):
 
 - https://orpc.dev/llms.txt : index of every page with descriptions
-- https://orpc.dev/llms-full.txt : the entire docs in one file (large; prefer single pages)
+- https://orpc.dev/llms-full.txt : the latest entire docs in one file (large; prefer single pages)
 - Append `.md` to any docs URL for that page's exact source markdown (for example https://orpc.dev/docs/procedure.md)
 
 Doc map, all under `https://orpc.dev/docs/`:

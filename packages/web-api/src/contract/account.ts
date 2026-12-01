@@ -47,6 +47,18 @@ export const ReviewPhotoInvalidError = error("REVIEW_PHOTO_INVALID", {
   message: "Одно из фото не открылось. Выберите снимок в формате JPG или PNG",
 });
 
+/** Better Auth отказался задать первый пароль; причина — в тексте ошибки. */
+export const PasswordSetFailedError = error("PASSWORD_SET_FAILED", {
+  message: "Не удалось задать пароль. Попробуйте ещё раз.",
+});
+
+export const setPasswordInputSchema = z.object({
+  newPassword: z
+    .string()
+    .min(8, "Пароль должен быть не короче 8 символов")
+    .max(128),
+});
+
 const workshopSlug = z.string().min(1).max(200);
 
 export const MAX_REVIEW_PHOTOS = 3;
@@ -180,6 +192,11 @@ export const appReleaseSchema = z.object({
 export type AppRelease = z.infer<typeof appReleaseSchema>;
 
 export const accountContract = {
+  /** Первый пароль аккаунта, в который входили только по коду или ссылке. */
+  setPassword: oc
+    .errors({ [PasswordSetFailedError.code]: PasswordSetFailedError })
+    .input(setPasswordInputSchema)
+    .output(type<void>()),
   /** Опубликованные видеокурсы для мобильной витрины; доступно без входа. */
   catalogCourses: oc.output(z.array(catalogCourseSchema)),
   /** Вошёл ли посетитель и купил ли он мастер-класс. */

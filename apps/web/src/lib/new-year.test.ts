@@ -140,10 +140,12 @@ test("ornament fallback art uses files that exist for every collection item", ()
       ornament.id,
     );
   }
-  assert.equal(ornamentImage("house"), "/images/new-year/house.svg");
-  assert.equal(ornamentImage("samovar"), "/images/new-year/samovar.svg");
-  assert.equal(ornamentImage("matryoshka"), "/images/new-year/ornament.svg");
-  assert.equal(ornamentImage("loshadka"), "/images/new-year/ornament.svg");
+  for (const ornament of ornaments) {
+    assert.equal(
+      ornamentImage(ornament.id),
+      `/images/new-year/${ornament.id}.png`,
+    );
+  }
 });
 
 test("new year set merchandising resolves composition and honest separate-price savings", () => {

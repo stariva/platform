@@ -373,7 +373,7 @@ export function GET(request: NextRequest) {
   <a class="btn btn-ghost" href="${BASE_URL}/resort">На сайт</a>
 </nav>
 
-<main class="page">
+<main id="main-content" tabIndex={-1} class="page">
 
   <header class="cover">
     <div class="cover-decoration" aria-hidden="true">

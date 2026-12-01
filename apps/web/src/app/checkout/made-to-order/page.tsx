@@ -131,7 +131,11 @@ export default function MadeToOrderCheckoutPage() {
     return (
       <>
         <Header variant="solid" />
-        <main className="pt-32 pb-24 px-5 max-w-2xl mx-auto text-center">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="pt-32 pb-24 px-5 max-w-2xl mx-auto text-center"
+        >
           <Spinner className="mx-auto" />
         </main>
         <Footer />
@@ -143,7 +147,11 @@ export default function MadeToOrderCheckoutPage() {
     return (
       <>
         <Header variant="solid" />
-        <main className="pt-32 pb-24 px-5 max-w-2xl mx-auto text-center">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="pt-32 pb-24 px-5 max-w-2xl mx-auto text-center"
+        >
           <h1 className="font-serif text-3xl text-espresso mb-4">
             В заказе пока пусто
           </h1>
@@ -234,7 +242,11 @@ export default function MadeToOrderCheckoutPage() {
   return (
     <>
       <Header variant="solid" />
-      <main className="pt-28 lg:pt-36 pb-24 px-5">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="pt-28 lg:pt-36 pb-24 px-5"
+      >
         <div className="max-w-3xl mx-auto">
           <h1 className="font-serif text-3xl lg:text-4xl text-espresso mb-8">
             Заявка на изделия под заказ

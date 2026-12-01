@@ -1,10 +1,12 @@
 import type { ClientContext, RouterContractClient } from "@orpc/contract";
 import { accountContract } from "./account";
 import { adminContract } from "./admin";
+import { cartContract } from "./cart";
 import { checkoutContract } from "./checkout";
 import { formsContract } from "./forms";
 import { jobsContract } from "./jobs";
 import { ordersContract } from "./orders";
+import { workshopsContract } from "./workshops";
 
 export {
   type AppRelease,
@@ -22,8 +24,10 @@ export {
   type MaterialUrlResult,
   type MobileCourse,
   type MobileCourses,
+  PasswordSetFailedError,
   ReviewPhotoInvalidError,
   ReviewUnavailableError,
+  setPasswordInputSchema,
   VideoNotUploadedError,
   VideoRateLimitedError,
   type WorkshopReview,
@@ -37,6 +41,7 @@ export {
   type OzonStockPullResult,
   type OzonStockPushResult,
 } from "./admin";
+export { CatalogUnavailableError } from "./cart";
 export {
   CheckoutCheckFailedError,
   type CheckoutQuote,
@@ -113,6 +118,40 @@ export {
   PaymentOverdueError,
   PaymentsUnavailableError,
 } from "./orders";
+export type {
+  CartEventInput,
+  CartValidateInput,
+  CartValidationLine,
+  CheckoutLeadInput,
+} from "./tracking";
+export {
+  cartEventInputSchema,
+  cartValidateInputSchema,
+  cartValidationLineSchema,
+  cartValidationResponseSchema,
+  checkoutLeadInputSchema,
+} from "./tracking";
+export type {
+  ActivateBoostyInput,
+  CreateWorkshopPaymentInput,
+  RedeemWorkshopInput,
+} from "./workshops";
+export {
+  activateBoostyInputSchema,
+  BoostyActivationRateLimitedError,
+  BoostyActivationUnavailableError,
+  BoostyUnavailableError,
+  BundleNotFoundError,
+  createWorkshopPaymentInputSchema,
+  redeemWorkshopInputSchema,
+  WorkshopAlreadyOwnedError,
+  WorkshopCodeInvalidError,
+  WorkshopCodeNotFoundError,
+  WorkshopCodeRateLimitedError,
+  WorkshopCodeUsedError,
+  WorkshopNotFoundError,
+  WorkshopUnavailableError,
+} from "./workshops";
 
 /**
  * Контракт API витрины (stariva.ru). Только схемы и ошибки, без реализации:
@@ -123,8 +162,10 @@ export const webContract = {
   jobs: jobsContract,
   admin: adminContract,
   account: accountContract,
+  cart: cartContract,
   forms: formsContract,
   orders: ordersContract,
+  workshops: workshopsContract,
   checkout: checkoutContract,
 };
 

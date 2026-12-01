@@ -78,7 +78,7 @@ export default async function ElkaMakrameKomboPage() {
       <FAQJsonLd items={faq} />
 
       <Header variant="solid" />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <KomboOffer bundle={bundle} small={small} big={big} />
         <ElkaCustomerLooks
           source="elka_kombo"

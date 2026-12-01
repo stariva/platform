@@ -130,7 +130,7 @@ export default async function ElkaMakramePage() {
       ) : null}
 
       <Header variant="solid" />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <ElkaWorkshop
           workshop={workshop}
           bigTree={bigTree}

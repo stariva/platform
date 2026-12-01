@@ -43,7 +43,7 @@ export default function PhotoshootsPage() {
 
       <Header variant="transparent" />
 
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <PhotoshootsHero />
         <PhotoshootsScenarios />
         <PhotoshootsProcess />

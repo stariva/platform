@@ -1,11 +1,18 @@
 import { implement } from "@orpc/server";
+import type { ResponseHeadersHandlerPluginContext } from "@orpc/server/plugins";
 import type { Session } from "@stariva/auth";
 import { logger } from "@stariva/config";
 import {
+  type ActivateBoostyInput,
+  type CartEventInput,
+  type CartValidateInput,
+  type CartValidationLine,
+  type CheckoutLeadInput,
   type CheckoutQuote,
   type CreatedOrder,
   type CreateInstantMadeToOrderInput,
   type CreateOrderInput,
+  type CreateWorkshopPaymentInput,
   type CustomOrderRequest,
   type EmailEventsSyncResult,
   type InstantMadeToOrderQuote,
@@ -19,6 +26,7 @@ import {
   type OrderView,
   type PhoneCheck,
   type QuoteInput,
+  type RedeemWorkshopInput,
   type ReminderSweepResult,
   type ValidateInstantPromoInput,
   type WorkshopReview,
@@ -57,6 +65,9 @@ export interface WebServices {
   /** Уведомление мастеру о подписке: apps/web/src/lib/newsletter.ts */
   subscribeToNewsletter: (email: string, source?: string) => Promise<void>;
   customOrders: CustomOrderServices;
+  cart: CartServices;
+  account: AccountServices;
+  workshops: WorkshopPurchaseServices;
   workshopFiles: WorkshopFileServices;
   orders: OrderServices;
   checkout: CheckoutServices;
@@ -180,6 +191,88 @@ export type InstantCheckoutRejection =
   | { status: "order_total_changed" }
   | { status: "promo_code_invalid"; reason: string };
 
+/** Первый пароль и другие операции аккаунта через better-auth витрины. */
+export interface AccountServices {
+  setPassword: (
+    input: { newPassword: string },
+    meta: { headers: Headers },
+  ) => Promise<
+    | { status: "ok" }
+    | { status: "unauthorized" }
+    | { status: "failed"; message: string; statusCode?: number }
+  >;
+}
+
+export type BoostyActivationResult =
+  | { status: "ok"; queued: boolean }
+  | { status: "rate_limited" }
+  | { status: "unavailable" };
+
+export type RedeemWorkshopResult =
+  | { status: "activated"; coursePath: string }
+  | { status: "sent"; email: string; title: string }
+  | { status: "invalid_code" }
+  | { status: "missing_email" }
+  | { status: "consent_required" }
+  | { status: "rate_limited" }
+  | { status: "not_found" }
+  | { status: "unavailable" }
+  | {
+      status: "used";
+      alreadyOwned: boolean;
+      message: string;
+      coursePath?: string;
+    };
+
+export type CreateWorkshopPaymentResult =
+  | { status: "free"; emailSent: boolean }
+  | { status: "payment"; confirmationUrl: string; orderId: string }
+  | { status: "missing_email" }
+  | { status: "consent_required" }
+  | { status: "workshop_not_found" }
+  | { status: "bundle_not_found" }
+  | { status: "already_owned"; message: string }
+  | { status: "boosty_unavailable" }
+  | { status: "payments_unavailable" }
+  | { status: "payment_link_missing" }
+  | { status: "payment_failed" };
+
+/** Покупка мастер-классов и активация Boosty/кодов: логика живёт в витрине. */
+export interface WorkshopPurchaseServices {
+  activateBoosty: (
+    input: ActivateBoostyInput,
+    meta: { headers: Headers },
+  ) => Promise<BoostyActivationResult>;
+  redeem: (
+    input: RedeemWorkshopInput,
+    meta: {
+      user: { id: string; email: string } | null;
+      headers: Headers;
+    },
+  ) => Promise<RedeemWorkshopResult>;
+  createPayment: (
+    input: CreateWorkshopPaymentInput,
+    meta: {
+      user: { id: string; email: string } | null;
+      headers: Headers;
+      resHeaders: Headers | undefined;
+    },
+  ) => Promise<CreateWorkshopPaymentResult>;
+}
+
+/** Сверка корзины с каталогом и журнал её изменений. */
+export interface CartServices {
+  validate: (
+    input: CartValidateInput & { userId: string | null },
+  ) => Promise<
+    { status: "ok"; lines: CartValidationLine[] } | { status: "unavailable" }
+  >;
+  recordEvent: (
+    input: CartEventInput,
+    meta: { userId: string | null; headers: Headers },
+  ) => Promise<void>;
+}
+
 /**
  * Оформление заказа: каталог, Ozon Доставка, ЮKassa, атрибуция и уведомления
  * живут в витрине (apps/web/src/lib/commerce/checkout-services.ts). Сервисы
@@ -187,6 +280,10 @@ export type InstantCheckoutRejection =
  * типизированную ошибку.
  */
 export interface CheckoutServices {
+  saveLead: (
+    input: CheckoutLeadInput,
+    meta: { userId: string | null; headers: Headers },
+  ) => Promise<void>;
   checkPhone: (
     phone: string,
   ) => Promise<
@@ -297,7 +394,8 @@ export function createWebORPCContext(opts: CreateWebORPCContextOptions) {
   };
 }
 
-export type WebORPCContext = ReturnType<typeof createWebORPCContext>;
+export type WebORPCContext = ReturnType<typeof createWebORPCContext> &
+  ResponseHeadersHandlerPluginContext;
 
 export const os = implement(webContract).$context<WebORPCContext>();
 

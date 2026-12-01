@@ -123,327 +123,329 @@ export default function B2BPage() {
         ]}
       />
 
-      {/* ── Hero ─────────────────────────────────────────────────────────── */}
-      <section className="relative min-h-[88vh] flex items-end overflow-hidden bg-espresso">
-        <div className="absolute inset-x-0 top-0 h-[480px] md:h-full">
-          <Image
-            src="https://cdn.stariva.ru/site/images/b2b/hero-cafe-editorial.webp"
-            alt="Абажуры ручного плетения в кафе с деревянной мебелью и дневным светом из окна"
-            fill
-            priority
-            unoptimized
-            className="object-cover object-[66%_center] lg:object-center"
-            sizes="100vw"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-espresso via-espresso/15 to-transparent md:from-espresso/90 md:via-espresso/40" />
-          <div className="absolute inset-0 bg-gradient-to-r from-espresso/20 to-transparent md:from-espresso/55 md:via-espresso/10" />
-        </div>
-
-        <div className="relative z-10 w-full max-w-[1440px] mx-auto px-6 lg:px-14 pb-16 lg:pb-24 pt-[280px] md:pt-[100px]">
-          <div className="max-w-3xl">
-            <p className="label-caps text-linen/60 mb-5 tracking-widest">
-              Для бизнеса
-            </p>
-            <h1 className="font-serif text-white text-[clamp(3rem,6.5vw,6rem)] leading-[0.95] tracking-tight text-balance">
-              Макраме для
-              <br />
-              <em className="not-italic text-linen">небольшого заведения</em>
-            </h1>
-            <p className="mt-8 text-white/70 text-lg lg:text-xl max-w-lg leading-[1.75]">
-              Абажуры, панно и кашпо для кофейни, салона или гостевого дома — от
-              1 до {MAX_ORDER_ITEMS} изделий. Плету сама, заказ по фото,
-              отправляю готовое по России.
-            </p>
-            <div className="mt-10 flex flex-wrap gap-4">
-              <a
-                href="#order"
-                className="inline-flex items-center gap-3 px-8 py-4 rounded-full bg-white text-espresso label-caps-md hover:bg-linen transition-colors duration-300"
-              >
-                Посчитать заказ
-              </a>
-              <ContactMasterButton
-                source="b2b_hero"
-                message={B2B_MESSAGE}
-                className="inline-flex items-center gap-3 px-8 py-4 rounded-full border border-white/30 text-white label-caps-md hover:border-white/60 transition-colors duration-300"
-              >
-                <MessageCircleIcon className="w-4 h-4" strokeWidth={1.3} />
-                Написать Ольге
-              </ContactMasterButton>
-            </div>
+      <main id="main-content" tabIndex={-1}>
+        {/* ── Hero ─────────────────────────────────────────────────────────── */}
+        <section className="relative min-h-[88vh] flex items-end overflow-hidden bg-espresso">
+          <div className="absolute inset-x-0 top-0 h-[480px] md:h-full">
+            <Image
+              src="https://cdn.stariva.ru/site/images/b2b/hero-cafe-editorial.webp"
+              alt="Абажуры ручного плетения в кафе с деревянной мебелью и дневным светом из окна"
+              fill
+              priority
+              unoptimized
+              className="object-cover object-[66%_center] lg:object-center"
+              sizes="100vw"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-espresso via-espresso/15 to-transparent md:from-espresso/90 md:via-espresso/40" />
+            <div className="absolute inset-0 bg-gradient-to-r from-espresso/20 to-transparent md:from-espresso/55 md:via-espresso/10" />
           </div>
 
-          <div className="mt-14 flex flex-wrap gap-px border border-white/10 rounded-xl overflow-hidden w-fit">
-            {[
-              { value: `1–${MAX_ORDER_ITEMS}`, label: "изделий\nв заказе" },
-              {
-                value: `−${BULK_DISCOUNT.percent}%`,
-                label: `от ${BULK_DISCOUNT.minItems}\nизделий`,
-              },
-              { value: "2–6", label: "недель\nизготовления" },
-              { value: "0", label: "выездов —\nвсё по фото" },
-            ].map((s) => (
-              <div
-                key={s.label}
-                className="px-7 py-5 bg-white/8 backdrop-blur-sm flex flex-col gap-1 min-w-[110px]"
-              >
-                <span className="font-serif text-3xl lg:text-4xl text-white leading-none">
-                  {s.value}
-                </span>
-                <span className="label-caps text-white/75 text-[11px] leading-tight whitespace-pre">
-                  {s.label}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Use cases ────────────────────────────────────────────────────── */}
-      <section className="py-28 lg:py-40">
-        <div className="max-w-[1440px] mx-auto px-6 lg:px-14">
-          <div className="mb-16 lg:mb-20">
-            <p className="label-caps text-terracotta tracking-widest mb-4">
-              Подходит для
-            </p>
-            <h2 className="font-serif text-[clamp(2.5rem,5vw,4.5rem)] text-espresso leading-[1.05]">
-              Небольших
-              <br />
-              <span className="text-taupe">помещений</span>
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {useCases.map((uc) => (
-              <div
-                key={uc.label}
-                className="group rounded-2xl overflow-hidden border border-espresso/8 hover:border-espresso/20 transition-all duration-300 hover:shadow-[0_8px_40px_rgba(22,21,19,0.08)]"
-              >
-                <div className="relative aspect-[16/10] overflow-hidden bg-sand">
-                  <Image
-                    src={uc.image}
-                    alt={uc.alt}
-                    fill
-                    unoptimized
-                    className="object-cover transition-transform duration-500 group-hover:scale-105"
-                    style={{ objectPosition: uc.objectPosition }}
-                    sizes="(max-width: 768px) 100vw, 50vw"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-espresso/50 to-transparent" />
-                  <div className="absolute bottom-5 left-6">
-                    <span className="font-serif text-2xl text-white">
-                      {uc.label}
-                    </span>
-                  </div>
-                </div>
-                <div className="p-6 bg-white">
-                  <ul className="space-y-2.5">
-                    {uc.items.map((item) => (
-                      <li
-                        key={item}
-                        className="flex items-center gap-3 text-espresso/70 text-sm"
-                      >
-                        <span className="w-1 h-1 rounded-full bg-espresso/30 flex-shrink-0" />
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Process ──────────────────────────────────────────────────────── */}
-      <section
-        id="process"
-        className="py-28 lg:py-40 bg-espresso text-parchment"
-      >
-        <div className="max-w-[1440px] mx-auto px-6 lg:px-14">
-          <div className="mb-16 lg:mb-20">
-            <p className="label-caps text-linen/50 tracking-widest mb-4">
-              Как заказать
-            </p>
-            <h2 className="font-serif text-[clamp(2.5rem,5vw,4.5rem)] text-parchment leading-[1.05]">
-              Четыре шага, всё онлайн
-            </h2>
-          </div>
-
-          <div className="space-y-0">
-            {ORDER_STEPS.map((item) => (
-              <div
-                key={item.step}
-                className="grid grid-cols-[56px_1fr] lg:grid-cols-[100px_1fr] gap-6 lg:gap-12 py-9 border-t border-parchment/8 group"
-              >
-                <div className="font-serif text-4xl lg:text-5xl text-parchment/15 group-hover:text-parchment/40 transition-colors duration-300 leading-none pt-1">
-                  {item.step}
-                </div>
-                <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3 lg:gap-16">
-                  <h3 className="font-serif text-xl lg:text-2xl text-parchment lg:w-56 flex-shrink-0">
-                    {item.title}
-                  </h3>
-                  <p className="text-parchment/70 text-[14px] leading-[1.85] lg:max-w-2xl">
-                    {item.desc}
-                  </p>
-                </div>
-              </div>
-            ))}
-            <div className="border-t border-parchment/8" />
-          </div>
-        </div>
-      </section>
-
-      {/* ── Do / don't ───────────────────────────────────────────────────── */}
-      <B2BFormat />
-
-      {/* ── Order ────────────────────────────────────────────────────────── */}
-      <B2BOrder />
-
-      {/* ── FAQ ──────────────────────────────────────────────────────────── */}
-      <section className="py-28 lg:py-40 bg-sand">
-        <div className="max-w-[1440px] mx-auto px-6 lg:px-14">
-          <div className="max-w-3xl mx-auto">
-            <div className="text-center mb-14">
-              <p className="label-caps text-terracotta tracking-widest mb-4">
-                FAQ
+          <div className="relative z-10 w-full max-w-[1440px] mx-auto px-6 lg:px-14 pb-16 lg:pb-24 pt-[280px] md:pt-[100px]">
+            <div className="max-w-3xl">
+              <p className="label-caps text-linen/60 mb-5 tracking-widest">
+                Для бизнеса
               </p>
-              <h2 className="font-serif text-[clamp(2rem,4vw,3.5rem)] text-espresso leading-[1.1]">
-                Частые вопросы
-              </h2>
-            </div>
-            <div className="space-y-3">
-              {faqItems.map((item) => (
-                <details
-                  key={item.q}
-                  className="group border border-espresso/10 rounded-xl overflow-hidden bg-parchment"
+              <h1 className="font-serif text-white text-[clamp(3rem,6.5vw,6rem)] leading-[0.95] tracking-tight text-balance">
+                Макраме для
+                <br />
+                <em className="not-italic text-linen">небольшого заведения</em>
+              </h1>
+              <p className="mt-8 text-white/70 text-lg lg:text-xl max-w-lg leading-[1.75]">
+                Абажуры, панно и кашпо для кофейни, салона или гостевого дома —
+                от 1 до {MAX_ORDER_ITEMS} изделий. Плету сама, заказ по фото,
+                отправляю готовое по России.
+              </p>
+              <div className="mt-10 flex flex-wrap gap-4">
+                <a
+                  href="#order"
+                  className="inline-flex items-center gap-3 px-8 py-4 rounded-full bg-white text-espresso label-caps-md hover:bg-linen transition-colors duration-300"
                 >
-                  <summary className="flex items-center justify-between gap-4 px-6 py-5 cursor-pointer list-none text-espresso hover:bg-white transition-colors">
-                    <span className="font-serif text-[17px] leading-snug">
-                      {item.q}
-                    </span>
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      aria-hidden="true"
-                      className="flex-shrink-0 transition-transform duration-200 group-open:rotate-180 text-espresso/60"
-                    >
-                      <path
-                        d="M3 6l5 5 5-5"
-                        stroke="currentColor"
-                        strokeWidth="1.3"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </summary>
-                  <div className="px-6 pb-5 pt-2 text-taupe text-[15px] leading-[1.8] border-t border-espresso/8">
-                    {item.a}
-                  </div>
-                </details>
+                  Посчитать заказ
+                </a>
+                <ContactMasterButton
+                  source="b2b_hero"
+                  message={B2B_MESSAGE}
+                  className="inline-flex items-center gap-3 px-8 py-4 rounded-full border border-white/30 text-white label-caps-md hover:border-white/60 transition-colors duration-300"
+                >
+                  <MessageCircleIcon className="w-4 h-4" strokeWidth={1.3} />
+                  Написать Ольге
+                </ContactMasterButton>
+              </div>
+            </div>
+
+            <div className="mt-14 flex flex-wrap gap-px border border-white/10 rounded-xl overflow-hidden w-fit">
+              {[
+                { value: `1–${MAX_ORDER_ITEMS}`, label: "изделий\nв заказе" },
+                {
+                  value: `−${BULK_DISCOUNT.percent}%`,
+                  label: `от ${BULK_DISCOUNT.minItems}\nизделий`,
+                },
+                { value: "2–6", label: "недель\nизготовления" },
+                { value: "0", label: "выездов —\nвсё по фото" },
+              ].map((s) => (
+                <div
+                  key={s.label}
+                  className="px-7 py-5 bg-white/8 backdrop-blur-sm flex flex-col gap-1 min-w-[110px]"
+                >
+                  <span className="font-serif text-3xl lg:text-4xl text-white leading-none">
+                    {s.value}
+                  </span>
+                  <span className="label-caps text-white/75 text-[11px] leading-tight whitespace-pre">
+                    {s.label}
+                  </span>
+                </div>
               ))}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ── Reviews ──────────────────────────────────────────────────────── */}
-      <Reviews limit={3} heading="Нас выбирают — и возвращаются" />
-
-      {/* ── CTA ──────────────────────────────────────────────────────────── */}
-      <section className="py-28 lg:py-40 bg-sand">
-        <div className="max-w-[1440px] mx-auto px-6 lg:px-14">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
-            <div className="lg:col-span-6">
+        {/* ── Use cases ────────────────────────────────────────────────────── */}
+        <section className="py-28 lg:py-40">
+          <div className="max-w-[1440px] mx-auto px-6 lg:px-14">
+            <div className="mb-16 lg:mb-20">
               <p className="label-caps text-terracotta tracking-widest mb-4">
-                Проще написать?
+                Подходит для
               </p>
-              <h2 className="font-serif text-[clamp(2.5rem,5vw,4.5rem)] text-espresso leading-[1.05] text-balance mb-6">
-                Пришлите фото — подскажу, что подойдёт
+              <h2 className="font-serif text-[clamp(2.5rem,5vw,4.5rem)] text-espresso leading-[1.05]">
+                Небольших
+                <br />
+                <span className="text-taupe">помещений</span>
               </h2>
-              <p className="text-taupe text-base leading-[1.8] max-w-md">
-                Сфотографируйте помещение и напишите, сколько примерно изделий
-                нужно. Обычно отвечаю в течение часа в рабочее время.
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {useCases.map((uc) => (
+                <div
+                  key={uc.label}
+                  className="group rounded-2xl overflow-hidden border border-espresso/8 hover:border-espresso/20 transition-all duration-300 hover:shadow-[0_8px_40px_rgba(22,21,19,0.08)]"
+                >
+                  <div className="relative aspect-[16/10] overflow-hidden bg-sand">
+                    <Image
+                      src={uc.image}
+                      alt={uc.alt}
+                      fill
+                      unoptimized
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      style={{ objectPosition: uc.objectPosition }}
+                      sizes="(max-width: 768px) 100vw, 50vw"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-espresso/50 to-transparent" />
+                    <div className="absolute bottom-5 left-6">
+                      <span className="font-serif text-2xl text-white">
+                        {uc.label}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="p-6 bg-white">
+                    <ul className="space-y-2.5">
+                      {uc.items.map((item) => (
+                        <li
+                          key={item}
+                          className="flex items-center gap-3 text-espresso/70 text-sm"
+                        >
+                          <span className="w-1 h-1 rounded-full bg-espresso/30 flex-shrink-0" />
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ── Process ──────────────────────────────────────────────────────── */}
+        <section
+          id="process"
+          className="py-28 lg:py-40 bg-espresso text-parchment"
+        >
+          <div className="max-w-[1440px] mx-auto px-6 lg:px-14">
+            <div className="mb-16 lg:mb-20">
+              <p className="label-caps text-linen/50 tracking-widest mb-4">
+                Как заказать
               </p>
-              <div className="mt-8 pt-6 border-t border-espresso/12 text-sm text-espresso/60 label-caps">
-                {CONTACTS.hours}
+              <h2 className="font-serif text-[clamp(2.5rem,5vw,4.5rem)] text-parchment leading-[1.05]">
+                Четыре шага, всё онлайн
+              </h2>
+            </div>
+
+            <div className="space-y-0">
+              {ORDER_STEPS.map((item) => (
+                <div
+                  key={item.step}
+                  className="grid grid-cols-[56px_1fr] lg:grid-cols-[100px_1fr] gap-6 lg:gap-12 py-9 border-t border-parchment/8 group"
+                >
+                  <div className="font-serif text-4xl lg:text-5xl text-parchment/15 group-hover:text-parchment/40 transition-colors duration-300 leading-none pt-1">
+                    {item.step}
+                  </div>
+                  <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3 lg:gap-16">
+                    <h3 className="font-serif text-xl lg:text-2xl text-parchment lg:w-56 flex-shrink-0">
+                      {item.title}
+                    </h3>
+                    <p className="text-parchment/70 text-[14px] leading-[1.85] lg:max-w-2xl">
+                      {item.desc}
+                    </p>
+                  </div>
+                </div>
+              ))}
+              <div className="border-t border-parchment/8" />
+            </div>
+          </div>
+        </section>
+
+        {/* ── Do / don't ───────────────────────────────────────────────────── */}
+        <B2BFormat />
+
+        {/* ── Order ────────────────────────────────────────────────────────── */}
+        <B2BOrder />
+
+        {/* ── FAQ ──────────────────────────────────────────────────────────── */}
+        <section className="py-28 lg:py-40 bg-sand">
+          <div className="max-w-[1440px] mx-auto px-6 lg:px-14">
+            <div className="max-w-3xl mx-auto">
+              <div className="text-center mb-14">
+                <p className="label-caps text-terracotta tracking-widest mb-4">
+                  FAQ
+                </p>
+                <h2 className="font-serif text-[clamp(2rem,4vw,3.5rem)] text-espresso leading-[1.1]">
+                  Частые вопросы
+                </h2>
+              </div>
+              <div className="space-y-3">
+                {faqItems.map((item) => (
+                  <details
+                    key={item.q}
+                    className="group border border-espresso/10 rounded-xl overflow-hidden bg-parchment"
+                  >
+                    <summary className="flex items-center justify-between gap-4 px-6 py-5 cursor-pointer list-none text-espresso hover:bg-white transition-colors">
+                      <span className="font-serif text-[17px] leading-snug">
+                        {item.q}
+                      </span>
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        aria-hidden="true"
+                        className="flex-shrink-0 transition-transform duration-200 group-open:rotate-180 text-espresso/60"
+                      >
+                        <path
+                          d="M3 6l5 5 5-5"
+                          stroke="currentColor"
+                          strokeWidth="1.3"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </summary>
+                    <div className="px-6 pb-5 pt-2 text-taupe text-[15px] leading-[1.8] border-t border-espresso/8">
+                      {item.a}
+                    </div>
+                  </details>
+                ))}
               </div>
             </div>
+          </div>
+        </section>
 
-            <div className="lg:col-span-6 bg-parchment border border-espresso/10 rounded-2xl p-8 lg:p-10 flex flex-col gap-4">
-              <p className="text-espresso/60 text-[14px] leading-[1.75]">
-                Удобнее всего в Telegram, WhatsApp или MAX — туда сразу можно
-                прислать фото.
-              </p>
-              <ContactMasterButton
-                source="b2b_contacts"
-                message={B2B_MESSAGE}
-                className="flex items-center gap-4 px-7 py-5 rounded-full bg-espresso text-parchment hover:bg-terracotta-dark transition-colors duration-300"
-              >
-                <MessageCircleIcon
-                  className="w-5 h-5 shrink-0"
-                  strokeWidth={1.3}
-                />
-                <span className="label-caps-md">Написать Ольге</span>
-              </ContactMasterButton>
-              <a
-                href={CONTACTS.phoneHref}
-                className="flex items-center gap-4 px-7 py-5 rounded-full border border-espresso/20 text-espresso hover:border-espresso hover:bg-espresso/5 transition-colors duration-300"
-              >
-                <PhoneIcon className="w-5 h-5 shrink-0" />
-                <span className="font-serif text-xl">{CONTACTS.phone}</span>
-              </a>
-              <p className="text-espresso/70 text-[11px] label-caps pt-2 border-t border-espresso/8">
-                Чек НПД, по запросу — договор и акт
-              </p>
+        {/* ── Reviews ──────────────────────────────────────────────────────── */}
+        <Reviews limit={3} heading="Нас выбирают — и возвращаются" />
+
+        {/* ── CTA ──────────────────────────────────────────────────────────── */}
+        <section className="py-28 lg:py-40 bg-sand">
+          <div className="max-w-[1440px] mx-auto px-6 lg:px-14">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
+              <div className="lg:col-span-6">
+                <p className="label-caps text-terracotta tracking-widest mb-4">
+                  Проще написать?
+                </p>
+                <h2 className="font-serif text-[clamp(2.5rem,5vw,4.5rem)] text-espresso leading-[1.05] text-balance mb-6">
+                  Пришлите фото — подскажу, что подойдёт
+                </h2>
+                <p className="text-taupe text-base leading-[1.8] max-w-md">
+                  Сфотографируйте помещение и напишите, сколько примерно изделий
+                  нужно. Обычно отвечаю в течение часа в рабочее время.
+                </p>
+                <div className="mt-8 pt-6 border-t border-espresso/12 text-sm text-espresso/60 label-caps">
+                  {CONTACTS.hours}
+                </div>
+              </div>
+
+              <div className="lg:col-span-6 bg-parchment border border-espresso/10 rounded-2xl p-8 lg:p-10 flex flex-col gap-4">
+                <p className="text-espresso/60 text-[14px] leading-[1.75]">
+                  Удобнее всего в Telegram, WhatsApp или MAX — туда сразу можно
+                  прислать фото.
+                </p>
+                <ContactMasterButton
+                  source="b2b_contacts"
+                  message={B2B_MESSAGE}
+                  className="flex items-center gap-4 px-7 py-5 rounded-full bg-espresso text-parchment hover:bg-terracotta-dark transition-colors duration-300"
+                >
+                  <MessageCircleIcon
+                    className="w-5 h-5 shrink-0"
+                    strokeWidth={1.3}
+                  />
+                  <span className="label-caps-md">Написать Ольге</span>
+                </ContactMasterButton>
+                <a
+                  href={CONTACTS.phoneHref}
+                  className="flex items-center gap-4 px-7 py-5 rounded-full border border-espresso/20 text-espresso hover:border-espresso hover:bg-espresso/5 transition-colors duration-300"
+                >
+                  <PhoneIcon className="w-5 h-5 shrink-0" />
+                  <span className="font-serif text-xl">{CONTACTS.phone}</span>
+                </a>
+                <p className="text-espresso/70 text-[11px] label-caps pt-2 border-t border-espresso/8">
+                  Чек НПД, по запросу — договор и акт
+                </p>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ── Related ──────────────────────────────────────────────────────── */}
-      <section className="py-16 lg:py-20 border-t border-espresso/8">
-        <div className="max-w-[1440px] mx-auto px-6 lg:px-14 flex flex-col sm:flex-row items-center justify-between gap-6">
-          <p className="text-taupe text-sm">
-            Готовые изделия можно посмотреть в каталоге
-          </p>
-          <div className="flex flex-wrap gap-4">
-            {[
-              { href: "/abazhury", label: "Абажуры" },
-              { href: "/catalog", label: "Каталог" },
-              { href: "/resort", label: "Для баз отдыха" },
-              {
-                href: "/blog/makrame-dlya-kafe-i-restoranov-kommercheskiy-dekor",
-                label: "Статья о декоре для кафе",
-              },
-            ].map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="inline-flex items-center gap-2 label-caps-md text-espresso border border-espresso/15 px-6 py-3 rounded-full hover:border-espresso transition-colors"
-              >
-                {link.label}
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 12 12"
-                  fill="none"
-                  aria-hidden="true"
+        {/* ── Related ──────────────────────────────────────────────────────── */}
+        <section className="py-16 lg:py-20 border-t border-espresso/8">
+          <div className="max-w-[1440px] mx-auto px-6 lg:px-14 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <p className="text-taupe text-sm">
+              Готовые изделия можно посмотреть в каталоге
+            </p>
+            <div className="flex flex-wrap gap-4">
+              {[
+                { href: "/abazhury", label: "Абажуры" },
+                { href: "/catalog", label: "Каталог" },
+                { href: "/resort", label: "Для баз отдыха" },
+                {
+                  href: "/blog/makrame-dlya-kafe-i-restoranov-kommercheskiy-dekor",
+                  label: "Статья о декоре для кафе",
+                },
+              ].map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="inline-flex items-center gap-2 label-caps-md text-espresso border border-espresso/15 px-6 py-3 rounded-full hover:border-espresso transition-colors"
                 >
-                  <path
-                    d="M2 6h8M7 3l3 3-3 3"
-                    stroke="currentColor"
-                    strokeWidth="1.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </Link>
-            ))}
+                  {link.label}
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 12 12"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M2 6h8M7 3l3 3-3 3"
+                      stroke="currentColor"
+                      strokeWidth="1.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </Link>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
       <Footer />
     </div>

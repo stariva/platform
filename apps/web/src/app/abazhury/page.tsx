@@ -68,7 +68,11 @@ export default async function LampshadesPage() {
           image: p.images[0],
         }))}
       />
-      <main className="bg-parchment text-espresso pt-[60px] lg:pt-[68px]">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="bg-parchment text-espresso pt-[60px] lg:pt-[68px]"
+      >
         <section className="relative overflow-hidden bg-espresso">
           <div className="absolute inset-0">
             <Image

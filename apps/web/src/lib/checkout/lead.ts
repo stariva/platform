@@ -1,6 +1,7 @@
 import type { CartItem } from "@/lib/cart/cart-context";
 import { cartId, toEventItem } from "@/lib/cart/events";
 import { currentEntry } from "@/lib/contact-clicks/entry";
+import { webApi } from "@/lib/web-api";
 
 export interface CheckoutLeadContact {
   name: string;
@@ -36,21 +37,21 @@ export function saveCheckoutLead({
 }) {
   try {
     if (!items.length) return;
-    void fetch("/api/checkout/lead", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        cartId: cartId(),
-        contactName: contact.name,
-        contactPhone: contact.phone,
-        ...(contact.email ? { contactEmail: contact.email } : {}),
-        ...(contact.comment ? { comment: contact.comment } : {}),
-        items: items.map(toEventItem),
-        ...(delivery ? { delivery } : {}),
-        entry: currentEntry(),
-      }),
-      keepalive: true,
-    }).catch(() => undefined);
+    void webApi.checkout
+      .saveLead(
+        {
+          cartId: cartId(),
+          contactName: contact.name,
+          contactPhone: contact.phone,
+          ...(contact.email ? { contactEmail: contact.email } : {}),
+          ...(contact.comment ? { comment: contact.comment } : {}),
+          items: items.map(toEventItem),
+          ...(delivery ? { delivery } : {}),
+          entry: currentEntry(),
+        },
+        { context: { keepalive: true } },
+      )
+      .catch(() => undefined);
   } catch {
     /* опционально */
   }

@@ -4,6 +4,7 @@ import type {
   CartEventItem,
 } from "@stariva/db/schema";
 import { currentEntry } from "@/lib/contact-clicks/entry";
+import { webApi } from "@/lib/web-api";
 import { type CartItem, cartLineKey } from "./cart-context";
 
 const CART_ID_KEY = "stariva:cart-id";
@@ -85,19 +86,19 @@ export function logCartEvent({
   try {
     const changes = cartChanges(before, after);
     if (changes.length === 0 && !orderId) return;
-    void fetch("/api/cart/events", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        cartId: cartId(),
-        action,
-        changes,
-        items: after.map(toEventItem),
-        ...(orderId ? { orderId } : {}),
-        entry: currentEntry(),
-      }),
-      keepalive: true,
-    }).catch(() => undefined);
+    void webApi.cart
+      .recordEvent(
+        {
+          cartId: cartId(),
+          action,
+          changes,
+          items: after.map(toEventItem),
+          ...(orderId ? { orderId } : {}),
+          entry: currentEntry(),
+        },
+        { context: { keepalive: true } },
+      )
+      .catch(() => undefined);
   } catch {
     /* optional */
   }

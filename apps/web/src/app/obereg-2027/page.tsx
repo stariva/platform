@@ -1,13 +1,30 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import { Suspense } from "react";
 import { Footer } from "@/components/stariva/footer";
 import { Header } from "@/components/stariva/header";
 import { BreadcrumbJsonLd, FAQJsonLd } from "@/components/stariva/json-ld";
+import { TrackedLink } from "@/components/stariva/tracked-link";
 import { Button } from "@/components/ui/button";
 import { getProductsResult } from "@/lib/catalog/service";
-import { NEW_YEAR_PATH, ornamentIdForSlug } from "@/lib/new-year";
-import { OBEREG_PATH, OBEREG_YEAR, personalYearReadings } from "@/lib/obereg";
+import {
+  NEW_YEAR_PATH,
+  ornamentIdForSlug,
+  ornaments,
+  pluralFigurines,
+  pluralOrnaments,
+} from "@/lib/new-year";
+import {
+  OBEREG_PATH,
+  OBEREG_YEAR,
+  parseOberegNumberParam,
+  personalYearReadings,
+  readingForNumber,
+} from "@/lib/obereg";
+import {
+  isOrderDeadlinePassed,
+  ORDER_DEADLINE_LABEL,
+} from "@/lib/order-deadline";
 import { formatPrice } from "@/lib/products";
 import { SITE_OPEN_GRAPH, SITE_URL } from "@/lib/site-url";
 import { OberegGame, type OberegOrnamentMap } from "./_components/obereg-game";
@@ -16,13 +33,48 @@ import { OberegGame, type OberegOrnamentMap } from "./_components/obereg-game";
 // цены и наличие подтягиваются с ревалидацией раз в 5 минут.
 export const revalidate = 300;
 
-const OBEREG_TITLE = `Оберег на ${OBEREG_YEAR} год по дате рождения — игра-подборка`;
+const OBEREG_TITLE = `Оберег на ${OBEREG_YEAR} год по дате рождения`;
 const OBEREG_DESCRIPTION = `Введите дату рождения — и получите подборку из семи новогодних фигурок со смыслом: козу, символ ${OBEREG_YEAR} года Красной Козы, и шесть образов под ваше число. Небьющиеся, изготовим за 2–4 дня.`;
 
-export function generateMetadata(): Metadata {
+type OberegSearchParams = Record<string, string | string[] | undefined>;
+
+function firstSearchParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function oberegOgImageUrl(number?: number) {
+  return `${SITE_URL}/api/og/obereg${number ? `?god=${number}` : ""}`;
+}
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<OberegSearchParams>;
+}): Promise<Metadata> {
+  const params = await searchParams;
+  const sharedNumber = parseOberegNumberParam(
+    firstSearchParam(params.god) ?? null,
+  );
+  const sharedReading = sharedNumber
+    ? readingForNumber(sharedNumber)
+    : undefined;
+  const imageUrl = oberegOgImageUrl(sharedNumber);
+  const title = sharedReading
+    ? `Число ${sharedNumber} в ${OBEREG_YEAR} году`
+    : OBEREG_TITLE;
+  const description = sharedReading
+    ? `${sharedReading.title}. ${sharedReading.wish}`
+    : OBEREG_DESCRIPTION;
+  const ogTitle = sharedReading
+    ? `${sharedReading.title} — число ${sharedNumber} в ${OBEREG_YEAR} году`
+    : `Ваш оберег на ${OBEREG_YEAR} год по дате рождения — Stariva`;
+  const imageAlt = sharedReading
+    ? `Число ${sharedNumber} в ${OBEREG_YEAR} году — ${sharedReading.title}`
+    : `Игра-подборка оберега на ${OBEREG_YEAR} год`;
+
   return {
-    title: OBEREG_TITLE,
-    description: OBEREG_DESCRIPTION,
+    title,
+    description,
     keywords: [
       "оберег по дате рождения",
       "символ 2027 года",
@@ -39,23 +91,23 @@ export function generateMetadata(): Metadata {
     alternates: { canonical: `${SITE_URL}${OBEREG_PATH}` },
     openGraph: {
       ...SITE_OPEN_GRAPH,
-      title: `Ваш оберег на ${OBEREG_YEAR} год по дате рождения — Stariva`,
-      description: `Игра-подборка: введите дату рождения и получите семь фигурок со смыслом — козу, символ года, и шесть образов под ваше число.`,
-      url: `${SITE_URL}${OBEREG_PATH}`,
+      title: ogTitle,
+      description,
+      url: `${SITE_URL}${OBEREG_PATH}${sharedReading ? `?god=${sharedNumber}` : ""}`,
       images: [
         {
-          url: `${SITE_URL}/images/new-year/og-russkaya-skazka.jpg`,
+          url: imageUrl,
           width: 1200,
           height: 630,
-          alt: "Новогодние фигурки-обереги «Русская сказка» на еловых ветвях",
+          alt: imageAlt,
         },
       ],
     },
     twitter: {
       card: "summary_large_image",
-      title: `Ваш оберег на ${OBEREG_YEAR} год по дате рождения`,
-      description: OBEREG_DESCRIPTION,
-      images: [`${SITE_URL}/images/new-year/og-russkaya-skazka.jpg`],
+      title: ogTitle,
+      description,
+      images: [imageUrl],
     },
   };
 }
@@ -124,6 +176,7 @@ const ORNAMENT_BENEFITS = [
 
 export default async function OberegPage() {
   const result = await getProductsResult();
+  const faq = oberegFaq();
 
   // Статика коллекции плюс живые товары: цена, фото и доступность.
   const ornamentData: OberegOrnamentMap = {};
@@ -170,8 +223,12 @@ export default async function OberegPage() {
           { name: `Оберег на ${OBEREG_YEAR} год`, href: OBEREG_PATH },
         ]}
       />
-      <FAQJsonLd items={OBEREG_FAQ} />
-      <main className="ny-page bg-parchment pt-15 text-espresso lg:pt-17">
+      <FAQJsonLd items={faq} />
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="ny-page bg-parchment pt-15 text-espresso lg:pt-17"
+      >
         {/* ── Первый экран: игра сразу, без скролла ─────────────────── */}
         <section
           className="ob-hero relative overflow-hidden"
@@ -249,7 +306,13 @@ export default async function OberegPage() {
                 : " Небьющиеся, с подвесами."}
             </p>
             <div className="mt-8 sm:mt-10">
-              <OberegGame data={ornamentData} />
+              <Suspense
+                fallback={
+                  <div className="mx-auto min-h-96 w-full max-w-xl rounded-3xl border border-espresso/8 bg-white/90" />
+                }
+              >
+                <OberegGame data={ornamentData} />
+              </Suspense>
             </div>
           </div>
         </section>
@@ -308,7 +371,7 @@ export default async function OberegPage() {
                 <article
                   key={reading.number}
                   id={`chislo-${reading.number}`}
-                  className="scroll-mt-24 rounded-2xl border border-espresso/8 bg-white p-6"
+                  className="relative scroll-mt-24 rounded-2xl border border-espresso/8 bg-white p-6 transition-colors hover:border-(--ny-accent)/30"
                 >
                   <div className="flex items-baseline gap-3">
                     <span className="font-serif text-4xl text-(--ny-accent)">
@@ -321,9 +384,28 @@ export default async function OberegPage() {
                   <p className="mt-3 text-sm leading-relaxed text-taupe">
                     {reading.text}
                   </p>
+                  <p className="mt-3 text-[13px] leading-snug text-espresso/80">
+                    Главные обереги:{" "}
+                    {reading.mainIds
+                      .map(
+                        (id) =>
+                          ornaments.find((ornament) => ornament.id === id)
+                            ?.name,
+                      )
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
                   <p className="mt-3 border-t border-espresso/8 pt-3 text-[13px] italic leading-snug text-espresso/80">
                     {reading.wish}
                   </p>
+                  <TrackedLink
+                    href={`${OBEREG_PATH}?god=${reading.number}#game`}
+                    goal="obereg_number_card"
+                    goalParams={{ number: reading.number }}
+                    className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-(--ny-accent) underline underline-offset-4 decoration-(--ny-accent)/30 after:absolute after:inset-0 after:rounded-2xl hover:decoration-(--ny-accent)"
+                  >
+                    Смотреть подборку числа {reading.number} →
+                  </TrackedLink>
                 </article>
               ))}
             </div>
@@ -373,7 +455,13 @@ export default async function OberegPage() {
                   size="lg"
                   className="min-h-12 rounded-2xl bg-(--ny-accent) text-white hover:bg-(--ny-deep)"
                 >
-                  <Link href={NEW_YEAR_PATH}>Смотреть всю коллекцию</Link>
+                  <TrackedLink
+                    href={NEW_YEAR_PATH}
+                    goal="obereg_collection"
+                    beforeLeave
+                  >
+                    Смотреть всю коллекцию
+                  </TrackedLink>
                 </Button>
                 <Button
                   asChild
@@ -381,9 +469,13 @@ export default async function OberegPage() {
                   size="lg"
                   className="min-h-12 rounded-2xl border-espresso/15"
                 >
-                  <Link href={`${NEW_YEAR_PATH}#configurator`}>
+                  <TrackedLink
+                    href={`${NEW_YEAR_PATH}#configurator`}
+                    goal="obereg_collection_configurator"
+                    beforeLeave
+                  >
                     Собрать свой набор
-                  </Link>
+                  </TrackedLink>
                 </Button>
               </div>
             </div>
@@ -410,7 +502,7 @@ export default async function OberegPage() {
               Об игре и украшениях
             </h2>
             <div className="space-y-3">
-              {OBEREG_FAQ.map((item) => (
+              {faq.map((item) => (
                 <details
                   key={item.question}
                   className="group overflow-hidden rounded-xl border border-espresso/10 bg-white"

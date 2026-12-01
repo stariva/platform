@@ -198,7 +198,11 @@ export default function CartPage() {
   return (
     <>
       <Header variant="solid" />
-      <main className="pt-24 lg:pt-32 pb-28 lg:pb-24 px-5">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="pt-24 lg:pt-32 pb-28 lg:pb-24 px-5"
+      >
         <div className="max-w-6xl mx-auto">
           {/* Шаги оплаты — только у готовых изделий; под заказ сначала заявка */}
           {hasItems &&

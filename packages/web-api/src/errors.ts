@@ -5,6 +5,11 @@ import {
   AnalyticsNotConfiguredError,
   AnalyticsPendingError,
   AttemptLostError,
+  BoostyActivationRateLimitedError,
+  BoostyActivationUnavailableError,
+  BoostyUnavailableError,
+  BundleNotFoundError,
+  CatalogUnavailableError,
   CheckoutCheckFailedError,
   CustomOrderConflictError,
   CustomOrderSaveFailedError,
@@ -32,6 +37,7 @@ import {
   OrderTotalChangedError,
   OzonNotConfiguredError,
   OzonRequestFailedError,
+  PasswordSetFailedError,
   PaymentCreateFailedError,
   PaymentOverdueError,
   PaymentsUnavailableError,
@@ -44,6 +50,13 @@ import {
   StorageNotConfiguredError,
   VideoNotUploadedError,
   VideoRateLimitedError,
+  WorkshopAlreadyOwnedError,
+  WorkshopCodeInvalidError,
+  WorkshopCodeNotFoundError,
+  WorkshopCodeRateLimitedError,
+  WorkshopCodeUsedError,
+  WorkshopNotFoundError,
+  WorkshopUnavailableError,
 } from "./contract";
 
 /**
@@ -99,6 +112,19 @@ export const webErrorStatusMap = {
   [MinimumOrderNotMetError.code]: 400,
   [OptionsUnavailableError.code]: 400,
   [CheckoutCheckFailedError.code]: 502,
+  [CatalogUnavailableError.code]: 503,
+  [PasswordSetFailedError.code]: 400,
+  [BoostyActivationUnavailableError.code]: 503,
+  [BoostyActivationRateLimitedError.code]: 429,
+  [WorkshopCodeInvalidError.code]: 400,
+  [WorkshopCodeRateLimitedError.code]: 429,
+  [WorkshopCodeNotFoundError.code]: 404,
+  [WorkshopUnavailableError.code]: 404,
+  [WorkshopCodeUsedError.code]: 409,
+  [WorkshopNotFoundError.code]: 404,
+  [BundleNotFoundError.code]: 404,
+  [WorkshopAlreadyOwnedError.code]: 409,
+  [BoostyUnavailableError.code]: 400,
 } satisfies Record<string, number>;
 
 /** Коды ошибок, для которых у API витрины есть свой HTTP-статус. */

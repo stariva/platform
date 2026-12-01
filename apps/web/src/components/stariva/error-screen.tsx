@@ -6,7 +6,11 @@
  */
 export function ErrorScreen({ onRetry }: { onRetry: () => void }) {
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center px-5 py-24 text-center bg-white text-near-black">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="min-h-screen flex flex-col items-center justify-center px-5 py-24 text-center bg-white text-near-black"
+    >
       <a
         href="/"
         className="font-serif text-2xl uppercase tracking-[0.15em] mb-16 hover:opacity-70 transition-opacity"

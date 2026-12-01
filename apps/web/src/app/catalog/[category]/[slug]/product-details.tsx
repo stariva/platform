@@ -358,7 +358,7 @@ export function ProductDetails({
   const section = getProductSection(category, product.subcategory);
 
   return (
-    <main className="min-h-screen bg-parchment">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-parchment">
       {/* Breadcrumb */}
       <section className="pt-28 pb-4 px-4">
         <div className="max-w-6xl mx-auto">

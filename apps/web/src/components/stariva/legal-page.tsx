@@ -14,7 +14,11 @@ export function LegalPage({
     <div className="bg-parchment text-espresso">
       <Header variant="solid" />
 
-      <main className="max-w-[860px] mx-auto px-6 lg:px-14 pt-32 pb-28 lg:pt-40 lg:pb-40">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="max-w-[860px] mx-auto px-6 lg:px-14 pt-32 pb-28 lg:pt-40 lg:pb-40"
+      >
         <p className="label-caps text-terracotta tracking-widest mb-5">
           Правовые документы
         </p>

@@ -188,7 +188,7 @@ export function KitLanding({
     <>
       <header className="sticky top-0 z-40 border-b border-espresso/10 bg-parchment/95 px-5 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-          <a href="#top" className="font-serif text-2xl text-espresso">
+          <a href="#main-content" className="font-serif text-2xl text-espresso">
             Stariva
           </a>
           <div className="flex items-center gap-3">
@@ -212,7 +212,7 @@ export function KitLanding({
         </div>
       </header>
 
-      <main id="top">
+      <main id="main-content" tabIndex={-1}>
         <section className="bg-parchment px-5 py-12 lg:py-20">
           <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-2 lg:gap-20">
             <div>

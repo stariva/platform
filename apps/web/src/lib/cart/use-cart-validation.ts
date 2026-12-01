@@ -3,12 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KitAccessMode } from "@/lib/commerce/elka-kit-bundle";
 import { formatPrice } from "@/lib/products";
+import { webApi } from "@/lib/web-api";
 import { cartLineKey, type PricedCartItem, useCart } from "./cart-context";
-import {
-  type CartValidationLine,
-  cartValidationResponseSchema,
-  validationLineKey,
-} from "./validation";
+import { type CartValidationLine, validationLineKey } from "./validation";
 
 /** Долгая проверка не должна держать корзину в «Проверяем…» */
 const VALIDATION_TIMEOUT_MS = 8000;
@@ -84,7 +81,7 @@ export function useCartValidation(kitAccessMode?: KitAccessMode) {
     const requestLines = keys.map((key) => {
       const separator = key.indexOf(":");
       return {
-        fulfillmentType: key.slice(0, separator),
+        fulfillmentType: key.slice(0, separator) as "stock" | "made_to_order",
         productSlug: key.slice(separator + 1),
       };
     });
@@ -93,29 +90,32 @@ export function useCartValidation(kitAccessMode?: KitAccessMode) {
     setLoading(true);
     (async () => {
       try {
-        const res = await fetch("/api/cart/validate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ lines: requestLines, kitAccessMode }),
-          signal: AbortSignal.any([
-            controller.signal,
-            AbortSignal.timeout(VALIDATION_TIMEOUT_MS),
-          ]),
-        });
-        if (!res.ok) return;
-        const parsed = cartValidationResponseSchema.safeParse(await res.json());
-        if (!parsed.success || controller.signal.aborted) return;
+        const data = await webApi.cart.validate(
+          {
+            lines: requestLines,
+            ...(kitAccessMode ? { kitAccessMode } : {}),
+          },
+          {
+            context: {
+              signal: AbortSignal.any([
+                controller.signal,
+                AbortSignal.timeout(VALIDATION_TIMEOUT_MS),
+              ]),
+            },
+          },
+        );
+        if (controller.signal.aborted) return;
 
         for (const key of keys) checkedKeys.add(key);
         setLines((prev) => {
           const next = new Map(prev);
-          for (const line of parsed.data.lines) {
+          for (const line of data.lines) {
             next.set(validationLineKey(line), line);
           }
           return next;
         });
 
-        const found = parsed.data.lines.flatMap((line) =>
+        const found = data.lines.flatMap((line) =>
           line.available ? [line] : [],
         );
         const messages = describeChanges(itemsRef.current, found);
