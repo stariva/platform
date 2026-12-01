@@ -88,6 +88,23 @@ test("одна цель браузера гасит только одну из �
   expect(filterBrowserDuplicates([first, second], hits)).toEqual([second]);
 });
 
+test("хит без order_id гасит ближайшую по времени покупку", () => {
+  // Оплаты мастер-классов в 12:00 и 12:30, браузер отправил цель в 12:31
+  const first = conversion({ goal: "workshop_paid", orderId: "ord-1" });
+  const second = conversion({
+    goal: "workshop_paid",
+    orderId: "ord-2",
+    conversionAt: new Date("2026-11-20T12:30:00Z"),
+  });
+  const hits = new Map([
+    [
+      "client-1",
+      [{ goal: "workshop_paid", at: new Date("2026-11-20T12:31:00Z") }],
+    ],
+  ]);
+  expect(filterBrowserDuplicates([first, second], hits)).toEqual([first]);
+});
+
 test("хит с order_id гасит только свой заказ", () => {
   const first = conversion({ orderId: "ord-1" });
   const second = conversion({

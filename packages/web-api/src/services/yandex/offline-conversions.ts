@@ -317,23 +317,27 @@ export function filterBrowserDuplicates(
     duplicates.add(conversion);
   }
 
-  const byTime = conversions
-    .filter((conversion) => !duplicates.has(conversion))
-    .sort((a, b) => a.conversionAt.getTime() - b.conversionAt.getTime());
-  for (const conversion of byTime) {
+  const pairs: {
+    conversion: OfflineConversion;
+    hit: BrowserGoalHit;
+    gap: number;
+  }[] = [];
+  for (const conversion of conversions) {
+    if (duplicates.has(conversion)) continue;
     const time = conversion.conversionAt.getTime();
-    let best: BrowserGoalHit | undefined;
     for (const hit of hits.get(conversion.clientId) ?? []) {
       if (used.has(hit) || hit.orderId !== undefined) continue;
       if (hit.goal !== conversion.goal) continue;
       const at = hit.at.getTime();
       if (at < time - HIT_WINDOW_BEFORE_MS || at > time + HIT_WINDOW_AFTER_MS)
         continue;
-      if (!best || Math.abs(at - time) < Math.abs(best.at.getTime() - time))
-        best = hit;
+      pairs.push({ conversion, hit, gap: Math.abs(at - time) });
     }
-    if (!best) continue;
-    used.add(best);
+  }
+  pairs.sort((a, b) => a.gap - b.gap);
+  for (const { conversion, hit } of pairs) {
+    if (used.has(hit) || duplicates.has(conversion)) continue;
+    used.add(hit);
     duplicates.add(conversion);
   }
 
