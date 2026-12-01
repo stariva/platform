@@ -95,7 +95,7 @@ export async function generateMetadata({
       ...SITE_OPEN_GRAPH,
       title: ogTitle,
       description,
-      url: `${SITE_URL}${OBEREG_PATH}`,
+      url: `${SITE_URL}${OBEREG_PATH}${sharedReading ? `?god=${sharedNumber}` : ""}`,
       images: [
         {
           url: imageUrl,

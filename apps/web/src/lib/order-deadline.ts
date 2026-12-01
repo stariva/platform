@@ -1,14 +1,9 @@
 /** Общий сезонный дедлайн заказа к празднику по московскому времени. */
 export const ORDER_DEADLINE_DAY = 20;
 export const ORDER_DEADLINE_LABEL = `${ORDER_DEADLINE_DAY} декабря`;
+/** Конец дня дедлайна текущего сезона (Новый год 2027) по Москве. */
+export const ORDER_DEADLINE_ENDS_AT = Date.parse("2026-12-21T00:00:00+03:00");
 
 export function isOrderDeadlinePassed(now = new Date()): boolean {
-  const dateParts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Europe/Moscow",
-    month: "numeric",
-    day: "numeric",
-  }).formatToParts(now);
-  const month = Number(dateParts.find((part) => part.type === "month")?.value);
-  const day = Number(dateParts.find((part) => part.type === "day")?.value);
-  return month === 12 && day > ORDER_DEADLINE_DAY;
+  return now.getTime() >= ORDER_DEADLINE_ENDS_AT;
 }

@@ -3,7 +3,14 @@
 import { CheckIcon, Share2Icon, SparklesIcon } from "lucide-react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { TrackedLink } from "@/components/stariva/tracked-link";
 import { Button } from "@/components/ui/button";
 import { reachGoal } from "@/lib/analytics";
@@ -56,6 +63,18 @@ interface BirthDate {
 
 const CALCULATING_MS = 1400;
 const STORAGE_KEY = "stariva:obereg-2027-result";
+
+function readStoredResult() {
+  try {
+    const stored = parseStoredOberegResult(
+      window.sessionStorage.getItem(STORAGE_KEY),
+    );
+    return stored && readingForNumber(stored.number) ? stored : null;
+  } catch {
+    // sessionStorage недоступен — начинаем с пустой формы
+    return null;
+  }
+}
 const digitOnly = (value: string) => value.replace(/\D/g, "");
 
 function ornamentMeta(id: Ornament["id"]) {
@@ -170,36 +189,35 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
 
   useEffect(() => () => window.clearTimeout(timerRef.current), []);
 
-  // Без параметра восстанавливаем собственный результат текущей вкладки
-  // из sessionStorage (дата рождения туда не пишется).
+  // Без параметра показываем собственный результат текущей вкладки
+  // из sessionStorage (дата рождения туда не пишется), иначе — пустую форму.
+  const showOwnResult = useCallback(() => {
+    const stored = readStoredResult();
+    setResultNumber(stored?.number ?? null);
+    setLifePath(stored?.lifePath ?? null);
+    setSharedView(false);
+    setPhase(stored ? "result" : "input");
+  }, []);
+
   useEffect(() => {
     if (
-      parseOberegNumberParam(
+      !parseOberegNumberParam(
         new URLSearchParams(window.location.search).get("god"),
       )
     ) {
-      return;
+      showOwnResult();
     }
-    try {
-      const stored = parseStoredOberegResult(
-        window.sessionStorage.getItem(STORAGE_KEY),
-      );
-      if (stored && readingForNumber(stored.number)) {
-        setResultNumber(stored.number);
-        setLifePath(stored.lifePath);
-        setSharedView(false);
-        setPhase("result");
-      }
-    } catch {
-      // sessionStorage недоступен — начинаем с пустой формы
-    }
-  }, []);
+  }, [showOwnResult]);
 
   // Ссылка с результатом (?god=5) — показываем чужую подборку и зовём
-  // рассчитать свою. Эффект следит и за переходами по карточкам чисел.
+  // рассчитать свою. Эффект следит и за переходами по карточкам чисел,
+  // а при возврате на адрес без `god` («Назад») убирает чужую подборку.
   useEffect(() => {
     if (!sharedNumber) {
-      processedSharedParamRef.current = null;
+      if (processedSharedParamRef.current !== null) {
+        processedSharedParamRef.current = null;
+        showOwnResult();
+      }
       return;
     }
     if (processedSharedParamRef.current === sharedParam) return;
@@ -209,7 +227,7 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
     setSharedView(true);
     setPhase("result");
     reachGoal("obereg_shared_result_view", { number: sharedNumber });
-  }, [sharedParam, sharedNumber]);
+  }, [sharedParam, sharedNumber, showOwnResult]);
 
   const reading = resultNumber ? readingForNumber(resultNumber) : undefined;
   const availableIds = useMemo(
@@ -293,6 +311,7 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
       }
       const url = new URL(window.location.href);
       if (url.searchParams.has("god")) {
+        processedSharedParamRef.current = null;
         url.searchParams.delete("god");
         window.history.replaceState(null, "", url);
       }
@@ -340,6 +359,7 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
     } catch {
       // sessionStorage недоступен — пропускаем
     }
+    processedSharedParamRef.current = null;
     const url = new URL(window.location.href);
     url.searchParams.delete("god");
     window.history.replaceState(null, "", url);
