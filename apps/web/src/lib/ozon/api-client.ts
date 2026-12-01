@@ -5,13 +5,24 @@ import type { ExtractedAttributes, OzonProductInfoV3 } from "./transformers";
 import { extractAttributes, ozonProductInfoV3Schema } from "./transformers";
 
 const OZON_API_URL = "https://api-seller.ozon.ru";
+const PRODUCT_LIST_PAGE_SIZE = 1000;
+const PRODUCT_INFO_BATCH_SIZE = 1000;
+const PRODUCT_ATTRIBUTES_BATCH_SIZE = 100;
 
 interface OzonProductListResponse {
   result: {
     items: { product_id: number; offer_id: string }[];
-    total: number;
+    total_items?: number;
     last_id: string;
   };
+}
+
+function chunks<T>(items: T[], size: number): T[][] {
+  const result: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    result.push(items.slice(i, i + size));
+  }
+  return result;
 }
 
 async function fetchProductIdsByVisibility(
@@ -19,30 +30,44 @@ async function fetchProductIdsByVisibility(
   clientId: string,
   apiKey: string,
 ): Promise<number[] | null> {
-  const res = await fetch(`${OZON_API_URL}/v3/product/list`, {
-    signal: AbortSignal.timeout(6000),
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Client-Id": clientId,
-      "Api-Key": apiKey,
-    },
-    body: JSON.stringify({
-      filter: { visibility },
-      last_id: "",
-      limit: 100,
-    }),
-    next: { revalidate: 3600 },
-  });
+  const productIds: number[] = [];
+  let lastId = "";
 
-  if (!res.ok) {
-    const text = await res.text();
-    logger.warn("ozon.list.failed", { visibility, status: res.status, text });
-    return null;
+  while (true) {
+    const res = await fetch(`${OZON_API_URL}/v3/product/list`, {
+      signal: AbortSignal.timeout(6000),
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Client-Id": clientId,
+        "Api-Key": apiKey,
+      },
+      body: JSON.stringify({
+        filter: { visibility },
+        last_id: lastId,
+        limit: PRODUCT_LIST_PAGE_SIZE,
+      }),
+      next: { revalidate: 3600 },
+    });
+
+    if (!res.ok) {
+      const text = await res.text();
+      logger.warn("ozon.list.failed", { visibility, status: res.status, text });
+      return null;
+    }
+
+    const data: OzonProductListResponse = await res.json();
+    productIds.push(...data.result.items.map((item) => item.product_id));
+    const nextLastId = data.result.last_id;
+    if (
+      data.result.items.length < PRODUCT_LIST_PAGE_SIZE ||
+      !nextLastId ||
+      nextLastId === lastId
+    ) {
+      return productIds;
+    }
+    lastId = nextLastId;
   }
-
-  const data: OzonProductListResponse = await res.json();
-  return data.result.items.map((item) => item.product_id);
 }
 
 async function fetchProductIds(
@@ -68,77 +93,89 @@ async function fetchProductDetails(
   clientId: string,
   apiKey: string,
 ): Promise<OzonProductInfoV3[] | null> {
-  const res = await fetch(`${OZON_API_URL}/v3/product/info/list`, {
-    signal: AbortSignal.timeout(6000),
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Client-Id": clientId,
-      "Api-Key": apiKey,
-    },
-    body: JSON.stringify({ product_id: productIds }),
-    next: { revalidate: 3600 },
-  });
-
-  if (!res.ok) {
-    const text = await res.text();
-    logger.warn("ozon.info.failed", { status: res.status, text });
-    return null;
-  }
-
   const responseSchema = z.looseObject({
     items: z.array(ozonProductInfoV3Schema).optional(),
     result: z
       .looseObject({ items: z.array(ozonProductInfoV3Schema).optional() })
       .optional(),
   });
-  const parsed = responseSchema.safeParse(await res.json());
-  if (!parsed.success) {
-    logger.warn("ozon.info.validation_failed");
-    return null;
+  const items: OzonProductInfoV3[] = [];
+
+  for (const batch of chunks(productIds, PRODUCT_INFO_BATCH_SIZE)) {
+    const res = await fetch(`${OZON_API_URL}/v3/product/info/list`, {
+      signal: AbortSignal.timeout(6000),
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Client-Id": clientId,
+        "Api-Key": apiKey,
+      },
+      body: JSON.stringify({ product_id: batch }),
+      next: { revalidate: 3600 },
+    });
+
+    if (!res.ok) {
+      const text = await res.text();
+      logger.warn("ozon.info.failed", { status: res.status, text });
+      return null;
+    }
+
+    const parsed = responseSchema.safeParse(await res.json());
+    if (!parsed.success) {
+      logger.warn("ozon.info.validation_failed");
+      return null;
+    }
+    items.push(...(parsed.data.items ?? parsed.data.result?.items ?? []));
   }
-  const items: OzonProductInfoV3[] =
-    parsed.data.items ?? parsed.data.result?.items ?? [];
+
   return items;
 }
+
+type ProductAttributesItem = {
+  id: number;
+  attributes?: {
+    id?: number;
+    attribute_id?: number;
+    values?: { value?: string }[];
+  }[];
+};
 
 async function fetchProductAttributesByVisibility(
   visibility: "ALL" | "ARCHIVED",
   productIds: number[],
   clientId: string,
   apiKey: string,
-): Promise<
-  {
-    id: number;
-    attributes?: {
-      id?: number;
-      attribute_id?: number;
-      values?: { value?: string }[];
-    }[];
-  }[]
-> {
-  const res = await fetch(`${OZON_API_URL}/v4/product/info/attributes`, {
-    signal: AbortSignal.timeout(6000),
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Client-Id": clientId,
-      "Api-Key": apiKey,
-    },
-    body: JSON.stringify({
-      filter: { product_id: productIds, visibility },
-      last_id: "",
-      limit: 100,
-      sort_by: "",
-      sort_dir: "",
-    }),
-    next: { revalidate: 3600 },
-  });
+): Promise<ProductAttributesItem[]> {
+  const items: ProductAttributesItem[] = [];
 
-  if (!res.ok) return [];
+  for (const batch of chunks(productIds, PRODUCT_ATTRIBUTES_BATCH_SIZE)) {
+    const res = await fetch(`${OZON_API_URL}/v4/product/info/attributes`, {
+      signal: AbortSignal.timeout(6000),
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Client-Id": clientId,
+        "Api-Key": apiKey,
+      },
+      body: JSON.stringify({
+        filter: { product_id: batch, visibility },
+        last_id: "",
+        limit: PRODUCT_ATTRIBUTES_BATCH_SIZE,
+        sort_by: "",
+        sort_dir: "",
+      }),
+      next: { revalidate: 3600 },
+    });
 
-  const data = await res.json();
-  return data.result ?? [];
+    if (!res.ok) return [];
+
+    const data = await res.json();
+    if (Array.isArray(data.result)) {
+      items.push(...(data.result as ProductAttributesItem[]));
+    }
+  }
+
+  return items;
 }
 
 async function fetchProductAttributes(
