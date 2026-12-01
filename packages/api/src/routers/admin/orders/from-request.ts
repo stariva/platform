@@ -108,6 +108,7 @@ export const fromRequest = adminProcedure
             id,
             kind: "made_to_order",
             requestNumber: input.number,
+            requestedAt: new Date(),
             attribution: attributionOf(request.data),
             visitor: request.visitor,
             contactName: input.contactName,
