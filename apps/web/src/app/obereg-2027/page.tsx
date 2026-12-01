@@ -135,9 +135,25 @@ export default async function OberegPage() {
     };
   }
 
-  const somePrice = Object.values(ornamentData).find(
-    (item) => item?.purchasable && item.price,
-  );
+  const purchasablePrices = Object.values(ornamentData)
+    .filter(
+      (
+        item,
+      ): item is {
+        price: number;
+        purchasable: true;
+        currency: "RUB";
+        slug: string;
+        image: string;
+      } => Boolean(item?.purchasable && item.price && item.currency === "RUB"),
+    )
+    .map((item) => item.price);
+  const priceLabel = (() => {
+    if (purchasablePrices.length === 0) return undefined;
+    const min = Math.min(...purchasablePrices);
+    const uniform = purchasablePrices.every((price) => price === min);
+    return `${uniform ? "по" : "от"} ${formatPrice(min)}`;
+  })();
 
   return (
     <>
@@ -223,8 +239,8 @@ export default async function OberegPage() {
             <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-taupe sm:text-lg">
               Дата рождения складывается в число года, а число — в семь
               фигурок-оберегов с народными орнаментами.
-              {somePrice?.price
-                ? ` Фигурки по ${formatPrice(somePrice.price)} — небьющиеся, с подвесами.`
+              {priceLabel
+                ? ` Фигурки ${priceLabel} — небьющиеся, с подвесами.`
                 : ""}
             </p>
             <div className="mt-8 sm:mt-10">

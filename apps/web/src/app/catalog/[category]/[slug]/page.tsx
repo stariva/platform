@@ -34,7 +34,7 @@ import {
   madeToOrderLeadTime,
   madeToOrderLeadTimeDays,
 } from "@/lib/made-to-order";
-import { isNewYearSubcategory } from "@/lib/new-year";
+import { newYearSubcategoryFor } from "@/lib/new-year";
 import {
   getCategoryBySlug,
   getProductSection,
@@ -264,7 +264,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
             ? kitFaq(
                 isPurchasable(product) ? shipsFromLabel(product.slug) : null,
               )
-            : isNewYearSubcategory(product.subcategory)
+            : newYearSubcategoryFor(product)
               ? NEW_YEAR_FAQ
               : (faq[categorySlug] ?? faq.interior)
         }

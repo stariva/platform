@@ -39,6 +39,8 @@ import {
   ornamentMeaningForSlug,
   ornamentSets,
   ornamentSlug,
+  parseOrnamentParam,
+  parseOrnamentsParam,
   pluralCells,
   pluralFigurines,
   pluralGiftBoxes,
@@ -842,12 +844,11 @@ export function NewYearConfigurator({
     if (preselectApplied.current) return;
     preselectApplied.current = true;
     const params = new URLSearchParams(window.location.search);
+    const singleSlug = parseOrnamentParam(params.get("ornament"));
     const slugs = [
-      ...(params.get("ornaments")?.split(",") ?? []),
-      ...(params.get("ornament") ?? "").split(","),
-    ]
-      .map((slug) => slug.trim())
-      .filter(Boolean);
+      ...parseOrnamentsParam(params.get("ornaments")),
+      ...(singleSlug ? [singleSlug] : []),
+    ];
     if (slugs.length === 0) return;
     const additions = new Map<string, number>();
     for (const slug of slugs) {
@@ -1461,10 +1462,14 @@ export function NewYearConfigurator({
                   или оставить место для своих игрушек.
                 </p>
               )}
-              <p className="mt-3 rounded-xl bg-(--ny-accent)/8 px-3 py-2.5 text-xs leading-relaxed text-espresso">
-                Дарите двоим? При заказе двух наборов футляр для второго — за
-                полцены: скидка посчитается в корзине автоматически.
-              </p>
+              {/* Акция считается только по готовым наборам — см. new-year-second-box-offer */}
+              {mode === "set" && (
+                <p className="mt-3 rounded-xl bg-(--ny-accent)/8 px-3 py-2.5 text-xs leading-relaxed text-espresso">
+                  Дарите двоим? При заказе двух готовых наборов с футлярами
+                  футляр для второго — за полцены: скидка посчитается в корзине
+                  автоматически.
+                </p>
+              )}
             </fieldset>
           ) : (
             <p className="mt-6 rounded-xl border border-dashed border-espresso/15 p-3 text-xs leading-relaxed text-taupe">

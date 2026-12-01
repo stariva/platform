@@ -14,14 +14,16 @@ import {
   ornaments,
 } from "@/lib/new-year";
 import {
-  isValidBirthDate,
+  birthDateSchema,
   lifePathEssences,
   lifePathNumber,
   masterNumberNotes,
   OBEREG_YEAR,
-  oberegPickIds,
+  parseOberegNumberParam,
   personalYearNumber,
   readingForNumber,
+  resolveOberegPickIds,
+  YEAR_SYMBOL_ID,
 } from "@/lib/obereg";
 import { formatPrice } from "@/lib/products";
 import { cn } from "@/lib/utils";
@@ -150,6 +152,9 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
   const [date, setDate] = useState<BirthDate>({ day: "", month: "", year: "" });
   const [error, setError] = useState<string | null>(null);
   const [resultNumber, setResultNumber] = useState<number | null>(null);
+  const [lifePath, setLifePath] = useState<ReturnType<
+    typeof lifePathNumber
+  > | null>(null);
   const [sharedView, setSharedView] = useState(false);
   const [copied, setCopied] = useState(false);
   const dayRef = useRef<HTMLInputElement>(null);
@@ -163,9 +168,10 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
   // Ссылка с результатом (?god=5) — показываем чужую подборку и зовём
   // рассчитать свою.
   useEffect(() => {
-    const param = new URLSearchParams(window.location.search).get("god");
-    const num = param ? Number.parseInt(param, 10) : Number.NaN;
-    if (num >= 1 && num <= 9 && readingForNumber(num)) {
+    const num = parseOberegNumberParam(
+      new URLSearchParams(window.location.search).get("god"),
+    );
+    if (num && readingForNumber(num)) {
       setResultNumber(num);
       setSharedView(true);
       setPhase("result");
@@ -174,9 +180,19 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
   }, []);
 
   const reading = resultNumber ? readingForNumber(resultNumber) : undefined;
+  const availableIds = useMemo(
+    () =>
+      new Set(
+        Object.entries(data)
+          .filter(([, item]) => item?.purchasable)
+          .map(([id]) => id as Ornament["id"]),
+      ),
+    [data],
+  );
   const pickIds = useMemo(
-    () => (resultNumber ? oberegPickIds(resultNumber) : []),
-    [resultNumber],
+    () =>
+      resultNumber ? resolveOberegPickIds(resultNumber, availableIds) : [],
+    [resultNumber, availableIds],
   );
 
   const picksTotal = useMemo(() => {
@@ -208,17 +224,15 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
     };
 
   const calculate = () => {
-    const day = Number.parseInt(date.day, 10);
-    const month = Number.parseInt(date.month, 10);
-    const year = Number.parseInt(date.year, 10);
-    if (!date.day || !date.month || !date.year) {
-      setError("Введите дату рождения полностью — день, месяц и год");
+    const parsed = birthDateSchema.safeParse(date);
+    if (!parsed.success) {
+      setError(
+        parsed.error.issues[0]?.message ??
+          "Такой даты не существует — проверьте день, месяц и год",
+      );
       return;
     }
-    if (!isValidBirthDate(day, month, year)) {
-      setError("Такой даты не существует — проверьте день, месяц и год");
-      return;
-    }
+    const { day, month, year } = parsed.data;
     setError(null);
     setPhase("calculating");
     const personal = personalYearNumber(day, month, OBEREG_YEAR);
@@ -230,12 +244,15 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
     });
     timerRef.current = window.setTimeout(() => {
       setResultNumber(personal);
+      setLifePath(path);
       setSharedView(false);
       setPhase("result");
       reachGoal("obereg_result", { number: personal });
       const url = new URL(window.location.href);
-      url.searchParams.set("god", String(personal));
-      window.history.replaceState(null, "", url);
+      if (url.searchParams.has("god")) {
+        url.searchParams.delete("god");
+        window.history.replaceState(null, "", url);
+      }
       window.setTimeout(() => {
         resultRef.current?.scrollIntoView({
           behavior: "smooth",
@@ -272,6 +289,7 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
   const reset = () => {
     setPhase("input");
     setResultNumber(null);
+    setLifePath(null);
     setSharedView(false);
     setDate({ day: "", month: "", year: "" });
     const url = new URL(window.location.href);
@@ -279,15 +297,6 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
     window.history.replaceState(null, "", url);
     window.setTimeout(() => dayRef.current?.focus(), 60);
   };
-
-  const lifePath =
-    phase === "result" && date.day && date.month && date.year
-      ? lifePathNumber(
-          Number.parseInt(date.day, 10),
-          Number.parseInt(date.month, 10),
-          Number.parseInt(date.year, 10),
-        )
-      : null;
 
   return (
     <div className="w-full">
@@ -306,7 +315,7 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
                   Ваша дата рождения
                 </h2>
               </div>
-              <div className="flex items-start gap-3">
+              <div data-analytics-private className="flex items-start gap-3">
                 <label className="flex-1">
                   <span className="mb-1.5 block text-xs font-medium tracking-wide text-taupe">
                     День
@@ -453,7 +462,9 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
                     index={index}
                     featured={index === 0}
                     badge={
-                      index === 0 ? `Символ ${OBEREG_YEAR} года` : undefined
+                      id === YEAR_SYMBOL_ID
+                        ? `Символ ${OBEREG_YEAR} года`
+                        : undefined
                     }
                   />
                 </div>

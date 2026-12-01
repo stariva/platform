@@ -69,18 +69,21 @@ const MAX_RUBLES = 21_474_836;
 const optionalText = (max: number) => z.string().trim().max(max);
 const days = z.number().int().min(1).max(365).nullable();
 
+/** Адрес товара в URL: один контракт для формы админки и ссылок витрины. */
+export const productSlugSchema = z
+  .string()
+  .trim()
+  .min(1, "Укажите адрес")
+  .max(200)
+  .regex(
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    "Только латиница в нижнем регистре, цифры и дефисы",
+  );
+
 export const productFormSchema = z
   .object({
     name: z.string().trim().min(1, "Укажите название").max(200),
-    slug: z
-      .string()
-      .trim()
-      .min(1, "Укажите адрес")
-      .max(200)
-      .regex(
-        /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
-        "Только латиница в нижнем регистре, цифры и дефисы",
-      ),
+    slug: productSlugSchema,
     description: z.string().max(20_000),
     category: z.enum(categoryIds),
     subcategory: z.enum(subcategoryIds),

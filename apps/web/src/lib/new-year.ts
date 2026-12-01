@@ -1,3 +1,5 @@
+import { productSlugSchema } from "@stariva/validators";
+import { z } from "zod";
 import type { Product } from "./catalog/types";
 
 /** Merchandising only: prices, photos and descriptions always come from products.
@@ -312,6 +314,29 @@ export function isNewYearSubcategory(
   subcategory: string,
 ): subcategory is NewYearSubcategory {
   return (NEW_YEAR_SUBCATEGORIES as readonly string[]).includes(subcategory);
+}
+
+/** Slug фигурки из `?ornament=` ссылки «Собрать набор»; мусор отбрасываем. */
+export function parseOrnamentParam(value: string | null): string | undefined {
+  const parsed = productSlugSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
+const ornamentsParamSchema = z
+  .string()
+  .max(2000)
+  .transform((value) =>
+    value
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean),
+  )
+  .pipe(z.array(productSlugSchema).max(32));
+
+/** Список slug'ов из `?ornaments=` (персональная подборка); мусор отбрасываем. */
+export function parseOrnamentsParam(value: string | null): string[] {
+  const parsed = ornamentsParamSchema.safeParse(value);
+  return parsed.success ? parsed.data : [];
 }
 
 /** Компактная карточка товара для интерактивного конфигуратора. */

@@ -1,12 +1,15 @@
 import { expect, test } from "bun:test";
 import { ornaments } from "./new-year";
 import {
+  birthDateSchema,
   isValidBirthDate,
   lifePathNumber,
   OBEREG_YEAR,
   oberegPickIds,
+  parseOberegNumberParam,
   personalYearNumber,
   personalYearReadings,
+  resolveOberegPickIds,
   YEAR_SYMBOL_ID,
 } from "./obereg";
 
@@ -77,4 +80,57 @@ test("birth date validation respects months and leap years", () => {
   expect(isValidBirthDate(15, 5, 1800)).toBe(false);
   expect(isValidBirthDate(15, 5, new Date().getFullYear() + 1)).toBe(false);
   expect(isValidBirthDate(1, 11, 1986)).toBe(true);
+});
+
+test("parseOberegNumberParam accepts only exact digits 1-9", () => {
+  for (let num = 1; num <= 9; num++) {
+    expect(parseOberegNumberParam(String(num))).toBe(num);
+  }
+  expect(parseOberegNumberParam("5abc")).toBeUndefined();
+  expect(parseOberegNumberParam("0")).toBeUndefined();
+  expect(parseOberegNumberParam("10")).toBeUndefined();
+  expect(parseOberegNumberParam(" 5 ")).toBeUndefined();
+  expect(parseOberegNumberParam("")).toBeUndefined();
+  expect(parseOberegNumberParam(null)).toBeUndefined();
+});
+
+test("birthDateSchema validates user input with zod", () => {
+  expect(
+    birthDateSchema.safeParse({ day: "01", month: "11", year: "1986" }),
+  ).toEqual({
+    success: true,
+    data: { day: 1, month: 11, year: 1986 },
+  });
+  const missing = birthDateSchema.safeParse({ day: "01", month: "", year: "" });
+  expect(missing.success).toBe(false);
+  if (!missing.success) {
+    expect(missing.error.issues[0]?.message).toContain("полностью");
+  }
+  const invalid = birthDateSchema.safeParse({
+    day: "29",
+    month: "02",
+    year: "2001",
+  });
+  expect(invalid.success).toBe(false);
+  if (!invalid.success) {
+    expect(invalid.error.issues[0]?.message).toContain("не существует");
+  }
+});
+
+test("resolveOberegPickIds replaces unavailable ornaments to keep 7 picks", () => {
+  const base = oberegPickIds(1);
+  // Empty availability set degrades to static picks
+  expect(resolveOberegPickIds(1, new Set())).toEqual(base);
+
+  // Removing one pick replaces it with another available ornament
+  const allExceptOne = new Set(
+    ornaments.map((item) => item.id).filter((id) => id !== base[2]),
+  );
+  const resolved = resolveOberegPickIds(1, allExceptOne);
+  expect(resolved).toHaveLength(7);
+  expect(resolved).not.toContain(base[2]);
+  expect(new Set(resolved).size).toBe(7);
+  for (const id of resolved) {
+    expect(allExceptOne.has(id)).toBe(true);
+  }
 });

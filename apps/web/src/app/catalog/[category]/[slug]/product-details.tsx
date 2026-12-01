@@ -41,11 +41,11 @@ import {
 } from "@/lib/made-to-order";
 import {
   isNewYearProductPurchasable,
-  isNewYearSubcategory,
   MIN_NEW_YEAR_ORNAMENT_QUANTITY,
   NEW_YEAR_PATH,
   type NewYearSubcategory,
   newYearFigurinesPerItem,
+  newYearSubcategoryFor,
   ornamentMeaningForSlug,
   pluralFigurines,
 } from "@/lib/new-year";
@@ -209,6 +209,36 @@ function NewYearPurchasePanel({
     );
   }
 
+  // Футляр без фигурок не оформить: минимум заказа считается по фигуркам,
+  // поэтому ведём в конфигуратор, где футляр подбирается под состав.
+  if (subcategory === "gift_boxes") {
+    return (
+      <div className="mb-8 rounded-xl border border-espresso/8 bg-sand p-5">
+        <div className="flex items-center gap-2 label-caps text-[11px] text-terracotta mb-2">
+          <span className="size-1.5 rounded-full bg-terracotta" />
+          Новогодняя коллекция · изготовим за 2–4 дня
+        </div>
+        <p className="text-taupe text-[13px] leading-relaxed mb-5">
+          Футляр продаётся вместе с фигурками — минимальный заказ{" "}
+          {MIN_NEW_YEAR_ORNAMENT_QUANTITY} штук. Выберите готовый набор или
+          соберите свой в конфигураторе и добавьте подарочный футляр.
+        </p>
+        {purchasable ? (
+          <Button
+            asChild
+            className="w-full bg-terracotta hover:bg-espresso text-white py-3.5 h-auto rounded-2xl transition-colors label-caps"
+          >
+            <Link href={`${NEW_YEAR_PATH}#configurator`}>
+              Собрать набор в футляре
+            </Link>
+          </Button>
+        ) : (
+          <p className="text-taupe text-[13px]">Скоро появится в продаже.</p>
+        )}
+      </div>
+    );
+  }
+
   const figurines =
     subcategory === "ornament_sets" ? newYearFigurinesPerItem(product.slug) : 0;
 
@@ -292,9 +322,8 @@ export function ProductDetails({
   const kit = isKit(product);
   // Новогодние фигурки печатаются, а не плетутся: тексты про шнур, мерки
   // и абажуры им не подходят, как и заявка с предоплатой.
-  const newYearSubcategory = isNewYearSubcategory(product.subcategory)
-    ? product.subcategory
-    : null;
+  // Старые сезонные товары ещё лежат в planters — узнаём их по slug.
+  const newYearSubcategory = newYearSubcategoryFor(product) ?? null;
   // Покупать можно сразу, но отправляем с даты: вместо «1–2 дня» пишем её
   const shipsFrom = shipsFromLabel(product.slug);
   const faqItems = kit

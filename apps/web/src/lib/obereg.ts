@@ -1,4 +1,5 @@
-import type { Ornament } from "./new-year";
+import { z } from "zod";
+import { type Ornament, ornaments } from "./new-year";
 
 /**
  * Игра-подборка «Оберег на 2027 год»: личное число года по дню и месяцу
@@ -163,6 +164,30 @@ export function oberegPickIds(num: number): Ornament["id"][] {
   return [YEAR_SYMBOL_ID, ...reading.mainIds, ...reading.supportIds];
 }
 
+/**
+ * Подборка с учётом доступных к заказу фигурок: снятые с продажи позиции
+ * заменяем другими доступными из коллекции, чтобы набор сохранил 7 фигурок.
+ * Если каталог недоступен (пустой набор доступных), возвращаем статическую подборку.
+ */
+export function resolveOberegPickIds(
+  num: number,
+  availableIds?: ReadonlySet<Ornament["id"]>,
+): Ornament["id"][] {
+  const base = oberegPickIds(num);
+  if (!availableIds || availableIds.size === 0) return base;
+  const picks = base.filter((id) => availableIds.has(id));
+  if (picks.length >= base.length) return picks;
+  const chosen = new Set(picks);
+  for (const ornament of ornaments) {
+    if (picks.length >= base.length) break;
+    if (availableIds.has(ornament.id) && !chosen.has(ornament.id)) {
+      picks.push(ornament.id);
+      chosen.add(ornament.id);
+    }
+  }
+  return picks;
+}
+
 /** Одна фраза о числе жизненного пути — вторая строка результата. */
 export const lifePathEssences: Record<number, string> = {
   1: "лидер и первопроходец — вам важно идти своим путём",
@@ -194,3 +219,49 @@ export function isValidBirthDate(
   const daysInMonth = new Date(year, month, 0).getDate();
   return day <= daysInMonth;
 }
+
+const oberegNumberParamSchema = z
+  .string()
+  .regex(/^[1-9]$/)
+  .transform((value) => Number.parseInt(value, 10));
+
+/** Число года из `?god=` ссылки с результатом; принимает строго 1–9. */
+export function parseOberegNumberParam(
+  value: string | null,
+): number | undefined {
+  const parsed = oberegNumberParamSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
+const INCOMPLETE_DATE_ERROR =
+  "Введите дату рождения полностью — день, месяц и год";
+const INVALID_DATE_ERROR =
+  "Такой даты не существует — проверьте день, месяц и год";
+
+/** Схема валидации даты рождения из формы игры. */
+export const birthDateSchema = z
+  .object({
+    day: z
+      .string()
+      .trim()
+      .min(1, INCOMPLETE_DATE_ERROR)
+      .regex(/^\d{1,2}$/, INVALID_DATE_ERROR),
+    month: z
+      .string()
+      .trim()
+      .min(1, INCOMPLETE_DATE_ERROR)
+      .regex(/^\d{1,2}$/, INVALID_DATE_ERROR),
+    year: z
+      .string()
+      .trim()
+      .min(1, INCOMPLETE_DATE_ERROR)
+      .regex(/^\d{4}$/, INVALID_DATE_ERROR),
+  })
+  .transform(({ day, month, year }) => ({
+    day: Number.parseInt(day, 10),
+    month: Number.parseInt(month, 10),
+    year: Number.parseInt(year, 10),
+  }))
+  .refine(({ day, month, year }) => isValidBirthDate(day, month, year), {
+    message: INVALID_DATE_ERROR,
+  });
