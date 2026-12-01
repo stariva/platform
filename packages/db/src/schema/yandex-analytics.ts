@@ -186,6 +186,11 @@ export const directStats = pgTable(
   (t) => [
     index("direct_stats_date_idx").on(t.date),
     index("direct_stats_campaign_idx").on(t.campaignId),
+    // Конверсии очень редкие; отчёт вытаскивает только эти строки, не сканируя
+    // весь гранулярный срез статистики.
+    index("direct_stats_conversions_date_idx")
+      .on(t.date)
+      .where(sql`${t.conversions} IS NOT NULL`),
   ],
 );
 

@@ -1,3 +1,4 @@
+import { advertising } from "./advertising";
 import {
   addExpense,
   campaign,
@@ -38,6 +39,7 @@ import {
 import { report } from "./report";
 
 export const adminCrmRouter = {
+  advertising,
   report,
   analytics,
   profit,
