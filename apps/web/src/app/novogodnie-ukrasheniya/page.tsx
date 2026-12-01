@@ -319,6 +319,12 @@ function Collection({
             image: absoluteImageUrl(SITE_URL, newYearProductImage(product)),
             price: product.price,
             currency: product.currency,
+            // Как в ProductJsonLd: под заказ — BackOrder, снятое — OutOfStock
+            availability: isCatalogProductBuyable(product)
+              ? "InStock"
+              : isNewYearProductPurchasable(product)
+                ? "BackOrder"
+                : "OutOfStock",
           }))}
         />
       )}

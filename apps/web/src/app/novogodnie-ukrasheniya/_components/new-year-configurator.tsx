@@ -39,6 +39,7 @@ import {
   ornamentMeaningForSlug,
   ornamentSets,
   ornamentSlug,
+  parseOrnamentParam,
   pluralCells,
   pluralFigurines,
   pluralGiftBoxes,
@@ -839,7 +840,9 @@ export function NewYearConfigurator({
   useEffect(() => {
     if (preselectApplied.current) return;
     preselectApplied.current = true;
-    const slug = new URLSearchParams(window.location.search).get("ornament");
+    const slug = parseOrnamentParam(
+      new URLSearchParams(window.location.search).get("ornament"),
+    );
     if (!slug) return;
     const product = ornaments.find(
       (item) => item.slug === slug && purchasable(item),
@@ -1437,10 +1440,14 @@ export function NewYearConfigurator({
                   или оставить место для своих игрушек.
                 </p>
               )}
-              <p className="mt-3 rounded-xl bg-(--ny-accent)/8 px-3 py-2.5 text-xs leading-relaxed text-espresso">
-                Дарите двоим? При заказе двух наборов футляр для второго — за
-                полцены: скидка посчитается в корзине автоматически.
-              </p>
+              {/* Акция считается только по готовым наборам — см. new-year-second-box-offer */}
+              {mode === "set" && (
+                <p className="mt-3 rounded-xl bg-(--ny-accent)/8 px-3 py-2.5 text-xs leading-relaxed text-espresso">
+                  Дарите двоим? При заказе двух готовых наборов с футлярами
+                  футляр для второго — за полцены: скидка посчитается в корзине
+                  автоматически.
+                </p>
+              )}
             </fieldset>
           ) : (
             <p className="mt-6 rounded-xl border border-dashed border-espresso/15 p-3 text-xs leading-relaxed text-taupe">

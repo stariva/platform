@@ -20,6 +20,7 @@ import {
   ornamentSets,
   ornamentSlug,
   ornaments,
+  parseOrnamentParam,
   pluralGiftBoxes,
   sharedNewYearOrnamentSpecs,
 } from "./new-year";
@@ -358,4 +359,14 @@ test("every ornament and set provides a symbolic meaning and detail decoding", (
     assert.ok(set.meaning.length > 0, set.slug);
     assert.ok(set.description.length > 0, set.slug);
   }
+});
+
+test("parseOrnamentParam accepts catalog slugs and drops anything else", () => {
+  const slug = ornamentSlug(ornaments[0].id);
+  assert.equal(parseOrnamentParam(slug), slug);
+  assert.equal(parseOrnamentParam(null), undefined);
+  assert.equal(parseOrnamentParam(""), undefined);
+  assert.equal(parseOrnamentParam("<script>"), undefined);
+  assert.equal(parseOrnamentParam("Koza"), undefined);
+  assert.equal(parseOrnamentParam("a".repeat(121)), undefined);
 });

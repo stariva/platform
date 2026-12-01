@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Product } from "@/lib/catalog/types";
+import { ornamentSlug, ornaments } from "@/lib/new-year";
 import { productMetaDescription, productMetaTitle } from "./product-seo";
 
 const product = {
@@ -31,4 +32,19 @@ test("keeps the fallback description snippet-sized", () => {
   const description = productMetaDescription(long);
   assert.ok(description.length <= 160);
   assert.ok(description.endsWith("…"));
+});
+
+test("seasonal figurines still filed under planters get the printed tail", () => {
+  const legacy = {
+    ...product,
+    slug: ornamentSlug(ornaments[0].id),
+    subcategory: "planters",
+  } as Product;
+  assert.match(productMetaDescription(legacy), /Небьющиеся/);
+  const planter = {
+    ...product,
+    slug: "kashpo",
+    subcategory: "planters",
+  } as Product;
+  assert.match(productMetaDescription(planter), /Ручная работа/);
 });
