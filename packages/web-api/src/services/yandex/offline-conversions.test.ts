@@ -3,7 +3,9 @@ import {
   conversionPeriod,
   conversionsCsv,
   filterBrowserDuplicates,
+  goalIdentifier,
   hitOrderId,
+  isMadeToOrderRequest,
   matchBrowserHits,
   type OfflineConversion,
 } from "./offline-conversions";
@@ -196,4 +198,50 @@ test("период: до начала вчерашних суток по Мос�
   // Хиты выгружены по 20.11 по Москве: окно +24 ч конверсии должно в него влезать
   expect(to.toISOString()).toBe("2026-11-19T21:00:00.000Z");
   expect(from.toISOString()).toBe("2026-10-31T22:30:00.000Z");
+});
+
+test("цель распознаётся по условию JavaScript-события, а не по названию", () => {
+  expect(
+    goalIdentifier({
+      name: "Оплата товара",
+      data: {
+        type: "action",
+        conditions: [{ type: "exact", url: "order_paid" }],
+      },
+    }),
+  ).toBe("order_paid");
+  expect(goalIdentifier({ name: "Заказ оплачен (order_paid)", data: {} })).toBe(
+    "order_paid",
+  );
+  expect(goalIdentifier({ name: "Звонок", data: { type: "call" } })).toBe(
+    undefined,
+  );
+});
+
+test("заявка под заказ отличается от мгновенного заказа", () => {
+  const createdAt = new Date("2026-11-20T12:00:00Z");
+  expect(
+    isMadeToOrderRequest({ kind: "stock", createdAt, approvedAt: null }),
+  ).toBe(false);
+  expect(
+    isMadeToOrderRequest({
+      kind: "made_to_order",
+      createdAt,
+      approvedAt: null,
+    }),
+  ).toBe(true);
+  expect(
+    isMadeToOrderRequest({
+      kind: "made_to_order",
+      createdAt,
+      approvedAt: new Date("2026-11-20T12:00:00.020Z"),
+    }),
+  ).toBe(false);
+  expect(
+    isMadeToOrderRequest({
+      kind: "made_to_order",
+      createdAt,
+      approvedAt: new Date("2026-11-21T09:00:00Z"),
+    }),
+  ).toBe(true);
 });

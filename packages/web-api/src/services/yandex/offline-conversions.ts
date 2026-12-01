@@ -105,6 +105,23 @@ export function conversionPeriod(now = new Date()): { from: Date; to: Date } {
   };
 }
 
+/**
+ * Заказ под заказ из формы заявки, а не из мгновенного оформления. Оба вида
+ * made_to_order, но мгновенный заказ одобрен в момент создания, а заявку
+ * мастер одобряет позже (или ещё не одобрила).
+ */
+export function isMadeToOrderRequest(order: {
+  kind: "stock" | "made_to_order";
+  createdAt: Date;
+  approvedAt: Date | null;
+}): boolean {
+  if (order.kind !== "made_to_order") return false;
+  if (!order.approvedAt) return true;
+  return order.approvedAt.getTime() - order.createdAt.getTime() > 60_000;
+}
+
+const REVERSED_STATUSES = new Set(["refunded", "canceled"]);
+
 /** Конверсии по всем заказам с ClientID, которых ещё нет в загрузках. */
 export async function collectOfflineConversions(
   now = new Date(),
@@ -145,7 +162,9 @@ export async function collectOfflineConversions(
   const productRows = await db
     .select({
       id: productOrders.id,
+      kind: productOrders.kind,
       status: productOrders.status,
+      approvedAt: productOrders.approvedAt,
       amountTotal: productOrders.amountTotal,
       createdAt: productOrders.createdAt,
       paidAt: productOrders.paidAt,
@@ -195,14 +214,18 @@ export async function collectOfflineConversions(
       conversionAt: row.createdAt,
       priceRub: rubles(row.amountTotal),
     };
+    // Заявка под заказ — не оформленный заказ: браузер шлёт для неё
+    // made_to_order_request, а оплату по ней учитывает order_paid
     if (
+      !isMadeToOrderRequest(row) &&
       inPeriod(row.createdAt) &&
       !uploaded.has(`product:${row.id}:order_created`)
     )
       fresh.push(created);
 
-    // Возвращённый заказ — не конверсия, даже если оплата когда-то прошла.
-    if (inPeriod(row.paidAt) && row.status !== "refunded") {
+    // Возвращённый или отменённый после оплаты заказ (деньги возвращаются
+    // вручную) — не конверсия, даже если оплата когда-то прошла.
+    if (inPeriod(row.paidAt) && !REVERSED_STATUSES.has(row.status)) {
       const paid: OfflineConversion = {
         ...base,
         goal: "order_paid",
@@ -233,6 +256,33 @@ export function hitOrderId(data: Record<string, unknown>): string | undefined {
   return /\\?"order_id\\?"\s*:\s*\\?"?([\w-]+)/.exec(text)?.[1];
 }
 
+/** Цели, которые уходят офлайн-конверсиями и сверяются с браузерными хитами. */
+const OFFLINE_GOALS = new Set([
+  "order_created",
+  "order_paid",
+  "workshop_paid",
+  ...Object.values(BUNDLE_GOALS),
+]);
+
+/**
+ * Идентификатор JavaScript-события цели — его шлёт браузер в reachGoal и
+ * ждёт CSV. Берётся из условия цели, а не из названия: название оператор
+ * может поменять. Для старых записей без условий — «Название (order_paid)».
+ */
+export function goalIdentifier(goal: {
+  name: string;
+  data: Record<string, unknown>;
+}): string | undefined {
+  const conditions = goal.data.conditions;
+  if (goal.data.type === "action" && Array.isArray(conditions)) {
+    for (const condition of conditions) {
+      const url = (condition as { url?: unknown } | null)?.url;
+      if (typeof url === "string" && url) return url;
+    }
+  }
+  return /\(([^)]+)\)$/.exec(goal.name)?.[1];
+}
+
 /** Хиты с целями заказов по этим браузерам: clientId → моменты достижения целей. */
 async function browserGoalHits(
   clientIds: string[],
@@ -242,24 +292,18 @@ async function browserGoalHits(
   if (!clientIds.length) return result;
 
   const goalRows = await db
-    .select({ id: metrikaGoals.id, name: metrikaGoals.name })
-    .from(metrikaGoals)
-    .where(
-      inArray(metrikaGoals.name, [
-        "Заказ создан (order_created)",
-        "Заказ оплачен (order_paid)",
-        "Мастер-класс оплачен (workshop_paid)",
-        "Комбо ёлок оплачено (elka_kombo_paid)",
-      ]),
-    );
-  // «Заказ оплачен (order_paid)» → order_paid: в CSV уходит идентификатор цели
-  const goalNameById = new Map(
-    goalRows.map((row) => [
-      row.id,
-      /\(([^)]+)\)$/.exec(row.name)?.[1] ?? row.name,
-    ]),
-  );
-  if (!goalRows.length) return result;
+    .select({
+      id: metrikaGoals.id,
+      name: metrikaGoals.name,
+      data: metrikaGoals.data,
+    })
+    .from(metrikaGoals);
+  const goalNameById = new Map<number, string>();
+  for (const row of goalRows) {
+    const goal = goalIdentifier(row);
+    if (goal && OFFLINE_GOALS.has(goal)) goalNameById.set(row.id, goal);
+  }
+  if (!goalNameById.size) return result;
 
   const rows = await db
     .select({
