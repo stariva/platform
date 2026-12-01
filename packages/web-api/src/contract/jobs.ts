@@ -268,6 +268,20 @@ export const analyticsContract = {
         expenseDays: z.number().int().nonnegative().optional(),
       }),
     ),
+
+  /**
+   * Досылает в Метрику офлайн-конверсии по оплаченным заказам: браузерные
+   * цели часто теряются, а CPA-стратегии Директа учатся на конверсиях.
+   * Повтор безопасен — отправленное помечается в metrika_offline_uploads.
+   */
+  metrikaConversions: analyticsProcedure.output(
+    z.object({
+      found: z.number().int().nonnegative(),
+      browserDuplicates: z.number().int().nonnegative(),
+      uploaded: z.number().int().nonnegative(),
+      uploadingId: z.number().int().optional(),
+    }),
+  ),
 };
 
 const emailEventsSyncResult = z.object({

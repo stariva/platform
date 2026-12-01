@@ -11,6 +11,7 @@ import {
   pgView,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -193,6 +194,47 @@ export const directStats = pgTable(
       .where(sql`${t.conversions} IS NOT NULL`),
   ],
 );
+
+/**
+ * Загруженные в Метрику офлайн-конверсии по заказам сайта. Позволяет не
+ * отправлять одну конверсию дважды и видеть, что ушло в каждой загрузке.
+ * Браузерные цели доходят не всегда (блокировщики, не вернулся из оплаты),
+ * а CPA-стратегии Директа учатся на конверсиях — поэтому оплаченные заказы
+ * досылаются сервером по ClientID из заказа.
+ */
+export const metrikaOfflineUploads = pgTable(
+  "metrika_offline_uploads",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // В какой таблице заказ: workshop (orders) или product (product_orders)
+    orderKind: text("order_kind").notNull(),
+    orderId: text("order_id").notNull(),
+    // Идентификатор цели: order_created, order_paid, workshop_paid, elka_kombo_paid
+    goal: text("goal").notNull(),
+    clientId: text("client_id").notNull(),
+    conversionAt: timestamp("conversion_at", { withTimezone: true }).notNull(),
+    // Рубли с копейками — так уходит в CSV Метрики
+    price: numeric("price", {
+      precision: 12,
+      scale: 2,
+      mode: "number",
+    }).notNull(),
+    // id загрузки в Метрике — по нему в интерфейсе виден статус привязки
+    uploadingId: bigint("uploading_id", { mode: "number" }),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    uniqueIndex("metrika_offline_uploads_order_goal_idx").on(
+      t.orderKind,
+      t.orderId,
+      t.goal,
+    ),
+  ],
+);
+
+export type MetrikaOfflineUploadRow = typeof metrikaOfflineUploads.$inferSelect;
 
 /** Реальные поисковые запросы, по которым показывались объявления. */
 export const directSearchQueries = pgTable(
