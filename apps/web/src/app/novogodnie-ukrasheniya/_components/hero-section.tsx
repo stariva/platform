@@ -9,6 +9,7 @@ import {
   isOrderDeadlinePassed,
   ORDER_DEADLINE_LABEL,
 } from "@/lib/order-deadline";
+import { TREE_GAME_PATH } from "@/lib/tree-dressing";
 import { NewYearHeroMedia } from "./new-year-hero-media";
 
 export function HeroSection({
@@ -106,6 +107,14 @@ export function HeroSection({
                 className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-(--ny-accent) underline underline-offset-4 decoration-(--ny-accent)/30 hover:decoration-(--ny-accent)"
               >
                 Подобрать оберег {OBEREG_YEAR} года по дате рождения →
+              </TrackedLink>
+              <TrackedLink
+                href={TREE_GAME_PATH}
+                goal="newyear_to_tree_game"
+                beforeLeave
+                className="inline-flex min-h-11 items-center text-sm font-medium text-(--ny-accent) underline underline-offset-4 decoration-(--ny-accent)/30 hover:decoration-(--ny-accent)"
+              >
+                Нарядить виртуальную ёлку со смыслом →
               </TrackedLink>
             </div>
           </div>
