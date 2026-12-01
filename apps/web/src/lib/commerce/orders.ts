@@ -152,6 +152,7 @@ export async function createMadeToOrderOrder(
       preferredContactChannel: input.preferredContactChannel ?? null,
       contactMessenger: input.contactMessenger ?? null,
       status: "requested",
+      requestedAt: new Date(),
       amountProducts,
       amountDelivery: 0,
       amountTotal: amountProducts,
