@@ -144,7 +144,7 @@ export function CollectionSection({
     <>
       {collectionItems.length > 0 && (
         <ItemListJsonLd
-          name="Новогодние украшения — коллекция «Русская сказка»"
+          name="Новогодние украшения — «Русская сказка» и «Зимний лес»"
           url={NEW_YEAR_PATH}
           items={collectionItems.map((product) => ({
             name: product.name,
@@ -181,9 +181,9 @@ export function CollectionSection({
           </div>
           <p className="max-w-md leading-relaxed text-taupe">
             Красный выдвижной футляр с молочным орнаментом и отдельными
-            ячейками: на 7 фигурок — для небольшой семёрки, на 14 — для
-            «Сказочного терема» и больших наборов, собранных поштучно. В нём
-            удобно дарить коллекцию без дополнительной упаковки и бережно
+            ячейками: на 7 фигурок — для небольшой семёрки, на 14 — для «Зимнего
+            леса», «Сказочного терема» и больших наборов, собранных поштучно. В
+            нём удобно дарить коллекцию без дополнительной упаковки и бережно
             хранить игрушки из года в год.
           </p>
         </div>
@@ -303,7 +303,7 @@ export function CollectionSection({
                   <p className="mt-1.5 text-sm leading-relaxed text-taupe">
                     {ornamentDetailForSlug(product.slug) ||
                       product.shortDescription ||
-                      "Новогоднее украшение из коллекции «Русская сказка»."}
+                      "Новогоднее украшение из новогодней коллекции Stariva."}
                   </p>
                   <Purchase
                     product={product}
@@ -326,7 +326,7 @@ export function CollectionSection({
             <ContactMasterButton
               source="new-year-collection"
               withPageLink
-              message="Здравствуйте! Подскажите, как заказать новогодние украшения из коллекции «Русская сказка»."
+              message="Здравствуйте! Подскажите, как заказать новогодние украшения из коллекций «Русская сказка» и «Зимний лес»."
               className="mt-5 min-h-11 rounded-md border border-espresso/25 px-4 py-3 text-sm transition-colors hover:bg-sand focus-visible:outline-2 focus-visible:outline-offset-4"
             >
               Уточнить заказ

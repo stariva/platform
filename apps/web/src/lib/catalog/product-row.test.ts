@@ -78,6 +78,27 @@ test("falls back to a placeholder image and exposes the lead time", () => {
   assert.deepEqual(product.leadTimeDays, { min: 5, max: 7 });
 });
 
+test("uses collection art instead of the generic placeholder for New Year products", () => {
+  assert.deepEqual(
+    productRowToProduct({
+      ...row,
+      slug: "novogodnee-ukrashenie-ptitsa",
+      subcategory: "ornaments",
+      images: [],
+    }).images,
+    ["/images/new-year/ptitsa.png"],
+  );
+  assert.deepEqual(
+    productRowToProduct({
+      ...row,
+      slug: "novogodniy-nabor-zimniy-les",
+      subcategory: "ornament_sets",
+      images: [],
+    }).images,
+    ["/images/new-year/winter-forest-set.png"],
+  );
+});
+
 test("passes the showcase texts through", () => {
   const product = productRowToProduct({
     ...row,

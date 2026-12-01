@@ -1,5 +1,6 @@
 import type { ProductRow } from "@stariva/db/schema";
 import type { Product } from "@/lib/catalog/types";
+import { newYearProductImage } from "@/lib/new-year";
 import { toShortDescription } from "@/lib/ozon/transformers";
 import { sanitizeDescriptionHtml } from "./sanitize-html";
 
@@ -21,6 +22,9 @@ const PRINTED_SUBCATEGORIES = new Set([
 /** Строка таблицы products → модель витрины. Цены в базе — в копейках. */
 export function productRowToProduct(row: ProductRow): Product {
   const ozonSku = row.ozonSku ?? undefined;
+  const seasonalImage = newYearProductImage({ images: [], slug: row.slug });
+  const fallbackImage =
+    seasonalImage === "/placeholder.jpg" ? PLACEHOLDER_IMAGE : seasonalImage;
   return {
     id: row.id,
     slug: row.slug,
@@ -33,7 +37,7 @@ export function productRowToProduct(row: ProductRow): Product {
     price: row.price / 100,
     oldPrice: row.oldPrice === null ? undefined : row.oldPrice / 100,
     currency: "RUB",
-    images: row.images.length > 0 ? row.images : [PLACEHOLDER_IMAGE],
+    images: row.images.length > 0 ? row.images : [fallbackImage],
     category: row.category,
     subcategory: row.subcategory,
     ozonId: row.ozonProductId ?? undefined,

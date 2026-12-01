@@ -111,9 +111,10 @@ export function HeroSection({
           </div>
           <div className="order-3 flex flex-col items-start">
             <p className="mt-5 max-w-md text-base leading-relaxed text-taupe xl:text-lg">
-              Готовые наборы ёлочных украшений с народными орнаментами. Выберите
-              близкий сердцу состав, добавьте подарочный футляр-шкатулку — и
-              тёплый семейный подарок собран.
+              Готовые наборы ёлочных украшений с народными орнаментами:
+              красно-молочная «Русская сказка» и сине-белый «Зимний лес».
+              Выберите близкий сердцу состав, добавьте подарочный
+              футляр-шкатулку — и тёплый семейный подарок собран.
             </p>
             <figure className="mt-5 flex max-w-md items-center gap-3 rounded-2xl border border-espresso/10 bg-(--ny-paper) p-2.5 pr-4">
               <span className="relative size-24 shrink-0 overflow-hidden rounded-xl sm:size-28">

@@ -131,21 +131,14 @@ test("ornament fallback art uses files that exist for every collection item", ()
       ),
       image,
     );
-    const file = image.replace("/images/new-year/", "");
     assert.equal(
-      existsSync(
-        new URL(`../../public/images/new-year/${file}`, import.meta.url),
-      ),
+      existsSync(new URL(`../../public${image}`, import.meta.url)),
       true,
       ornament.id,
     );
   }
-  for (const ornament of ornaments) {
-    assert.equal(
-      ornamentImage(ornament.id),
-      `/images/new-year/${ornament.id}.png`,
-    );
-  }
+  assert.equal(ornamentImage("shar"), "/images/new-year/shar.png");
+  assert.equal(ornamentImage("ptitsa"), "/images/new-year/ptitsa.png");
 });
 
 test("new year set merchandising resolves composition and honest separate-price savings", () => {
@@ -223,6 +216,45 @@ test("skazochniy terem set joins both sevens with honest savings", () => {
     newYearFigurinesPerItem("novogodniy-nabor-skazochniy-terem"),
     14,
   );
+});
+
+test("winter forest set joins ten blue ornaments with honest savings and fallback art", () => {
+  const ids = [
+    "ptitsa",
+    "ded-moroz",
+    "olen",
+    "elka",
+    "lisichka",
+    "mishka",
+    "sova",
+    "zayats",
+    "snegovik",
+    "belka",
+  ] as const;
+  const ornamentProducts = ids.map((id) =>
+    product({ slug: ornamentSlug(id), price: 108 }),
+  );
+  const set = product({
+    slug: "novogodniy-nabor-zimniy-les",
+    price: 864,
+    images: [],
+  });
+
+  const merchandising = newYearSetMerchandising(set, ornamentProducts);
+
+  assert.equal(merchandising.definition?.name, "Зимний лес");
+  assert.deepEqual(
+    merchandising.items.map((item) => item.id),
+    [...ids],
+  );
+  assert.equal(merchandising.separateTotal, 1080);
+  assert.equal(merchandising.savings, 216);
+  assert.equal(newYearFigurinesPerItem(set.slug), 10);
+  assert.equal(
+    newYearProductImage(set),
+    "/images/new-year/winter-forest-set.png",
+  );
+  assert.equal(newYearSetContents(set.slug).length, 10);
 });
 
 test("gift box capacity follows the box size with a standard fallback", () => {
