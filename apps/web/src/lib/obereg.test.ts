@@ -7,6 +7,7 @@ import {
   OBEREG_YEAR,
   oberegPickIds,
   parseOberegNumberParam,
+  parseStoredOberegResult,
   personalYearNumber,
   personalYearReadings,
   resolveOberegPickIds,
@@ -133,4 +134,27 @@ test("resolveOberegPickIds replaces unavailable ornaments to keep 7 picks", () =
   for (const id of resolved) {
     expect(allExceptOne.has(id)).toBe(true);
   }
+});
+
+test("parseStoredOberegResult validates sessionStorage payload with zod", () => {
+  expect(
+    parseStoredOberegResult(
+      JSON.stringify({ number: 5, lifePath: { base: 9, master: null } }),
+    ),
+  ).toEqual({ number: 5, lifePath: { base: 9, master: null } });
+  expect(
+    parseStoredOberegResult(
+      JSON.stringify({ number: 1, lifePath: { base: 4, master: 22 } }),
+    ),
+  ).toEqual({ number: 1, lifePath: { base: 4, master: 22 } });
+  expect(parseStoredOberegResult(null)).toBeUndefined();
+  expect(parseStoredOberegResult("not-json")).toBeUndefined();
+  expect(
+    parseStoredOberegResult(JSON.stringify({ number: 10, lifePath: null })),
+  ).toBeUndefined();
+  expect(
+    parseStoredOberegResult(
+      JSON.stringify({ number: 5, lifePath: { base: 4, master: 33 } }),
+    ),
+  ).toBeUndefined();
 });

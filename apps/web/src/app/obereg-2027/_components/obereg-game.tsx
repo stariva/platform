@@ -7,11 +7,13 @@ import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { reachGoal } from "@/lib/analytics";
 import {
+  MIN_NEW_YEAR_ORNAMENT_QUANTITY,
   NEW_YEAR_PATH,
   type Ornament,
   ornamentImage,
   ornamentSlug,
   ornaments,
+  pluralFigurines,
 } from "@/lib/new-year";
 import {
   birthDateSchema,
@@ -20,6 +22,7 @@ import {
   masterNumberNotes,
   OBEREG_YEAR,
   parseOberegNumberParam,
+  parseStoredOberegResult,
   personalYearNumber,
   readingForNumber,
   resolveOberegPickIds,
@@ -50,6 +53,7 @@ interface BirthDate {
 }
 
 const CALCULATING_MS = 1400;
+const STORAGE_KEY = "stariva:obereg-2027-result";
 const digitOnly = (value: string) => value.replace(/\D/g, "");
 
 function ornamentMeta(id: Ornament["id"]) {
@@ -166,7 +170,8 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
   useEffect(() => () => window.clearTimeout(timerRef.current), []);
 
   // Ссылка с результатом (?god=5) — показываем чужую подборку и зовём
-  // рассчитать свою.
+  // рассчитать свою; без параметра восстанавливаем собственный результат
+  // текущей вкладки из sessionStorage (дата рождения туда не пишется).
   useEffect(() => {
     const num = parseOberegNumberParam(
       new URLSearchParams(window.location.search).get("god"),
@@ -176,6 +181,20 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
       setSharedView(true);
       setPhase("result");
       reachGoal("obereg_shared_result_view", { number: num });
+      return;
+    }
+    try {
+      const stored = parseStoredOberegResult(
+        window.sessionStorage.getItem(STORAGE_KEY),
+      );
+      if (stored && readingForNumber(stored.number)) {
+        setResultNumber(stored.number);
+        setLifePath(stored.lifePath);
+        setSharedView(false);
+        setPhase("result");
+      }
+    } catch {
+      // sessionStorage недоступен — начинаем с пустой формы
     }
   }, []);
 
@@ -195,7 +214,10 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
     [resultNumber, availableIds],
   );
 
+  const isCompleteSet = pickIds.length >= MIN_NEW_YEAR_ORNAMENT_QUANTITY;
+
   const picksTotal = useMemo(() => {
+    if (!isCompleteSet) return undefined;
     let total = 0;
     let count = 0;
     for (const id of pickIds) {
@@ -206,7 +228,7 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
       }
     }
     return count === pickIds.length && count > 0 ? total : undefined;
-  }, [pickIds, data]);
+  }, [pickIds, data, isCompleteSet]);
 
   const configuratorHref = useMemo(() => {
     if (pickIds.length === 0) return `${NEW_YEAR_PATH}#configurator`;
@@ -248,6 +270,14 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
       setSharedView(false);
       setPhase("result");
       reachGoal("obereg_result", { number: personal });
+      try {
+        window.sessionStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({ number: personal, lifePath: path }),
+        );
+      } catch {
+        // sessionStorage недоступен — результат останется в состоянии вкладки
+      }
       const url = new URL(window.location.href);
       if (url.searchParams.has("god")) {
         url.searchParams.delete("god");
@@ -292,6 +322,11 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
     setLifePath(null);
     setSharedView(false);
     setDate({ day: "", month: "", year: "" });
+    try {
+      window.sessionStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // sessionStorage недоступен — пропускаем
+    }
     const url = new URL(window.location.href);
     url.searchParams.delete("god");
     window.history.replaceState(null, "", url);
@@ -470,34 +505,46 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
                 </div>
               ))}
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:mt-4 sm:grid-cols-4 sm:gap-4">
-              {pickIds.slice(3).map((id, index) => (
-                <PickCard
-                  key={id}
-                  id={id}
-                  data={data}
-                  size="small"
-                  index={index + 3}
-                />
-              ))}
-            </div>
+            {pickIds.length > 3 && (
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:mt-4 sm:grid-cols-4 sm:gap-4">
+                {pickIds.slice(3).map((id, index) => (
+                  <PickCard
+                    key={id}
+                    id={id}
+                    data={data}
+                    size="small"
+                    index={index + 3}
+                  />
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="mx-auto mt-10 max-w-xl rounded-3xl border border-espresso/8 bg-white/90 p-6 text-center shadow-[0_24px_60px_-32px_rgba(127,45,38,0.35)] sm:p-8">
-            <p className="text-sm leading-relaxed text-taupe">
-              Семь фигурок вашей подборки{" "}
-              {picksTotal !== undefined && (
-                <>
-                  —{" "}
-                  <span className="font-medium text-espresso">
-                    {formatPrice(picksTotal)}
-                  </span>{" "}
-                  —{" "}
-                </>
-              )}
-              ровно заполняют подарочный футляр-шкатулку: ни одной пустой
-              ячейки.
-            </p>
+            {isCompleteSet ? (
+              <p className="text-sm leading-relaxed text-taupe">
+                Семь фигурок вашей подборки{" "}
+                {picksTotal !== undefined && (
+                  <>
+                    —{" "}
+                    <span className="font-medium text-espresso">
+                      {formatPrice(picksTotal)}
+                    </span>{" "}
+                    —{" "}
+                  </>
+                )}
+                ровно заполняют подарочный футляр-шкатулку: ни одной пустой
+                ячейки.
+              </p>
+            ) : (
+              <p className="text-sm leading-relaxed text-taupe">
+                Сейчас доступно {pickIds.length}{" "}
+                {pluralFigurines(pickIds.length)} из{" "}
+                {MIN_NEW_YEAR_ORNAMENT_QUANTITY}: для заказа нужно не меньше{" "}
+                {MIN_NEW_YEAR_ORNAMENT_QUANTITY} фигурок — дополните набор в
+                конфигураторе.
+              </p>
+            )}
             <Button
               asChild
               size="lg"
@@ -511,7 +558,9 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
                   })
                 }
               >
-                Собрать мой набор
+                {isCompleteSet
+                  ? "Собрать мой набор"
+                  : "Дополнить набор в конфигураторе"}
               </Link>
             </Button>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">

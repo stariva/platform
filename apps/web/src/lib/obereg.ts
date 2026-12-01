@@ -265,3 +265,28 @@ export const birthDateSchema = z
   .refine(({ day, month, year }) => isValidBirthDate(day, month, year), {
     message: INVALID_DATE_ERROR,
   });
+
+const storedOberegResultSchema = z.object({
+  number: z.number().int().min(1).max(9),
+  lifePath: z
+    .object({
+      base: z.number().int().min(1).max(9),
+      master: z.union([z.literal(11), z.literal(22)]).nullable(),
+    })
+    .nullable(),
+});
+
+export type StoredOberegResult = z.infer<typeof storedOberegResultSchema>;
+
+/** Разбор сохранённого результата из sessionStorage без даты рождения. */
+export function parseStoredOberegResult(
+  raw: string | null,
+): StoredOberegResult | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed = storedOberegResultSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
