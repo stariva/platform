@@ -18,16 +18,16 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
-    "@hookform/resolvers": "^7.0.9",
+    "@hookform/resolvers": "^7.0.10",
     "class-variance-authority": "^0.7.1",
     "date-fns": "^4.4.0",
     "input-otp": "^1.5.0",
-    "lucide-react": "1.84.0",
+    "lucide-react": "1.85.0",
     "react-day-picker": "^10.0.2",
     "react-hook-form": "^7.92.0",
     "recharts": "^3.11.3",
     "sonner": "^2.0.8",
-    "tailwind-merge": "^3.7.1",
+    "tailwind-merge": "^3.7.2",
     "vaul": "^1.1.2"
   },
   "devDependencies": {

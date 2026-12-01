@@ -49,7 +49,7 @@
   "devDependencies": {
     "@orpc/client": "2.0.0-beta.53",
     "@stariva/tsconfig": "workspace:*",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "typescript": "7.1.0-dev.20261114.1"
   }
 }
