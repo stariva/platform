@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { Suspense } from "react";
 import { Footer } from "@/components/stariva/footer";
 import { Header } from "@/components/stariva/header";
@@ -7,13 +8,7 @@ import { BreadcrumbJsonLd, FAQJsonLd } from "@/components/stariva/json-ld";
 import { TrackedLink } from "@/components/stariva/tracked-link";
 import { Button } from "@/components/ui/button";
 import { getProductsResult } from "@/lib/catalog/service";
-import {
-  NEW_YEAR_PATH,
-  ornamentIdForSlug,
-  ornaments,
-  pluralFigurines,
-  pluralOrnaments,
-} from "@/lib/new-year";
+import { NEW_YEAR_PATH, ornamentIdForSlug, ornaments } from "@/lib/new-year";
 import {
   OBEREG_PATH,
   OBEREG_YEAR,
@@ -134,7 +129,7 @@ const OBEREG_FAQ = [
   {
     question: "Как быстро я получу заказ?",
     answer:
-      "Через 2–4 дня после оплаты набор готов, и мы отправляем его Ozon Доставкой в удобный пункт выдачи. Стоимость и срок доставки видны при оформлении, до оплаты. К празднику успеем, если заказать до 20 декабря.",
+      "Через 2–4 дня после оплаты набор готов, и мы отправляем его Ozon Доставкой в удобный пункт выдачи. Стоимость и срок доставки видны при оформлении, до оплаты.",
   },
   {
     question: "Можно ли заменить фигурку из подборки?",
@@ -147,6 +142,22 @@ const OBEREG_FAQ = [
       "Да. Введите дату рождения того, кому дарите, — и получите подборку под него. Можно добавить подарочный футляр-шкатулку: в нём набор удобно дарить без дополнительной упаковки и хранить игрушки из года в год.",
   },
 ];
+
+/**
+ * FAQ страницы: обещание «успеем к празднику» показываем только до дедлайна,
+ * после него строка исчезает из ответа про сроки.
+ */
+function oberegFaq() {
+  if (isOrderDeadlinePassed()) return OBEREG_FAQ;
+  return OBEREG_FAQ.map((item) =>
+    item.question === "Как быстро я получу заказ?"
+      ? {
+          ...item,
+          answer: `${item.answer} К празднику успеем, если заказать до ${ORDER_DEADLINE_LABEL}.`,
+        }
+      : item,
+  );
+}
 
 const GAME_STEPS = [
   {
