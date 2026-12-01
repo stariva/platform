@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@hatchet-dev/typescript-sdk": "1.49.1",
-    "@orpc/client": "2.0.0-beta.53",
+    "@orpc/client": "2.0.0-beta.54",
     "@stariva/web-api": "workspace:*",
     "@trigger.dev/sdk": "4.8.10",
     "axe-core": "4.14.1",
