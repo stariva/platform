@@ -1,18 +1,5 @@
 import { ORPCError } from "@orpc/server";
 import { account } from "../procedures";
-
-const setPassword = account.setPassword.handler(
-  async ({ input, context, errors }) => {
-    const result = await context.services.account.setPassword(input, {
-      headers: context.headers,
-    });
-    if (result.status === "unauthorized") throw new ORPCError("UNAUTHORIZED");
-    if (result.status === "failed") {
-      throw errors.PASSWORD_SET_FAILED({ message: result.message });
-    }
-  },
-);
-
 import {
   canWatchCourse,
   hasAccess,
@@ -30,6 +17,21 @@ import {
   getWorkshopReview,
   saveWorkshopReview as saveReview,
 } from "../services/workshop-reviews";
+
+const setPassword = account.setPassword.handler(
+  async ({ input, context, errors }) => {
+    const result = await context.services.account.setPassword(input, {
+      headers: context.headers,
+    });
+    if (result.status === "unauthorized") throw new ORPCError("UNAUTHORIZED");
+    if (result.status === "failed") {
+      if (result.statusCode === 429) {
+        throw new ORPCError("TOO_MANY_REQUESTS", { message: result.message });
+      }
+      throw errors.PASSWORD_SET_FAILED({ message: result.message });
+    }
+  },
+);
 
 const workshopAccess = account.workshopAccess.handler(
   async ({ input, context }) => {

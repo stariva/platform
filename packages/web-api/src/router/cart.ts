@@ -3,7 +3,7 @@ import { cart } from "../procedures";
 const validate = cart.validate.handler(async ({ input, context, errors }) => {
   const userId = input.kitAccessMode
     ? null
-    : ((await context.getSession().catch(() => null))?.user.id ?? null);
+    : ((await context.getSession())?.user.id ?? null);
   const result = await context.services.cart.validate({ ...input, userId });
   if (result.status === "unavailable") {
     throw errors.CATALOG_UNAVAILABLE();

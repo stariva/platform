@@ -279,16 +279,19 @@ export const createWorkshopPaymentService: WorkshopPurchaseServices["createPayme
     // Бесплатный мастер-класс — выдаём доступ сразу
     if (amountKopecks === 0) {
       await grantAccess(buyer.id, workshop.slug);
+      let emailSent = false;
       if (!sessionUser) {
-        await sendLoginEmail(buyer.email, coursePath, meta.headers).catch(
-          (error) =>
+        emailSent = await sendLoginEmail(buyer.email, coursePath, meta.headers)
+          .then(() => true)
+          .catch((error) => {
             console.error(
               "[payments/create] Не удалось отправить вход:",
               error,
-            ),
-        );
+            );
+            return false;
+          });
       }
-      return { status: "free", emailSent: !sessionUser };
+      return { status: "free", emailSent };
     }
 
     if (input.provider === "boosty") {
