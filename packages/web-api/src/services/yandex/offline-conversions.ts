@@ -217,6 +217,8 @@ export async function collectOfflineConversions(
 }
 
 export interface BrowserGoalHit {
+  /** watch_id хита: им фиксируется, что хит уже погасил конверсию. */
+  watchId?: string;
   goal: string;
   at: Date;
   /** order_id из параметров цели, если браузер его передал. */
@@ -261,6 +263,7 @@ async function browserGoalHits(
 
   const rows = await db
     .select({
+      watchId: metrikaHits.watchId,
       clientId: metrikaHits.clientId,
       goalIds: metrikaHits.goalIds,
       at: metrikaHits.at,
@@ -272,6 +275,8 @@ async function browserGoalHits(
         inArray(metrikaHits.clientId, clientIds),
         isNotNull(metrikaHits.goalIds),
         gte(metrikaHits.at, since),
+        // Хиты, уже погасившие конверсию в прошлых прогонах, второй раз не считаются
+        sql`not exists (select 1 from ${metrikaOfflineUploads} where ${metrikaOfflineUploads.browserHitId} = ${metrikaHits.watchId})`,
       ),
     );
 
@@ -282,20 +287,18 @@ async function browserGoalHits(
     for (const id of row.goalIds) {
       const goal = goalNameById.get(id);
       if (goal)
-        list.push({ goal, at: row.at, ...(orderId ? { orderId } : {}) });
+        list.push({
+          watchId: row.watchId,
+          goal,
+          at: row.at,
+          ...(orderId ? { orderId } : {}),
+        });
     }
     result.set(row.clientId, list);
   }
   return result;
 }
 
-/**
- * Чистая фильтрация: убирает конверсии, для которых браузер сам отправил цель.
- * Хит гасит не больше одной конверсии: у одного браузера бывает несколько
- * заказов, и цель про один заказ не должна скрывать другой. Хит с order_id
- * гасит только свой заказ; хит без номера — ближайшую по времени конверсию
- * с той же целью в окне −1 ч/+24 ч.
- */
 /**
  * Сопоставляет хиты без order_id с конверсиями одного клиента и цели:
  * сначала максимум пар, затем минимальная суммарная разница во времени.
@@ -305,14 +308,14 @@ async function browserGoalHits(
 function matchByTime(
   conversions: OfflineConversion[],
   hits: BrowserGoalHit[],
-): OfflineConversion[] {
+): [OfflineConversion, BrowserGoalHit][] {
   const cs = [...conversions].sort(
     (a, b) => a.conversionAt.getTime() - b.conversionAt.getTime(),
   );
-  const hs = hits.map((hit) => hit.at.getTime()).sort((a, b) => a - b);
+  const hs = [...hits].sort((a, b) => a.at.getTime() - b.at.getTime());
   const gap = (i: number, j: number): number | undefined => {
     const time = (cs[i] as OfflineConversion).conversionAt.getTime();
-    const at = hs[j] as number;
+    const at = (hs[j] as BrowserGoalHit).at.getTime();
     if (at < time - HIT_WINDOW_BEFORE_MS || at > time + HIT_WINDOW_AFTER_MS)
       return undefined;
     return Math.abs(at - time);
@@ -338,7 +341,7 @@ function matchByTime(
       (dp[i] as Cell[])[j] = best;
     }
   }
-  const matched: OfflineConversion[] = [];
+  const matched: [OfflineConversion, BrowserGoalHit][] = [];
   let i = cs.length;
   let j = hs.length;
   while (i > 0 && j > 0) {
@@ -350,7 +353,10 @@ function matchByTime(
       cell.count === prev.count + 1 &&
       cell.cost === prev.cost + g
     ) {
-      matched.push(cs[i - 1] as OfflineConversion);
+      matched.push([
+        cs[i - 1] as OfflineConversion,
+        hs[j - 1] as BrowserGoalHit,
+      ]);
       i--;
       j--;
     } else if (cell === at(i - 1, j)) i--;
@@ -359,12 +365,19 @@ function matchByTime(
   return matched;
 }
 
-export function filterBrowserDuplicates(
+/**
+ * Чистая фильтрация: убирает конверсии, для которых браузер сам отправил цель.
+ * Хит гасит не больше одной конверсии: у одного браузера бывает несколько
+ * заказов, и цель про один заказ не должна скрывать другой. Хит с order_id
+ * гасит только свой заказ; хит без номера — ближайшую по времени конверсию
+ * с той же целью в окне −1 ч/+24 ч.
+ */
+export function matchBrowserHits(
   conversions: OfflineConversion[],
   hits: Map<string, BrowserGoalHit[]>,
-): OfflineConversion[] {
+): Map<OfflineConversion, BrowserGoalHit> {
+  const matched = new Map<OfflineConversion, BrowserGoalHit>();
   const used = new Set<BrowserGoalHit>();
-  const duplicates = new Set<OfflineConversion>();
 
   for (const conversion of conversions) {
     const hit = hits
@@ -377,12 +390,12 @@ export function filterBrowserDuplicates(
       );
     if (!hit) continue;
     used.add(hit);
-    duplicates.add(conversion);
+    matched.set(conversion, hit);
   }
 
   const groups = new Map<string, OfflineConversion[]>();
   for (const conversion of conversions) {
-    if (duplicates.has(conversion)) continue;
+    if (matched.has(conversion)) continue;
     const key = `${conversion.clientId}\u0000${conversion.goal}`;
     groups.set(key, [...(groups.get(key) ?? []), conversion]);
   }
@@ -392,19 +405,27 @@ export function filterBrowserDuplicates(
       (hit) =>
         !used.has(hit) && hit.orderId === undefined && hit.goal === first.goal,
     );
-    for (const conversion of matchByTime(group, free)) {
-      duplicates.add(conversion);
+    for (const [conversion, hit] of matchByTime(group, free)) {
+      matched.set(conversion, hit);
     }
   }
 
-  return conversions.filter((conversion) => !duplicates.has(conversion));
+  return matched;
 }
 
-/** Оставляет только конверсии, которых браузер ещё не отправлял. */
-export async function withoutBrowserDuplicates(
+export function filterBrowserDuplicates(
   conversions: OfflineConversion[],
-): Promise<OfflineConversion[]> {
-  if (!conversions.length) return conversions;
+  hits: Map<string, BrowserGoalHit[]>,
+): OfflineConversion[] {
+  const matched = matchBrowserHits(conversions, hits);
+  return conversions.filter((conversion) => !matched.has(conversion));
+}
+
+/** Конверсии, для которых браузер уже отправил цель, — с погасившими их хитами. */
+export async function browserMatches(
+  conversions: OfflineConversion[],
+): Promise<Map<OfflineConversion, BrowserGoalHit>> {
+  if (!conversions.length) return new Map();
   const earliest = Math.min(
     ...conversions.map((conversion) => conversion.conversionAt.getTime()),
   );
@@ -412,7 +433,7 @@ export async function withoutBrowserDuplicates(
     [...new Set(conversions.map((conversion) => conversion.clientId))],
     new Date(earliest - HIT_WINDOW_BEFORE_MS),
   );
-  return filterBrowserDuplicates(conversions, hits);
+  return matchBrowserHits(conversions, hits);
 }
 
 /** CSV офлайн-конверсий: заголовок обязателен, DateTime — unix time. */
@@ -449,6 +470,8 @@ const uploadingStatusSchema = z.object({
   uploading: z.looseObject({ status: z.string() }),
 });
 
+/** Конверсию отправил сам браузер, в Метрику сервером она не уходит. */
+const BROWSER_STATUS = "BROWSER";
 /** Итоговые статусы загрузки; остальные (PREPARED … MATCHED) — ещё в работе. */
 const DONE_STATUSES = ["PROCESSED", "LINKAGE_FAILURE"];
 
@@ -539,7 +562,27 @@ export async function uploadOfflineConversions(
   if (!fresh.length) {
     return { found: 0, browserDuplicates: 0, uploaded: 0, requeued };
   }
-  const deduped = await withoutBrowserDuplicates(fresh);
+  const matches = await browserMatches(fresh);
+  // Погашенные браузером конверсии фиксируются вместе с хитом: при сдвиге
+  // периода новые заказы не перетянут на себя уже использованные хиты
+  if (matches.size) {
+    await db
+      .insert(metrikaOfflineUploads)
+      .values(
+        [...matches].map(([conversion, hit]) => ({
+          orderKind: conversion.orderKind,
+          orderId: conversion.orderId,
+          goal: conversion.goal,
+          clientId: conversion.clientId,
+          conversionAt: conversion.conversionAt,
+          price: conversion.priceRub,
+          status: BROWSER_STATUS,
+          browserHitId: hit.watchId ?? null,
+        })),
+      )
+      .onConflictDoNothing();
+  }
+  const deduped = fresh.filter((conversion) => !matches.has(conversion));
   const summary = {
     found: fresh.length,
     browserDuplicates: fresh.length - deduped.length,

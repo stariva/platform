@@ -222,8 +222,11 @@ export const metrikaOfflineUploads = pgTable(
     // id загрузки в Метрике — по нему в интерфейсе виден статус привязки.
     // Пусто — строка зарезервирована, а ответ Метрики ещё не записан.
     uploadingId: bigint("uploading_id", { mode: "number" }),
-    // Статус обработки загрузки: PREPARED … PROCESSED или LINKAGE_FAILURE
+    // Статус обработки загрузки: PREPARED … PROCESSED или LINKAGE_FAILURE;
+    // BROWSER — цель уже отправил браузер, строка только фиксирует это
     status: text("status"),
+    // watch_id хита из metrika_hits, которым браузер отправил цель (для BROWSER)
+    browserHitId: text("browser_hit_id"),
     uploadedAt: timestamp("uploaded_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

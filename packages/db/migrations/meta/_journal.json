@@ -645,6 +645,13 @@
       "when": 1796139185627,
       "tag": "0091_unique_fixer",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1796139871074,
+      "tag": "0092_late_sprite",
+      "breakpoints": true
     }
   ]
 }

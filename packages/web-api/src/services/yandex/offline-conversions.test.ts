@@ -4,6 +4,7 @@ import {
   conversionsCsv,
   filterBrowserDuplicates,
   hitOrderId,
+  matchBrowserHits,
   type OfflineConversion,
 } from "./offline-conversions";
 
@@ -127,6 +128,35 @@ test("хиты без order_id: сначала максимум пар, пото
     ],
   ]);
   expect(filterBrowserDuplicates([first, second], hits)).toEqual([]);
+});
+
+test("хиты, погасившие конверсии, не переходят к заказам следующего прогона", () => {
+  const paid = (orderId: string, at: string) =>
+    conversion({ goal: "workshop_paid", orderId, conversionAt: new Date(at) });
+  const a = paid("A", "2026-11-20T19:00:00Z");
+  const b = paid("B", "2026-11-20T20:40:00Z");
+  const c = paid("C", "2026-11-20T21:25:00Z");
+  const all = [
+    {
+      watchId: "h1",
+      goal: "workshop_paid",
+      at: new Date("2026-11-20T20:20:00Z"),
+    },
+    {
+      watchId: "h2",
+      goal: "workshop_paid",
+      at: new Date("2026-11-20T20:41:00Z"),
+    },
+  ];
+  // Первый прогон: в периоде только A и B, оба гасятся
+  const first = matchBrowserHits([a, b], new Map([["client-1", all]]));
+  expect([...first.keys()]).toEqual([b, a]);
+  // Второй прогон: A и B уже записаны, их хиты исключены из выборки
+  const consumed = new Set([...first.values()].map((hit) => hit.watchId));
+  const rest = all.filter((hit) => !consumed.has(hit.watchId));
+  expect(filterBrowserDuplicates([c], new Map([["client-1", rest]]))).toEqual([
+    c,
+  ]);
 });
 
 test("хит с order_id гасит только свой заказ", () => {
