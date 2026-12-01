@@ -39,7 +39,9 @@ export default async function AccountLayout({
           <aside className="lg:sticky lg:top-24 lg:self-start">
             <AccountNav />
           </aside>
-          <main className="min-w-0">{children}</main>
+          <main id="main-content" tabIndex={-1} className="min-w-0">
+            {children}
+          </main>
         </div>
       </div>
       <Footer />

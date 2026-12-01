@@ -114,7 +114,18 @@ test("birthDateSchema validates user input with zod", () => {
   });
   expect(invalid.success).toBe(false);
   if (!invalid.success) {
-    expect(invalid.error.issues[0]?.message).toContain("не существует");
+    expect(invalid.error.issues[0]?.message).toContain("в календаре нет");
+  }
+  const outOfRangeYear = birthDateSchema.safeParse({
+    day: "15",
+    month: "03",
+    year: "1899",
+  });
+  expect(outOfRangeYear.success).toBe(false);
+  if (!outOfRangeYear.success) {
+    expect(outOfRangeYear.error.issues[0]?.message).toContain(
+      "год рождения от 1900",
+    );
   }
 });
 

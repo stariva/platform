@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { NewYearCountdown } from "@/components/stariva/new-year-countdown";
 import { TrackedLink } from "@/components/stariva/tracked-link";
 import {
-  ORDER_DEADLINE_DAY,
+  isOrderDeadlinePassed,
   ORDER_DEADLINE_LABEL,
   TREES_PATH,
   treeDetails,
@@ -18,14 +18,7 @@ const points = [
 ];
 
 export function ElkaTeaser() {
-  const dateParts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Europe/Moscow",
-    month: "numeric",
-    day: "numeric",
-  }).formatToParts(new Date());
-  const month = Number(dateParts.find((part) => part.type === "month")?.value);
-  const day = Number(dateParts.find((part) => part.type === "day")?.value);
-  const deadlinePassed = month === 12 && day > ORDER_DEADLINE_DAY;
+  const deadlinePassed = isOrderDeadlinePassed();
 
   return (
     <section

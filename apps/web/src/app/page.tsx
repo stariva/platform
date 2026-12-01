@@ -147,7 +147,11 @@ async function LiveExamples() {
 
 export default function Page() {
   return (
-    <main className="bg-parchment text-espresso pb-20 lg:pb-0">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="bg-parchment text-espresso pb-20 lg:pb-0"
+    >
       <BreadcrumbJsonLd items={[{ name: "Главная", href: "/" }]} />
       <Header variant="solid" />
       <HomeOrderProvider>

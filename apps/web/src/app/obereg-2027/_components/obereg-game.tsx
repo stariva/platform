@@ -2,8 +2,16 @@
 
 import { CheckIcon, Share2Icon, SparklesIcon } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
-import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  type ChangeEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { TrackedLink } from "@/components/stariva/tracked-link";
 import { Button } from "@/components/ui/button";
 import { reachGoal } from "@/lib/analytics";
 import {
@@ -14,6 +22,7 @@ import {
   ornamentSlug,
   ornaments,
   pluralFigurines,
+  pluralOrnaments,
 } from "@/lib/new-year";
 import {
   birthDateSchema,
@@ -54,20 +63,27 @@ interface BirthDate {
 
 const CALCULATING_MS = 1400;
 const STORAGE_KEY = "stariva:obereg-2027-result";
+
+function readStoredResult() {
+  try {
+    const stored = parseStoredOberegResult(
+      window.sessionStorage.getItem(STORAGE_KEY),
+    );
+    return stored && readingForNumber(stored.number) ? stored : null;
+  } catch {
+    // sessionStorage недоступен — начинаем с пустой формы
+    return null;
+  }
+}
 const digitOnly = (value: string) => value.replace(/\D/g, "");
 
 function ornamentMeta(id: Ornament["id"]) {
   return ornaments.find((item) => item.id === id);
 }
 
-function imageFor(id: Ornament["id"], data: OberegOrnamentMap): string {
-  const product = data[id];
-  if (product?.image && !product.image.endsWith("/placeholder.jpg")) {
-    return product.image;
-  }
+function imageFor(id: Ornament["id"]): string {
   return ornamentImage(id);
 }
-
 function PickCard({
   id,
   data,
@@ -110,7 +126,7 @@ function PickCard({
         )}
       >
         <Image
-          src={imageFor(id, data)}
+          src={imageFor(id)}
           alt={`${meta.name} — ${meta.detail}`}
           fill
           sizes={
@@ -152,6 +168,9 @@ function PickCard({
 }
 
 export function OberegGame({ data }: { data: OberegOrnamentMap }) {
+  const searchParams = useSearchParams();
+  const sharedParam = searchParams.get("god");
+  const sharedNumber = parseOberegNumberParam(sharedParam);
   const [phase, setPhase] = useState<Phase>("input");
   const [date, setDate] = useState<BirthDate>({ day: "", month: "", year: "" });
   const [error, setError] = useState<string | null>(null);
@@ -166,37 +185,49 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
   const yearRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<number | undefined>(undefined);
+  const processedSharedParamRef = useRef<string | null>(null);
 
   useEffect(() => () => window.clearTimeout(timerRef.current), []);
 
-  // Ссылка с результатом (?god=5) — показываем чужую подборку и зовём
-  // рассчитать свою; без параметра восстанавливаем собственный результат
-  // текущей вкладки из sessionStorage (дата рождения туда не пишется).
+  // Без параметра показываем собственный результат текущей вкладки
+  // из sessionStorage (дата рождения туда не пишется), иначе — пустую форму.
+  const showOwnResult = useCallback(() => {
+    const stored = readStoredResult();
+    setResultNumber(stored?.number ?? null);
+    setLifePath(stored?.lifePath ?? null);
+    setSharedView(false);
+    setPhase(stored ? "result" : "input");
+  }, []);
+
   useEffect(() => {
-    const num = parseOberegNumberParam(
-      new URLSearchParams(window.location.search).get("god"),
-    );
-    if (num && readingForNumber(num)) {
-      setResultNumber(num);
-      setSharedView(true);
-      setPhase("result");
-      reachGoal("obereg_shared_result_view", { number: num });
+    if (
+      !parseOberegNumberParam(
+        new URLSearchParams(window.location.search).get("god"),
+      )
+    ) {
+      showOwnResult();
+    }
+  }, [showOwnResult]);
+
+  // Ссылка с результатом (?god=5) — показываем чужую подборку и зовём
+  // рассчитать свою. Эффект следит и за переходами по карточкам чисел,
+  // а при возврате на адрес без `god` («Назад») убирает чужую подборку.
+  useEffect(() => {
+    if (!sharedNumber) {
+      if (processedSharedParamRef.current !== null) {
+        processedSharedParamRef.current = null;
+        showOwnResult();
+      }
       return;
     }
-    try {
-      const stored = parseStoredOberegResult(
-        window.sessionStorage.getItem(STORAGE_KEY),
-      );
-      if (stored && readingForNumber(stored.number)) {
-        setResultNumber(stored.number);
-        setLifePath(stored.lifePath);
-        setSharedView(false);
-        setPhase("result");
-      }
-    } catch {
-      // sessionStorage недоступен — начинаем с пустой формы
-    }
-  }, []);
+    if (processedSharedParamRef.current === sharedParam) return;
+    processedSharedParamRef.current = sharedParam;
+    setResultNumber(sharedNumber);
+    setLifePath(null);
+    setSharedView(true);
+    setPhase("result");
+    reachGoal("obereg_shared_result_view", { number: sharedNumber });
+  }, [sharedParam, sharedNumber, showOwnResult]);
 
   const reading = resultNumber ? readingForNumber(resultNumber) : undefined;
   const availableIds = useMemo(
@@ -250,7 +281,7 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
     if (!parsed.success) {
       setError(
         parsed.error.issues[0]?.message ??
-          "Такой даты не существует — проверьте день, месяц и год",
+          "Проверьте день, месяц и год рождения",
       );
       return;
     }
@@ -280,6 +311,7 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
       }
       const url = new URL(window.location.href);
       if (url.searchParams.has("god")) {
+        processedSharedParamRef.current = null;
         url.searchParams.delete("god");
         window.history.replaceState(null, "", url);
       }
@@ -327,6 +359,7 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
     } catch {
       // sessionStorage недоступен — пропускаем
     }
+    processedSharedParamRef.current = null;
     const url = new URL(window.location.href);
     url.searchParams.delete("god");
     window.history.replaceState(null, "", url);
@@ -334,12 +367,9 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
   };
 
   return (
-    <div className="w-full">
+    <div id="game" className="w-full scroll-mt-24">
       {phase !== "result" && (
-        <div
-          id="game"
-          className="mx-auto w-full max-w-xl rounded-3xl border border-espresso/8 bg-white/90 p-6 shadow-[0_24px_60px_-32px_rgba(127,45,38,0.35)] backdrop-blur sm:p-8"
-        >
+        <div className="mx-auto w-full max-w-xl rounded-3xl border border-espresso/8 bg-white/90 p-6 shadow-[0_24px_60px_-32px_rgba(127,45,38,0.35)] backdrop-blur sm:p-8">
           {phase === "input" ? (
             <>
               <div className="mb-6 flex items-center gap-2.5">
@@ -350,7 +380,10 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
                   Ваша дата рождения
                 </h2>
               </div>
-              <div data-analytics-private className="flex items-start gap-3">
+              <div
+                data-analytics-private
+                className="ym-hide-content flex items-start gap-3"
+              >
                 <label className="flex-1">
                   <span className="mb-1.5 block text-xs font-medium tracking-wide text-taupe">
                     День
@@ -364,7 +397,7 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
                     aria-label="День рождения"
                     value={date.day}
                     onChange={update("day", 2, () => monthRef.current?.focus())}
-                    className="h-14 w-full rounded-2xl border border-espresso/15 bg-parchment text-center font-serif text-2xl text-espresso outline-none transition-colors placeholder:text-espresso/25 focus:border-(--ny-accent) focus:ring-2 focus:ring-(--ny-accent)/20"
+                    className="ym-disable-keys h-14 w-full rounded-2xl border border-espresso/15 bg-parchment text-center font-serif text-2xl text-espresso outline-none transition-colors placeholder:text-espresso/25 focus:border-(--ny-accent) focus:ring-2 focus:ring-(--ny-accent)/20"
                   />
                 </label>
                 <label className="flex-1">
@@ -382,7 +415,7 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
                     onChange={update("month", 2, () =>
                       yearRef.current?.focus(),
                     )}
-                    className="h-14 w-full rounded-2xl border border-espresso/15 bg-parchment text-center font-serif text-2xl text-espresso outline-none transition-colors placeholder:text-espresso/25 focus:border-(--ny-accent) focus:ring-2 focus:ring-(--ny-accent)/20"
+                    className="ym-disable-keys h-14 w-full rounded-2xl border border-espresso/15 bg-parchment text-center font-serif text-2xl text-espresso outline-none transition-colors placeholder:text-espresso/25 focus:border-(--ny-accent) focus:ring-2 focus:ring-(--ny-accent)/20"
                   />
                 </label>
                 <label className="flex-[1.4]">
@@ -393,6 +426,7 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
                     ref={yearRef}
                     type="text"
                     inputMode="numeric"
+                    autoComplete="bday-year"
                     placeholder="1986"
                     aria-label="Год рождения"
                     value={date.year}
@@ -400,7 +434,7 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
                     onKeyDown={(event) => {
                       if (event.key === "Enter") calculate();
                     }}
-                    className="h-14 w-full rounded-2xl border border-espresso/15 bg-parchment text-center font-serif text-2xl text-espresso outline-none transition-colors placeholder:text-espresso/25 focus:border-(--ny-accent) focus:ring-2 focus:ring-(--ny-accent)/20"
+                    className="ym-disable-keys h-14 w-full rounded-2xl border border-espresso/15 bg-parchment text-center font-serif text-2xl text-espresso outline-none transition-colors placeholder:text-espresso/25 focus:border-(--ny-accent) focus:ring-2 focus:ring-(--ny-accent)/20"
                   />
                 </label>
               </div>
@@ -454,12 +488,16 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
                 onClick={reset}
                 className="font-medium text-(--ny-accent) underline underline-offset-4 decoration-(--ny-accent)/30 hover:decoration-(--ny-accent)"
               >
-                Рассчитайте свою
+                Рассчитайте своё число
               </button>
             </div>
           )}
           <div className="mx-auto max-w-3xl text-center">
-            <p className="ny-eyebrow">Ваше число {OBEREG_YEAR} года</p>
+            <p className="ny-eyebrow">
+              {sharedView
+                ? `Число ${OBEREG_YEAR} года в этой подборке`
+                : `Ваше число ${OBEREG_YEAR} года`}
+            </p>
             <div className="animate-in fade-in zoom-in-90 duration-500 fill-mode-backwards motion-reduce:animate-none">
               <span className="ob-result-number font-serif text-(--ny-accent)">
                 {resultNumber}
@@ -474,8 +512,12 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
             {lifePath && (
               <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-taupe">
                 Число жизненного пути — {lifePath.base}:{" "}
-                {lifePathEssences[lifePath.base]}.{" "}
-                {lifePath.master ? masterNumberNotes[lifePath.master] : ""}
+                {lifePathEssences[lifePath.base]}.
+                {lifePath.master ? (
+                  <span className="mt-1 block font-medium text-espresso/80">
+                    {masterNumberNotes[lifePath.master]}.
+                  </span>
+                ) : null}
               </p>
             )}
           </div>
@@ -523,7 +565,7 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
           <div className="mx-auto mt-10 max-w-xl rounded-3xl border border-espresso/8 bg-white/90 p-6 text-center shadow-[0_24px_60px_-32px_rgba(127,45,38,0.35)] sm:p-8">
             {isCompleteSet ? (
               <p className="text-sm leading-relaxed text-taupe">
-                Семь фигурок вашей подборки{" "}
+                Семь фигурок {sharedView ? "этой подборки" : "вашей подборки"}{" "}
                 {picksTotal !== undefined && (
                   <>
                     —{" "}
@@ -550,18 +592,18 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
               size="lg"
               className="mt-5 min-h-13 w-full rounded-2xl bg-(--ny-accent) text-base text-white transition-colors hover:bg-(--ny-deep)"
             >
-              <Link
+              <TrackedLink
                 href={configuratorHref}
-                onClick={() =>
-                  reachGoal("obereg_to_configurator", {
-                    number: resultNumber,
-                  })
-                }
+                goal="obereg_to_configurator"
+                goalParams={{ number: resultNumber, shared: sharedView }}
+                beforeLeave
               >
                 {isCompleteSet
-                  ? "Собрать мой набор"
+                  ? sharedView
+                    ? "Собрать такой набор"
+                    : "Собрать мой набор"
                   : "Дополнить набор в конфигураторе"}
-              </Link>
+              </TrackedLink>
             </Button>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               <Button
@@ -588,18 +630,22 @@ export function OberegGame({ data }: { data: OberegOrnamentMap }) {
                 onClick={reset}
                 className="min-h-12 flex-1 rounded-2xl border-espresso/15"
               >
-                Рассчитать заново
+                {sharedView ? "Узнать своё число" : "Рассчитать заново"}
               </Button>
             </div>
             <p className="mt-4 text-[13px] leading-snug text-taupe">
               Не откликается?{" "}
-              <Link
+              <TrackedLink
                 href={`${NEW_YEAR_PATH}#configurator`}
+                goal="obereg_manual_configurator"
+                goalParams={{ number: resultNumber, shared: sharedView }}
+                beforeLeave
                 className="text-espresso underline underline-offset-4 decoration-espresso/25 transition-colors hover:text-(--ny-accent)"
               >
                 Соберите набор сами
-              </Link>{" "}
-              — в коллекции 16 образов со смыслом.
+              </TrackedLink>{" "}
+              — в коллекции {ornaments.length}{" "}
+              {pluralOrnaments(ornaments.length)} со смыслом.
             </p>
           </div>
         </div>

@@ -87,7 +87,11 @@ export default async function NewYearPage() {
         ]}
       />
       <FAQJsonLd items={NEW_YEAR_FAQ} />
-      <main className="ny-page bg-parchment pt-15 text-espresso lg:pt-17">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="ny-page bg-parchment pt-15 text-espresso lg:pt-17"
+      >
         <HeroSection
           setPrice={minSetPriceLabel(groups)}
           ornamentPrice={ornamentPriceLabel(groups)}

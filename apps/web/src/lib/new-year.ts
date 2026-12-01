@@ -77,14 +77,20 @@ export function newYearGiftBoxMerchandising(slug: string): {
   };
 }
 
-export function pluralFigurines(count: number): string {
+function pluralSlavic(count: number, one: string, few: string, many: string) {
   const mod10 = count % 10;
   const mod100 = count % 100;
-  if (mod10 === 1 && mod100 !== 11) return "фигурка";
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
-    return "фигурки";
-  }
-  return "фигурок";
+  if (mod10 === 1 && mod100 !== 11) return one;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+  return many;
+}
+
+export function pluralFigurines(count: number): string {
+  return pluralSlavic(count, "фигурка", "фигурки", "фигурок");
+}
+
+export function pluralOrnaments(count: number): string {
+  return pluralSlavic(count, "образ", "образа", "образов");
 }
 
 export function accusativeFigurines(count: number): string {
@@ -218,15 +224,8 @@ export type Ornament = (typeof ornaments)[number];
 export const ornamentSlug = (id: Ornament["id"]) =>
   `novogodnee-ukrashenie-${id}`;
 
-const ornamentImageFile: Partial<Record<Ornament["id"], string>> = {
-  house: "house.svg",
-  samovar: "samovar.svg",
-  matryoshka: "ornament.svg",
-  loshadka: "ornament.svg",
-};
-
 export const ornamentImage = (id: Ornament["id"]) =>
-  `/images/new-year/${ornamentImageFile[id] ?? `${id}.png`}`;
+  `/images/new-year/${id}.png`;
 
 // «Сказочный терем» первый: у него наибольшая выгода, и конфигуратор
 // подаёт его как главный набор коллекции.
