@@ -117,6 +117,8 @@ Verification: typecheck and unit tests after steps 1, 2, and 4; step 3 needs int
 
 Fetch pages instead of recalling them, and if this skill and a fetched page disagree, trust the page. The v2 docs live at https://orpc.dev and the v1 docs at https://v1.orpc.dev; slugs look alike across both hosts, so check which host a page came from before copying anything from it. The index of every v2 docs page is at https://orpc.dev/llms.txt, https://orpc.dev/llms-full.txt bundles the entire docs in one large file, and appending `.md` to any page URL returns its exact source markdown.
 
+For exact API details during the migration, search the shared local snapshot `.agents/skills/orpc/llms-full.txt` first with targeted reads; if newer remote docs disagree with the snapshot, trust the remote docs.
+
 Authoritative pages to consult during the migration (this skill deliberately omits their full mapping tables):
 
 - https://orpc.dev/docs/migrations/from-trpc : side-by-side tRPC/oRPC code for every step, including server setup per framework

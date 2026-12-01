@@ -40,4 +40,5 @@ Contract-first. Обслуживается `apps/web/src/app/api/rpc`, клие�
 - Не теряй middleware: `adminProcedure` / `protectedProcedure` / `withSession`.
 - Бизнес-логику держи в `services/`, роутер — тонкий.
 - Не дублируй типы: выводи из контракта/роутера.
+- Точные API oRPC сверяй по локальному снапшоту `.agents/skills/orpc/llms-full.txt` или свежей документации, не по памяти.
 - После изменений: `bun typecheck` и точечные тесты.
