@@ -32,7 +32,11 @@ const resolveCatalogItems = mock(
   async (_requested: unknown, _options?: { elkaKitOwner?: boolean }) => [item],
 );
 
+// Реальный модуль нужен для чистых функций вроде isCatalogProductBuyable,
+// которые импортирует server-services, — мок подменяет только резолверы и ошибки.
+const catalogActual = await import("../../src/lib/commerce/catalog");
 mock.module("../../src/lib/commerce/catalog", () => ({
+  ...catalogActual,
   CatalogItemsUnavailableError: class extends Error {
     productSlugs: string[] = [];
   },
