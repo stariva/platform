@@ -11,14 +11,14 @@ import { webRouter } from "../router";
 /*
  * Клиент для тестов: настоящий RPCLink, но запросы уходят прямо в
  * обработчик витрины, без сети. Проверяем весь путь по проводу: доступ,
- * коды ошибок и HTTP-статусы из errorStatusMap.
+ * коды ошибок и HTTP-статусы из errorStatuses.
  *
  * Модуль тянет за собой роутер, поэтому тест импортирует его динамически,
  * уже после mock.module для сервисов.
  */
 
 const handler = new RPCHandler(webRouter, {
-  errorStatusMap: webErrorStatusMap,
+  errorStatuses: webErrorStatusMap,
   plugins: [new ResponseHeadersHandlerPlugin()],
 });
 

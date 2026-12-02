@@ -161,7 +161,7 @@ const services: WebServices = {
 };
 
 const handler = new RPCHandler(webRouter, {
-  errorStatusMap: webErrorStatusMap,
+  errorStatuses: webErrorStatusMap,
   plugins: [
     new RequestLimitHandlerPlugin({ maxBodySize: MAX_BODY_BYTES }),
     new ResponseHeadersHandlerPlugin(),

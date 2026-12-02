@@ -33,6 +33,10 @@ export async function register() {
       );
       warnIfOrderEmailMissing();
       startOrderRetryWorker();
+      const { warmCatalogCacheInBackground } = await import(
+        "@/lib/catalog/warm-cache"
+      );
+      warmCatalogCacheInBackground();
     }
   }
 }

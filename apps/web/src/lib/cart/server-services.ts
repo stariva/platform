@@ -6,7 +6,10 @@ import type {
 } from "@stariva/web-api/contract";
 import { attributionFromRequest } from "@/lib/campaign-attribution";
 import { recordCartEvent } from "@/lib/cart/event-log";
-import { getProductsResult } from "@/lib/catalog/service";
+import {
+  CatalogUnavailableError,
+  getProductsResult,
+} from "@/lib/catalog/service";
 import {
   isCatalogProductBuyable,
   isMadeToOrderBuyable,
@@ -41,8 +44,18 @@ export async function validateCart(
 ): Promise<
   { status: "ok"; lines: CartValidationLine[] } | { status: "unavailable" }
 > {
-  const { products, status } = await getProductsResult();
-  if (status === "unavailable") return { status: "unavailable" };
+  // В рантайме getProductsResult бросает CatalogUnavailableError вместо
+  // статуса (чтобы деградированные ISR-страницы не попадали в кэш); корзина —
+  // динамическая, поэтому здесь ловим и отвечаем graceful-деградацией.
+  let products;
+  try {
+    ({ products } = await getProductsResult());
+  } catch (error) {
+    if (error instanceof CatalogUnavailableError) {
+      return { status: "unavailable" };
+    }
+    throw error;
+  }
 
   const elkaKitOwner =
     input.userId && !input.kitAccessMode

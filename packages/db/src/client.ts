@@ -71,7 +71,17 @@ export function createDatabase(
     });
   }
 
-  const pool = new Pool({ connectionString, ...options });
+  const pool = new Pool({
+    connectionString,
+    // TCP keepalive, чтобы conntrack/NAT в k3s не убивал молча простаивающие
+    // соединения: без него первый запрос на зомби-сокете падает с ECONNRESET.
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
+    // Зависший connect (чёрная дыра сети) обязан быстро упасть, чтобы ретрай
+    // уровня запроса успел отработать в пределах рендера страницы.
+    connectionTimeoutMillis: 5_000,
+    ...options,
+  });
   return drizzlePg({ client: pool, schema, casing: "snake_case" });
 }
 

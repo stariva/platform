@@ -32,7 +32,7 @@ const getSession = mock(async ({ headers }: { headers: Headers }) =>
 );
 
 const handler = new RPCHandler(webRouter, {
-  errorStatusMap: webErrorStatusMap,
+  errorStatuses: webErrorStatusMap,
 });
 
 /** То, что экспортирует route.ts: обработчик oRPC с CORS. */
