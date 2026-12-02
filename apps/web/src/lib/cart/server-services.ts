@@ -10,6 +10,7 @@ import {
   CatalogUnavailableError,
   getProductsResult,
 } from "@/lib/catalog/service";
+import type { Product } from "@/lib/catalog/types";
 import {
   isCatalogProductBuyable,
   isMadeToOrderBuyable,
@@ -47,7 +48,7 @@ export async function validateCart(
   // В рантайме getProductsResult бросает CatalogUnavailableError вместо
   // статуса (чтобы деградированные ISR-страницы не попадали в кэш); корзина —
   // динамическая, поэтому здесь ловим и отвечаем graceful-деградацией.
-  let products;
+  let products: Product[];
   try {
     ({ products } = await getProductsResult());
   } catch (error) {
