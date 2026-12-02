@@ -1,6 +1,7 @@
 import { createORPCClient, ORPCError } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { WEB_RPC_PATH, type WebClient } from "@stariva/web-api/contract";
+import { embeddedFrameHeaders } from "./auth/embedded-frame";
 
 interface WebApiCallContext {
   /**
@@ -23,6 +24,10 @@ export const webApi: WebClient<WebApiCallContext> = createORPCClient(
     fetch: (url, init, { context }) =>
       fetch(url, {
         ...init,
+        headers: {
+          ...Object.fromEntries(new Headers(init.headers)),
+          ...embeddedFrameHeaders(),
+        },
         keepalive: context.keepalive ?? false,
         signal: context.signal ?? init.signal,
       }),
