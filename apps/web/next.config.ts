@@ -39,46 +39,57 @@ const metrikaHosts = [
 const metrikaFrames = metrikaHosts.map((host) => `https://${host}`).join(" ");
 const metrikaSockets = metrikaHosts.map((host) => `wss://${host}`).join(" ");
 
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://va.vercel-scripts.com https://mc.yandex.ru https://top-fwz1.mail.ru https://privacy-cs.mail.ru https://cloud.umami.is https://api-maps.yandex.ru https://yastatic.net https://core-renderer-tiles.maps.yandex.net`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
-  "font-src 'self' data:",
-  "media-src 'self' blob: https://storage.yandexcloud.net",
-  // hls.js разбирает видео в воркере из blob:
-  "worker-src 'self' blob:",
-  `connect-src 'self' https: ${metrikaSockets}`,
-  `frame-src ${metrikaFrames}`,
-  "frame-ancestors 'none'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  // Случайная http-ссылка на картинку или скрипт не уйдёт открытым текстом
-  ...(isDev ? [] : ["upgrade-insecure-requests"]),
-]
-  .join("; ")
-  .concat(";");
+function contentSecurityPolicy({ telegramMiniApp = false } = {}) {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://va.vercel-scripts.com https://mc.yandex.ru https://top-fwz1.mail.ru https://privacy-cs.mail.ru https://cloud.umami.is https://api-maps.yandex.ru https://yastatic.net https://core-renderer-tiles.maps.yandex.net${telegramMiniApp ? " https://telegram.org" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data:",
+    "media-src 'self' blob: https://storage.yandexcloud.net",
+    // hls.js разбирает видео в воркере из blob:
+    "worker-src 'self' blob:",
+    `connect-src 'self' https: ${metrikaSockets}`,
+    `frame-src ${metrikaFrames}`,
+    telegramMiniApp
+      ? "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org"
+      : "frame-ancestors 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    // Случайная http-ссылка на картинку или скрипт не уйдёт открытым текстом
+    ...(isDev ? [] : ["upgrade-insecure-requests"]),
+  ]
+    .join("; ")
+    .concat(";");
+}
 
-const securityHeaders = [
-  { key: "Content-Security-Policy", value: contentSecurityPolicy },
-  {
-    key: "Strict-Transport-Security",
-    value: "max-age=63072000; includeSubDomains; preload",
-  },
-  { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "X-Frame-Options", value: "DENY" },
-  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  {
-    key: "Permissions-Policy",
-    // Геолокация — только самому сайту: кнопка «Моё местоположение» при
-    // выборе пункта выдачи. Чужим фреймам (Метрика) — ничего.
-    value:
-      "camera=(), microphone=(), geolocation=(self), payment=(), usb=(), browsing-topics=()",
-  },
-  // Открытые нами вкладки (оплата, Telegram) не получают доступ к window сайта
-  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
-];
+function securityHeaders({ telegramMiniApp = false } = {}) {
+  return [
+    {
+      key: "Content-Security-Policy",
+      value: contentSecurityPolicy({ telegramMiniApp }),
+    },
+    {
+      key: "Strict-Transport-Security",
+      value: "max-age=63072000; includeSubDomains; preload",
+    },
+    { key: "X-Content-Type-Options", value: "nosniff" },
+    // Устаревший X-Frame-Options умеет только одно значение и не может
+    // разрешить Telegram. Для /miniapp его заменяет точечный frame-ancestors.
+    ...(telegramMiniApp ? [] : [{ key: "X-Frame-Options", value: "DENY" }]),
+    { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+    {
+      key: "Permissions-Policy",
+      // Геолокация — только самому сайту: кнопка «Моё местоположение» при
+      // выборе пункта выдачи. Чужим фреймам (Метрика) — ничего.
+      value:
+        "camera=(), microphone=(), geolocation=(self), payment=(), usb=(), browsing-topics=()",
+    },
+    // Открытые нами вкладки (оплата, Telegram) не получают доступ к window сайта
+    { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  ];
+}
 
 const config: NextConfig = {
   output: "standalone",
@@ -195,7 +206,14 @@ const config: NextConfig = {
   // страниц — в redirects() выше.
   skipTrailingSlashRedirect: true,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      // Всё, кроме Mini App, остаётся недоступным для встраивания в iframe.
+      { source: "/((?!miniapp$)(?!miniapp/).*)", headers: securityHeaders() },
+      {
+        source: "/miniapp/:path*",
+        headers: securityHeaders({ telegramMiniApp: true }),
+      },
+    ];
   },
 };
 
