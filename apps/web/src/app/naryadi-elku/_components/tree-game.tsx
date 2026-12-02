@@ -6,9 +6,12 @@ import {
   Share2Icon,
   SparklesIcon,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import {
+  Component,
+  type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
@@ -37,6 +40,101 @@ import {
 } from "@/lib/tree-dressing";
 import { cn } from "@/lib/utils";
 import { TreeScene } from "./tree-scene";
+import type { ProjectedSlot } from "./tree-scene-3d";
+
+// Тяжёлая WebGL-сцена грузится отдельным чанком и только в браузере;
+// пока она в пути (или если WebGL недоступен), посетитель видит SVG-ель.
+const TreeScene3D = dynamic(
+  () => import("./tree-scene-3d").then((module) => module.TreeScene3D),
+  { ssr: false },
+);
+
+/** Если WebGL падает (старый браузер, блокировка GPU) — тихо уходим в 2D. */
+class Scene3DBoundary extends Component<
+  { onError: () => void; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError();
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+interface HybridSceneProps {
+  lit: boolean;
+  placements: readonly TreePlacement[];
+  swayTier: number | null;
+  lastHungKey: string | null;
+  selecting: boolean;
+  interactive: boolean;
+  projectedRef: React.MutableRefObject<(ProjectedSlot | null)[]>;
+  onSlotClick?: (slot: number) => void;
+  onOrnamentClick?: (placement: TreePlacement) => void;
+}
+
+/**
+ * Прогрессивное улучшение: SVG-ель отрисовывается сразу (и остаётся фолбэком),
+ * а когда 3D-сцена загрузилась и смонтировалась — плавно её заменяет.
+ */
+function HybridScene(props: HybridSceneProps) {
+  const [mounted3d, setMounted3d] = useState(false);
+  const [failed3d, setFailed3d] = useState(false);
+  const show2d = failed3d || !mounted3d;
+
+  return (
+    <div className="absolute inset-0" data-testid="tree-scene">
+      {show2d && (
+        <TreeScene
+          lit={props.lit}
+          placements={props.placements}
+          swayTier={props.swayTier}
+          lastHungKey={props.lastHungKey}
+          selecting={props.selecting}
+          interactive={props.interactive}
+          onSlotClick={props.onSlotClick}
+          onOrnamentClick={props.onOrnamentClick}
+        />
+      )}
+      {!failed3d && (
+        <div
+          ref={(el) => {
+            if (el && !mounted3d) {
+              requestAnimationFrame(() => setMounted3d(true));
+            }
+          }}
+          className={cn(
+            "absolute inset-0 transition-opacity duration-700",
+            mounted3d ? "opacity-100" : "opacity-0",
+          )}
+          aria-hidden={show2d}
+        >
+          <Scene3DBoundary onError={() => setFailed3d(true)}>
+            <TreeScene3D
+              lit={props.lit}
+              placements={props.placements}
+              swayTier={props.swayTier}
+              lastHungKey={props.lastHungKey}
+              selecting={props.selecting}
+              interactive={props.interactive}
+              projectedRef={props.projectedRef}
+              onSlotClick={props.onSlotClick}
+              onOrnamentClick={props.onOrnamentClick}
+            />
+          </Scene3DBoundary>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Данные фигурки для игры: живой товар каталога, если он продаётся. */
 export interface TreeOrnamentData {
@@ -107,6 +205,7 @@ export function TreeGame({ data }: { data: TreeOrnamentMap }) {
   const [drag, setDrag] = useState<DragState | null>(null);
 
   const sceneRef = useRef<HTMLDivElement>(null);
+  const projectedRef = useRef<(ProjectedSlot | null)[]>([]);
   const swayTimer = useRef<number>(0);
   const swingTimer = useRef<number>(0);
   const toastTimer = useRef<number>(0);
@@ -221,10 +320,15 @@ export function TreeGame({ data }: { data: TreeOrnamentMap }) {
       let bestDist = Number.POSITIVE_INFINITY;
       TREE_SLOTS.forEach((slot, index) => {
         if (hungSlotsRef.current.has(index)) return;
+        // В 3D-сцене точки живут в перспективе: берём их экранную проекцию,
+        // которую сцена пишет каждый кадр. В 2D-фолбэке — статичные проценты.
+        const projected = projectedRef.current[index];
+        const sx = projected?.x ?? slot.x;
+        const sy = projected?.y ?? slot.y;
         // Ель вытянута по вертикали: y взвешиваем мягче, чтобы бросок под
         // веткой находил её точку, а не соседний ярус.
-        const dx = slot.x - pctX;
-        const dy = (slot.y - pctY) * 0.62;
+        const dx = sx - pctX;
+        const dy = (sy - pctY) * 0.62;
         const dist = Math.hypot(dx, dy);
         if (dist < bestDist) {
           bestDist = dist;
@@ -435,13 +539,14 @@ export function TreeGame({ data }: { data: TreeOrnamentMap }) {
             )}
           >
             <div className="relative aspect-5/7">
-              <TreeScene
+              <HybridScene
                 lit={lit}
                 placements={placements}
                 swayTier={swayTier}
                 lastHungKey={lastHungKey}
                 selecting={selectedId !== null}
                 interactive={phase === "playing"}
+                projectedRef={projectedRef}
                 onSlotClick={handleSlotClick}
                 onOrnamentClick={remove}
               />
