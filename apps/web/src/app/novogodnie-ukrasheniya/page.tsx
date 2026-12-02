@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdventTeaser } from "@/components/stariva/advent-teaser";
 import { Footer } from "@/components/stariva/footer";
 import { Header } from "@/components/stariva/header";
 import { BreadcrumbJsonLd, FAQJsonLd } from "@/components/stariva/json-ld";
@@ -96,6 +97,7 @@ export default async function NewYearPage() {
           setPrice={minSetPriceLabel(groups)}
           ornamentPrice={ornamentPriceLabel(groups)}
         />
+        <AdventTeaser />
         <CollectionSection groups={groups} unavailable={unavailable} />
         <ExamplesSection />
         <VideoSection />

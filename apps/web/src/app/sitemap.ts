@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { ADVENT_PATH } from "@/lib/advent";
 import { blogPosts } from "@/lib/blog-data";
 import { categories, getProducts } from "@/lib/catalog/service";
 import { BIG_TREE_PATH, TREES_PATH, WORKSHOP_PATH } from "@/lib/elka/data";
@@ -23,6 +24,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${BASE_URL}${NEW_YEAR_PATH}`,
       changeFrequency: "weekly",
       priority: 0.9,
+    },
+    {
+      url: `${BASE_URL}${ADVENT_PATH}`,
+      changeFrequency: "daily",
+      priority: 0.85,
     },
     {
       url: `${BASE_URL}${OBEREG_PATH}`,
