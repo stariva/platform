@@ -1014,12 +1014,21 @@ export function NewYearConfigurator({
     ...yearOberegEntry,
     ...(selectedBox ? [{ product: selectedBox, quantity: boxesNeeded }] : []),
   ];
-  const yearOberegDiscountKopecks = newYearObereg2027DiscountKopecks(
-    entriesToAdd.map(({ product, quantity }) => ({
-      productSlug: product.slug,
-      price: Math.round(product.price * 100),
-      quantity,
-    })),
+  // Корзина даёт скидку на один оберег за заказ — показываем только прирост от этого добавления.
+  const instantCartItems = items.filter(
+    (item) =>
+      item.fulfillmentType === "made_to_order" &&
+      item.instantMadeToOrder === true,
+  );
+  const yearOberegDiscountKopecks = Math.max(
+    0,
+    newYearObereg2027DiscountKopecks([
+      ...instantCartItems,
+      ...entriesToAdd.map(({ product, quantity }) => ({
+        ...newYearCartLine(product),
+        quantity,
+      })),
+    ]) - newYearObereg2027DiscountKopecks(instantCartItems),
   );
 
   const previewTiles = useMemo<PreviewTile[]>(() => {

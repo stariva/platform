@@ -661,18 +661,21 @@ export function newYearMinimumOrderMissing(
   items: readonly NewYearMinimumOrderItem[],
 ): number {
   let batchFigurines = 0;
-  let hasStandaloneObereg = false;
+  let hasObereg = false;
+  let hasOtherItems = false;
   for (const item of items) {
     if (item.quantity <= 0) continue;
     if (isYearObereg2027Slug(item.productSlug)) {
-      hasStandaloneObereg = true;
+      hasObereg = true;
       continue;
     }
+    hasOtherItems = true;
     batchFigurines +=
       item.quantity *
       (item.newYearFigurines ?? newYearFigurinesPerItem(item.productSlug));
   }
-  if (batchFigurines === 0 && hasStandaloneObereg) return 0;
+  // Отдельно продаётся только сам оберег: футляр без маленьких фигурок не продаём.
+  if (hasObereg && !hasOtherItems) return 0;
   return Math.max(0, MIN_NEW_YEAR_ORNAMENT_QUANTITY - batchFigurines);
 }
 

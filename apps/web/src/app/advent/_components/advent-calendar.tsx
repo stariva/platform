@@ -147,7 +147,7 @@ function DayDialog({
             </p>
           </div>
 
-          {entry.day === 6 && (
+          {entry.day === 6 && isToday && (
             <p className="rounded-2xl border border-terracotta/25 bg-terracotta/8 px-4 py-3 text-sm leading-relaxed text-espresso">
               День Козы: большой оберег «2027» к новогоднему набору сегодня
               стоит вдвое дешевле. Скидка применится в корзине автоматически и

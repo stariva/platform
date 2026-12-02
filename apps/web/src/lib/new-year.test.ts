@@ -7,9 +7,11 @@ import {
   isNewYearProductPurchasable,
   isNewYearSubcategory,
   isYearObereg2027Slug,
+  MIN_NEW_YEAR_ORNAMENT_QUANTITY,
   newYearDisplayName,
   newYearFigurinesPerItem,
   newYearGiftBoxCapacity,
+  newYearGiftBoxes,
   newYearGiftBoxMerchandising,
   newYearMinimumOrderMissing,
   newYearProductImage,
@@ -468,6 +470,13 @@ test("the 2027 year ornament is standalone but does not count as a small figurin
       },
     ]),
     0,
+  );
+  assert.equal(
+    newYearMinimumOrderMissing([
+      obereg,
+      { productSlug: newYearGiftBoxes[0].slug, quantity: 1 },
+    ]),
+    MIN_NEW_YEAR_ORNAMENT_QUANTITY,
   );
 });
 

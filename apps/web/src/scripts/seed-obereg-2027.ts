@@ -7,7 +7,7 @@
  * его slug и не трогает остальные товары. Цена указана в копейках.
  */
 import { db, products } from "@stariva/db";
-import { YEAR_OBEREG_2027_IMAGE, YEAR_OBEREG_2027_SLUG } from "../lib/new-year";
+import { YEAR_OBEREG_2027_SLUG } from "../lib/new-year";
 
 const row = {
   slug: YEAR_OBEREG_2027_SLUG,
@@ -17,7 +17,8 @@ const row = {
   subcategory: "ornaments" as const,
   status: "published" as const,
   price: 99_000,
-  images: [YEAR_OBEREG_2027_IMAGE],
+  // Админка принимает только абсолютные URL фото; без фото витрина покажет локальный эскиз.
+  images: [] as string[],
   color: "Красный с молочным орнаментом",
   dimensions: "160 × 73 мм",
   careInstructions:
@@ -53,7 +54,6 @@ await db
       subcategory: row.subcategory,
       status: row.status,
       price: row.price,
-      images: row.images,
       color: row.color,
       dimensions: row.dimensions,
       careInstructions: row.careInstructions,
