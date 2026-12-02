@@ -886,6 +886,7 @@ function HungOrnament({
   );
   const pivotRef = useRef<THREE.Group>(null);
   const facingRef = useRef<THREE.Group>(null);
+  const hiddenRef = useRef(false);
   const hungAtRef = useRef<number | null>(null);
   const wantSwingRef = useRef(false);
   const phase = useMemo(
@@ -965,12 +966,14 @@ function HungOrnament({
       Math.cos(cameraYaw - outward),
     );
     facing.rotation.y = azimuth + TURN_TO_CAMERA * difference;
+    // Фигурка на дальней стороне закрыта кроной — её нельзя снять сквозь ель.
+    hiddenRef.current = Math.cos(difference) < FACING_MIN;
   });
 
   const handlers = {
     onClick: (event: { delta: number; stopPropagation: () => void }) => {
       // Потянули ель, начав с фигурки, — это поворот, а не снятие.
-      if (!interactive || event.delta > 6) return;
+      if (!interactive || event.delta > 6 || hiddenRef.current) return;
       event.stopPropagation();
       onClick?.(placement);
     },
@@ -1073,11 +1076,13 @@ function SlotMarker({
       </mesh>
       <mesh
         onClick={(event) => {
-          if (event.delta > 6) return;
+          // Raycaster задевает и невидимые группы: скрытую точку не нажимаем.
+          if (event.delta > 6 || projectedRef.current[index] == null) return;
           event.stopPropagation();
           onClick?.(index);
         }}
         onPointerOver={(event) => {
+          if (projectedRef.current[index] == null) return;
           event.stopPropagation();
           document.body.style.cursor = "pointer";
         }}
@@ -1613,7 +1618,7 @@ export function TreeScene3D(props: TreeScene3DProps) {
     <div
       ref={containerRef}
       onPointerDown={onPointerDown}
-      style={{ touchAction: "pan-y" }}
+      style={{ touchAction: "pan-y pinch-zoom" }}
       className={cn(
         "absolute inset-0 select-none",
         dragging ? "cursor-grabbing" : "cursor-grab",

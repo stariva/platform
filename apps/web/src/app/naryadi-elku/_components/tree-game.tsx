@@ -328,6 +328,8 @@ export function TreeGame({ data }: { data: TreeOrnamentMap }) {
       const in3d = projected.length >= TREE_SLOTS.length;
       TREE_SLOTS.forEach((slot, index) => {
         if (hungSlotsRef.current.has(index)) return;
+        // На плоской ели боковых и задней точек нет — их не показывают и туда не бросают.
+        if (!in3d && slot.turn !== undefined) return;
         const point = in3d ? projected[index] : { x: slot.x, y: slot.y };
         if (!point) return;
         // Ель вытянута по вертикали: y взвешиваем мягче, чтобы бросок под
