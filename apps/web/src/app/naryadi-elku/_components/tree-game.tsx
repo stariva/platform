@@ -77,6 +77,8 @@ interface HybridSceneProps {
   selecting: boolean;
   interactive: boolean;
   projectedRef: React.MutableRefObject<(ProjectedSlot | null)[]>;
+  /** Финальный показ: ель медленно поворачивается, пока её не трогают. */
+  autoTurn?: boolean;
   onSlotClick?: (slot: number) => void;
   onOrnamentClick?: (placement: TreePlacement) => void;
 }
@@ -125,6 +127,7 @@ function HybridScene(props: HybridSceneProps) {
               lastHungKey={props.lastHungKey}
               selecting={props.selecting}
               interactive={props.interactive}
+              autoTurn={props.autoTurn}
               projectedRef={props.projectedRef}
               onSlotClick={props.onSlotClick}
               onOrnamentClick={props.onOrnamentClick}
@@ -318,17 +321,19 @@ export function TreeGame({ data }: { data: TreeOrnamentMap }) {
     (pctX: number, pctY: number): number | null => {
       let bestIndex = -1;
       let bestDist = Number.POSITIVE_INFINITY;
+      // В 3D-сцене сцена каждый кадр записывает проекции всех точек, а null
+      // означает «точка на дальней стороне ели» — туда не повесить. Пока 3D нет
+      // (SVG-фолбэк), точки живут в статичных процентах.
+      const projected = projectedRef.current;
+      const in3d = projected.length >= TREE_SLOTS.length;
       TREE_SLOTS.forEach((slot, index) => {
         if (hungSlotsRef.current.has(index)) return;
-        // В 3D-сцене точки живут в перспективе: берём их экранную проекцию,
-        // которую сцена пишет каждый кадр. В 2D-фолбэке — статичные проценты.
-        const projected = projectedRef.current[index];
-        const sx = projected?.x ?? slot.x;
-        const sy = projected?.y ?? slot.y;
+        const point = in3d ? projected[index] : { x: slot.x, y: slot.y };
+        if (!point) return;
         // Ель вытянута по вертикали: y взвешиваем мягче, чтобы бросок под
         // веткой находил её точку, а не соседний ярус.
-        const dx = sx - pctX;
-        const dy = (sy - pctY) * 0.62;
+        const dx = point.x - pctX;
+        const dy = (point.y - pctY) * 0.62;
         const dist = Math.hypot(dx, dy);
         if (dist < bestDist) {
           bestDist = dist;
@@ -546,6 +551,7 @@ export function TreeGame({ data }: { data: TreeOrnamentMap }) {
                 lastHungKey={lastHungKey}
                 selecting={selectedId !== null}
                 interactive={phase === "playing"}
+                autoTurn={phase === "finished"}
                 projectedRef={projectedRef}
                 onSlotClick={handleSlotClick}
                 onOrnamentClick={remove}
