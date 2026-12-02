@@ -1,10 +1,15 @@
-import { COMMON_ERROR_STATUS_MAP } from "@orpc/server";
+import { COMMON_ERROR_STATUSES } from "@orpc/server";
 import {
   AdminNotConfiguredError,
   AnalyticsFailedError,
   AnalyticsNotConfiguredError,
   AnalyticsPendingError,
   AttemptLostError,
+  BoostyActivationRateLimitedError,
+  BoostyActivationUnavailableError,
+  BoostyUnavailableError,
+  BundleNotFoundError,
+  CatalogUnavailableError,
   CheckoutCheckFailedError,
   CustomOrderConflictError,
   CustomOrderSaveFailedError,
@@ -32,6 +37,7 @@ import {
   OrderTotalChangedError,
   OzonNotConfiguredError,
   OzonRequestFailedError,
+  PasswordSetFailedError,
   PaymentCreateFailedError,
   PaymentOverdueError,
   PaymentsUnavailableError,
@@ -44,6 +50,13 @@ import {
   StorageNotConfiguredError,
   VideoNotUploadedError,
   VideoRateLimitedError,
+  WorkshopAlreadyOwnedError,
+  WorkshopCodeInvalidError,
+  WorkshopCodeNotFoundError,
+  WorkshopCodeRateLimitedError,
+  WorkshopCodeUsedError,
+  WorkshopNotFoundError,
+  WorkshopUnavailableError,
 } from "./contract";
 
 /**
@@ -51,7 +64,7 @@ import {
  * ошибка. Клиенты различают ошибки по коду, статус нужен логам и прокси.
  */
 export const webErrorStatusMap = {
-  ...COMMON_ERROR_STATUS_MAP,
+  ...COMMON_ERROR_STATUSES,
   [JobsNotConfiguredError.code]: 503,
   [StorageNotConfiguredError.code]: 503,
   [AttemptLostError.code]: 409,
@@ -99,10 +112,23 @@ export const webErrorStatusMap = {
   [MinimumOrderNotMetError.code]: 400,
   [OptionsUnavailableError.code]: 400,
   [CheckoutCheckFailedError.code]: 502,
+  [CatalogUnavailableError.code]: 503,
+  [PasswordSetFailedError.code]: 400,
+  [BoostyActivationUnavailableError.code]: 503,
+  [BoostyActivationRateLimitedError.code]: 429,
+  [WorkshopCodeInvalidError.code]: 400,
+  [WorkshopCodeRateLimitedError.code]: 429,
+  [WorkshopCodeNotFoundError.code]: 404,
+  [WorkshopUnavailableError.code]: 404,
+  [WorkshopCodeUsedError.code]: 409,
+  [WorkshopNotFoundError.code]: 404,
+  [BundleNotFoundError.code]: 404,
+  [WorkshopAlreadyOwnedError.code]: 409,
+  [BoostyUnavailableError.code]: 400,
 } satisfies Record<string, number>;
 
 /** Коды ошибок, для которых у API витрины есть свой HTTP-статус. */
-export type WebErrorCode = keyof typeof webErrorStatusMap;
+export type WebErrorCode = Extract<keyof typeof webErrorStatusMap, string>;
 
 function isWebErrorCode(code: string): code is WebErrorCode {
   return Object.hasOwn(webErrorStatusMap, code);

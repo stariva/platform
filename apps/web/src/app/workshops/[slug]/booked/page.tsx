@@ -84,7 +84,11 @@ export default async function WorkshopBookedPage({
   return (
     <>
       <Header variant="solid" />
-      <main className="min-h-[70vh] bg-parchment px-5 pt-28 pb-24 lg:pt-36">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="min-h-[70vh] bg-parchment px-5 pt-28 pb-24 lg:pt-36"
+      >
         <div className="mx-auto max-w-xl">
           {!found || !workshop ? (
             <Unknown slug={slug} />

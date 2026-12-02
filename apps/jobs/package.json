@@ -11,15 +11,15 @@
     "format": "biome format .",
     "lint": "biome lint .",
     "check": "biome check .",
-    "trigger:dev": "bunx trigger.dev@4.8.10 dev",
-    "trigger:deploy": "bunx trigger.dev@4.8.10 deploy",
+    "trigger:dev": "bunx trigger.dev@4.9.0 dev",
+    "trigger:deploy": "bunx trigger.dev@4.9.0 deploy",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@hatchet-dev/typescript-sdk": "1.49.1",
-    "@orpc/client": "2.0.0-beta.53",
+    "@hatchet-dev/typescript-sdk": "1.49.2",
+    "@orpc/client": "2.0.0-beta.54",
     "@stariva/web-api": "workspace:*",
-    "@trigger.dev/sdk": "4.8.10",
+    "@trigger.dev/sdk": "4.9.0",
     "axe-core": "4.14.1",
     "htmlparser2": "^12.0.0",
     "jsdom": "31.0.1",
@@ -28,9 +28,9 @@
   },
   "devDependencies": {
     "@stariva/tsconfig": "workspace:*",
-    "@trigger.dev/build": "4.8.10",
+    "@trigger.dev/build": "4.9.0",
     "@types/jsdom": "30.0.0",
-    "@types/node": "26.6.6",
-    "typescript": "7.1.0-dev.20261114.1"
+    "@types/node": "26.6.11",
+    "typescript": "7.1.0-dev.20261201.1"
   }
 }

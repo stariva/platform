@@ -44,6 +44,7 @@ const order: OrderRow = {
   leadTime: null,
   paymentDueAt: null,
   approvedAt: null,
+  requestedAt: new Date("2026-01-01T00:00:00Z"),
   depositPaidAt: null,
   declineReason: null,
   attribution: null,

@@ -32,8 +32,8 @@
   },
   "devDependencies": {
     "@stariva/tsconfig": "workspace:*",
-    "@types/node": "26.6.6",
-    "tsdown": "0.23.7",
-    "typescript": "7.1.0-dev.20261114.1"
+    "@types/node": "26.6.11",
+    "tsdown": "0.23.8",
+    "typescript": "7.1.0-dev.20261201.1"
   }
 }

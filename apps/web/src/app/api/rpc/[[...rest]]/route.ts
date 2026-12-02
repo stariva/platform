@@ -1,6 +1,9 @@
 import { ORPCError, onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { RequestLimitHandlerPlugin } from "@orpc/server/plugins";
+import {
+  RequestLimitHandlerPlugin,
+  ResponseHeadersHandlerPlugin,
+} from "@orpc/server/plugins";
 import { corsPreflight, withCors } from "@stariva/auth/cors";
 import { logger } from "@stariva/config";
 import {
@@ -23,9 +26,15 @@ import {
 } from "@stariva/web-api";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
+import { setPasswordService } from "@/lib/account/password-service";
 import { issueFormToken } from "@/lib/auth/antispam";
+import { sessionQuery } from "@/lib/auth/embedded-frame";
 import { auth } from "@/lib/auth/server";
 import { runCampaignSweep } from "@/lib/campaigns/sweep";
+import {
+  recordCartEventService,
+  validateCart,
+} from "@/lib/cart/server-services";
 import { checkoutServices } from "@/lib/commerce/checkout-services";
 import { sweepMadeToOrderDeliveries } from "@/lib/commerce/made-to-order-shipment";
 import { notifyStaffAlert } from "@/lib/commerce/order-notifications";
@@ -44,6 +53,7 @@ import {
   notifyWorkshopBooked,
   runWorkshopReminderSweep,
 } from "@/lib/workshops/notifications";
+import { workshopPurchaseServices } from "@/lib/workshops/purchase-services";
 import { formatWorkshopReviewMessage } from "@/lib/workshops/review-message";
 import { workshopFileServices } from "@/lib/workshops/signed-media";
 import { runUnpaidOrderSweep } from "@/lib/workshops/unpaid-reminder";
@@ -117,12 +127,18 @@ const services: WebServices = {
     syncPostboxEvents({ deadline: Date.now() + EMAIL_EVENTS_BUDGET_MS }),
   issueFormToken: async () => issueFormToken((await auth.$context).secret),
   subscribeToNewsletter,
+  cart: {
+    validate: validateCart,
+    recordEvent: recordCartEventService,
+  },
   customOrders: createCustomOrderServices({
     notificationConfigured,
     saveRequest,
     dispatchRequest,
     after,
   }),
+  account: { setPassword: setPasswordService },
+  workshops: workshopPurchaseServices,
   workshopFiles: workshopFileServices,
   orders: orderServices,
   checkout: checkoutServices,
@@ -146,8 +162,11 @@ const services: WebServices = {
 };
 
 const handler = new RPCHandler(webRouter, {
-  errorStatusMap: webErrorStatusMap,
-  plugins: [new RequestLimitHandlerPlugin({ maxBodySize: MAX_BODY_BYTES })],
+  errorStatuses: webErrorStatusMap,
+  plugins: [
+    new RequestLimitHandlerPlugin({ maxBodySize: MAX_BODY_BYTES }),
+    new ResponseHeadersHandlerPlugin(),
+  ],
   interceptors: [
     onError((error) => {
       // 4xx — штатные ответы (попытка отдана другому воркеру, неверный
@@ -174,7 +193,11 @@ async function handleRequest(request: Request) {
       createWebORPCContext({
         headers: request.headers,
         services,
-        getSession: () => auth.api.getSession({ headers: request.headers }),
+        getSession: () =>
+          auth.api.getSession({
+            headers: request.headers,
+            query: sessionQuery(request.headers),
+          }),
       }),
   });
   return matched ? response : new Response("Not found", { status: 404 });

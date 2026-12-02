@@ -131,6 +131,9 @@ export const productOrders = pgTable(
     // Под заказ: до какого момента ждём текущую оплату (предоплату или доплату).
     paymentDueAt: timestamp("payment_due_at"),
     approvedAt: timestamp("approved_at"),
+    // Под заказ: когда пришла заявка (форма или счёт по заявке). Пусто — заказ
+    // оформлен сразу (склад или мгновенный под заказ). Не меняется после создания.
+    requestedAt: timestamp("requested_at"),
     depositPaidAt: timestamp("deposit_paid_at"),
     // Под заказ: почему мастер отклонил заявку — покупатель видит на странице заказа.
     declineReason: text("decline_reason"),

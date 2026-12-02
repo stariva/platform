@@ -15,7 +15,11 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           Stariva
         </Link>
       </header>
-      <main className="flex-1 flex items-center justify-center px-5 py-10">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 flex items-center justify-center px-5 py-10"
+      >
         <div className="w-full max-w-[420px]">{children}</div>
       </main>
       <footer className="px-6 py-6 text-center text-xs text-taupe">

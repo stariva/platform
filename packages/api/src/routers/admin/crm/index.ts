@@ -1,3 +1,4 @@
+import { advertising } from "./advertising";
 import {
   addExpense,
   campaign,
@@ -15,6 +16,7 @@ import {
   saleForRequest,
   saveClient,
 } from "./clients";
+import { directExpenses } from "./direct-expenses";
 import {
   addBusinessExpense,
   addOrderCost,
@@ -38,6 +40,8 @@ import {
 import { report } from "./report";
 
 export const adminCrmRouter = {
+  advertising,
+  directExpenses,
   report,
   analytics,
   profit,

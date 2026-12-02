@@ -280,7 +280,11 @@ export default async function WorkshopsPage() {
         </div>
       </div>
 
-      <main className="max-w-6xl mx-auto px-6 md:px-10 py-16 md:py-20">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="max-w-6xl mx-auto px-6 md:px-10 py-16 md:py-20"
+      >
         {/* Category sections */}
         {(["lampshades", "clothing", "interior"] as WorkshopCategory[]).map(
           (cat) => {

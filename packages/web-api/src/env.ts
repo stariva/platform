@@ -31,7 +31,8 @@ export const env = createEnv({
     OZON_DELIVERY_REFRESH_TOKEN: z.string().min(1).optional(),
 
     // Выгрузка Метрики и Директа (jobs.analytics.*). OAuth-токены из
-    // приложения на oauth.yandex.ru: metrika:read и direct:api.
+    // приложения на oauth.yandex.ru: metrika:read, metrika:offline_data
+    // (загрузка офлайн-конверсий) и direct:api.
     YANDEX_METRIKA_TOKEN: z.string().min(1).optional(),
     YANDEX_METRIKA_COUNTER_ID: z.coerce
       .number()

@@ -24,6 +24,12 @@ for (const scenario of [
   "a full prepayment receipt lists the items and delivery rather than a deposit",
   "an old deposit link issues a receipt for the amount actually paid",
   "an overdue made-to-order payment is checked when the order opens",
+  "a recorded payment whose stage did not advance is advanced when the order opens",
+  "every paid link is checked when the order opens",
+  "a payment the master was told about is not applied after the terms are approved again",
+  "a refunded payment never advances the stage",
+  "a payment refunded before it was recorded is not counted as paid",
+  "a late webhook does not revive a payment canceled after a refund",
 ]) {
   test(scenario, () => {
     const result = spawnSync(

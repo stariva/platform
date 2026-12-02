@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { AdventTeaser } from "@/components/stariva/advent-teaser";
 import { ContactMasterButton } from "@/components/stariva/contact-master";
 import { CustomOrder } from "@/components/stariva/custom-order";
 import { ElkaTeaser } from "@/components/stariva/elka-teaser";
@@ -147,7 +148,11 @@ async function LiveExamples() {
 
 export default function Page() {
   return (
-    <main className="bg-parchment text-espresso pb-20 lg:pb-0">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="bg-parchment text-espresso pb-20 lg:pb-0"
+    >
       <BreadcrumbJsonLd items={[{ name: "Главная", href: "/" }]} />
       <Header variant="solid" />
       <HomeOrderProvider>
@@ -155,6 +160,7 @@ export default function Page() {
         <Suspense fallback={null}>
           <WorkshopsTeaser />
         </Suspense>
+        <AdventTeaser />
         <NewYearTeaser />
         <section id="examples" className="scroll-mt-24 py-14 lg:py-24">
           <div className="max-w-[1400px] mx-auto px-5 lg:px-10">

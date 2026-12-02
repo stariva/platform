@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { stopPostHog } from "@/lib/analytics";
 import {
   COOKIE_SETTINGS_EVENT,
@@ -10,6 +10,7 @@ import {
   hasAnalyticsConsent,
   openCookieSettings,
   setCookieChoice,
+  syncOptOutCookie,
 } from "@/lib/cookie-consent";
 
 /** Метрика (_ym*), пиксель VK (tmr_*) и PostHog (ph_*, __ph_*). */
@@ -42,13 +43,37 @@ function clearAnalyticsStorage() {
 
 export function CookieBanner() {
   const [open, setOpen] = useState(false);
+  const bannerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (getCookieChoice() === null) setOpen(true);
+    const choice = getCookieChoice();
+    if (choice === null) setOpen(true);
+    syncOptOutCookie(choice);
     const onSettings = () => setOpen(true);
     window.addEventListener(COOKIE_SETTINGS_EVENT, onSettings);
     return () => window.removeEventListener(COOKIE_SETTINGS_EVENT, onSettings);
   }, []);
+
+  // Пока баннер виден, липкие панели внизу страницы (кнопка «В корзину»
+  // новогоднего конфигуратора) поднимаются над ним по этой переменной.
+  useEffect(() => {
+    const banner = bannerRef.current;
+    if (!open || !banner) return;
+    const root = document.documentElement;
+    const apply = () => {
+      root.style.setProperty(
+        "--cookie-banner-height",
+        `${Math.ceil(banner.getBoundingClientRect().height + 12)}px`,
+      );
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(banner);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--cookie-banner-height");
+    };
+  }, [open]);
 
   function choose(choice: CookieChoice) {
     const wasEnabled = hasAnalyticsConsent();
@@ -66,6 +91,7 @@ export function CookieBanner() {
 
   return (
     <div
+      ref={bannerRef}
       role="dialog"
       aria-live="polite"
       aria-label="Настройки cookie"

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "orpc": {
+      "url": "https://orpc.dev/mcp",
+      "transport": "http"
+    }
+  }
+}

@@ -264,7 +264,11 @@ export default async function WorkshopDetailPage({
         </Breadcrumb>
       </div>
 
-      <main className="max-w-6xl mx-auto px-6 md:px-10 py-8 md:py-12">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="max-w-6xl mx-auto px-6 md:px-10 py-8 md:py-12"
+      >
         {/* На мобильном карточка покупки идёт сразу после обложки, на десктопе — липкая колонка справа */}
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-x-16 gap-y-10 lg:gap-y-0">
           {/* Left: title + cover */}

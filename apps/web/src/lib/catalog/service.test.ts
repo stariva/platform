@@ -62,6 +62,7 @@ const {
   getProductByStaleSlug,
   getRatingSummary,
   summarizeRatings,
+  CatalogUnavailableError,
 } = await import("./service");
 
 const product: Product = {
@@ -82,17 +83,41 @@ const product: Product = {
   material: "Хлопок",
 };
 
-test("catalog results distinguish an unavailable database from a successful empty catalog", async () => {
-  for (const products of [null, []]) {
-    fetchProducts.mockResolvedValue(products);
-    const expected = {
+test("an empty catalog is a successful result, not an error", async () => {
+  fetchProducts.mockResolvedValue([]);
+  const expected = { products: [], status: "available" };
+  assert.deepEqual(await getProductsResult(), expected);
+  assert.deepEqual(await getInStockProductsResult(), expected);
+  assert.deepEqual(await getProducts(), []);
+  assert.deepEqual(await getInStockProducts(), []);
+});
+
+test("a database failure throws in runtime so degraded renders never enter the ISR cache", async () => {
+  const savedPhase = process.env.NEXT_PHASE;
+  delete process.env.NEXT_PHASE;
+  try {
+    fetchProducts.mockResolvedValue(null);
+    await assert.rejects(getProductsResult(), CatalogUnavailableError);
+  } finally {
+    if (savedPhase !== undefined) process.env.NEXT_PHASE = savedPhase;
+  }
+});
+
+test("during the image build a database failure degrades gracefully instead of failing the build", async () => {
+  const savedPhase = process.env.NEXT_PHASE;
+  process.env.NEXT_PHASE = "phase-production-build";
+  try {
+    fetchProducts.mockResolvedValue(null);
+    assert.deepEqual(await getProductsResult(), {
       products: [],
-      status: products === null ? "unavailable" : "available",
-    };
-    assert.deepEqual(await getProductsResult(), expected);
-    assert.deepEqual(await getInStockProductsResult(), expected);
-    assert.deepEqual(await getProducts(), []);
-    assert.deepEqual(await getInStockProducts(), []);
+      status: "unavailable",
+    });
+  } finally {
+    if (savedPhase === undefined) {
+      delete process.env.NEXT_PHASE;
+    } else {
+      process.env.NEXT_PHASE = savedPhase;
+    }
   }
 });
 

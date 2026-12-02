@@ -27,7 +27,9 @@ const redeemAccessCode = mock(
 const notifyWorkshopBooked = mock(async () => {});
 const sendLoginEmail = mock(async () => {});
 
+const accessCodes = await import("@/lib/workshops/access-codes");
 mock.module("@/lib/workshops/access-codes", () => ({
+  ...accessCodes,
   findAccessCode,
   reserveAccessCodeAttempt,
   releaseAccessCodeAttempt,

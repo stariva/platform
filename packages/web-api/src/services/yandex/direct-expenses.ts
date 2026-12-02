@@ -11,7 +11,7 @@ type Executor = Pick<Database, "execute">;
 
 /**
  * Переносит расход Директа по дням из direct_stats в расходы кампаний CRM,
- * привязанных к кампании Директа (ad_campaigns.direct_campaign_id). Расход —
+ * привязанных к кампаниям Директа (ad_campaign_direct_ids). Расход —
  * в копейках с НДС, как его показывает Директ.
  *
  * День, за который у кампании уже есть ручной расход, пропускается: его
@@ -37,7 +37,13 @@ export async function syncDirectExpenses(
     select c.id as campaign_id, s.date as spent_on,
       round(sum(s.cost) * 100)::int as amount
     from direct_stats s
-    join ad_campaigns c on c.direct_campaign_id = s.campaign_id
+    join (
+      select campaign_id, direct_campaign_id from ad_campaign_direct_ids
+      union
+      select id as campaign_id, direct_campaign_id from ad_campaigns
+      where direct_campaign_id is not null
+    ) d on d.direct_campaign_id = s.campaign_id
+    join ad_campaigns c on c.id = d.campaign_id
     where not exists (
         select 1 from ad_expenses m
         where m.campaign_id = c.id and m.spent_on = s.date

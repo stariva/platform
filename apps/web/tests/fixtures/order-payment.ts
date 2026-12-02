@@ -38,11 +38,14 @@ const getOrderPayment = mock(
     orderId: string;
     type: string;
     amount: number;
+    status?: string;
+    staffNotifiedAt?: Date | null;
   } | null> => null,
 );
 const applyMadeToOrderPayment = mock(async () => true);
 const listOrderPayments = mock(async (): Promise<unknown[]> => []);
 const markOrderPaymentSucceeded = mock(async () => false);
+const markOrderPaymentCanceled = mock(async (_id: string) => {});
 mock.module("../../src/lib/commerce/orders", () => ({
   getProductOrderById: async () => order,
   markProductOrderPaid: async () => true,
@@ -54,7 +57,7 @@ mock.module("../../src/lib/commerce/orders", () => ({
   applyMadeToOrderPayment,
   getOrderPayment,
   listOrderPayments,
-  markOrderPaymentCanceled: async () => {},
+  markOrderPaymentCanceled,
   markOrderPaymentSucceeded,
   markProductOrderCanceled: async () => {},
 }));
@@ -71,8 +74,9 @@ const notifyMadeToOrderPayment = mock(async (id: string) => {
   calls.push(`notify:${id}`);
 });
 const notifyOrderPaid = mock(async (_id: string) => {});
+const notifyCustomer = mock(async (_id: string) => {});
 mock.module("../../src/lib/commerce/order-notifications", () => ({
-  notifyCustomer: async () => {},
+  notifyCustomer,
   notifyMadeToOrderPayment,
   notifyOrderPaid,
   notifyOzonOrderFailed,
@@ -341,6 +345,164 @@ await test("an overdue made-to-order payment is checked when the order opens", a
     "deposit",
     12000,
   );
+});
+
+const depositRow = (id: string, status: string, providerId: string) => ({
+  id,
+  orderId: order.id,
+  type: "deposit",
+  amount: 12000,
+  status,
+  yookassaPaymentId: providerId,
+  confirmationUrl: "https://pay.example.test",
+  createdAt: new Date(),
+  paidAt: null,
+  staffNotifiedAt: null,
+});
+const paidDeposit = (providerId: string, rowId: string): Payment => ({
+  id: providerId,
+  status: "succeeded",
+  paid: true,
+  amount: { value: "120.00", currency: "RUB" },
+  metadata: { orderPaymentId: rowId },
+});
+
+await test("a recorded payment whose stage did not advance is advanced when the order opens", async () => {
+  order.kind = "made_to_order";
+  order.status = "awaiting_deposit";
+  const row = depositRow("row-1", "succeeded", "provider-1");
+  listOrderPayments.mockResolvedValueOnce([row]);
+  getOrderPayment.mockResolvedValueOnce(row);
+  // Строка уже отмечена прошлой попыткой, а этап тогда не продвинулся
+  markOrderPaymentSucceeded.mockResolvedValueOnce(false);
+  applyMadeToOrderPayment.mockImplementationOnce(async () => {
+    order.status = "in_production";
+    return true;
+  });
+  fetchPayment.mockResolvedValueOnce(paidDeposit("provider-1", row.id));
+
+  const synced = await syncPendingProductOrder(
+    order as unknown as Parameters<typeof syncPendingProductOrder>[0],
+  );
+
+  expect(fetchPayment).toHaveBeenCalledWith("provider-1");
+  expect(applyMadeToOrderPayment).toHaveBeenCalledWith(
+    order.id,
+    "deposit",
+    12000,
+  );
+  expect(notifyCustomer).toHaveBeenCalledWith(order.id);
+  expect(synced.status).toBe("in_production");
+});
+
+await test("a payment the master was told about is not applied after the terms are approved again", async () => {
+  order.kind = "made_to_order";
+  order.status = "awaiting_deposit";
+  const row = {
+    ...depositRow("row-1", "succeeded", "provider-1"),
+    staffNotifiedAt: new Date(),
+  };
+  listOrderPayments.mockResolvedValueOnce([row]);
+  getOrderPayment.mockResolvedValueOnce(row);
+  fetchPayment.mockResolvedValueOnce(paidDeposit("provider-1", row.id));
+
+  const synced = await syncPendingProductOrder(
+    order as unknown as Parameters<typeof syncPendingProductOrder>[0],
+  );
+
+  expect(applyMadeToOrderPayment).not.toHaveBeenCalled();
+  expect(notifyCustomer).not.toHaveBeenCalled();
+  expect(synced.status).toBe("awaiting_deposit");
+});
+
+await test("a refunded payment never advances the stage", async () => {
+  order.kind = "made_to_order";
+  order.status = "awaiting_deposit";
+  // Записана прошлой попыткой, мастеру о ней не сообщали, а деньги уже вернули
+  const row = depositRow("row-1", "succeeded", "provider-1");
+  listOrderPayments.mockResolvedValueOnce([row]);
+  getOrderPayment.mockResolvedValueOnce(row);
+  fetchPayment.mockResolvedValueOnce({
+    ...paidDeposit("provider-1", row.id),
+    refunded_amount: { value: "120.00", currency: "RUB" },
+  });
+
+  await syncPendingProductOrder(
+    order as unknown as Parameters<typeof syncPendingProductOrder>[0],
+  );
+
+  expect(applyMadeToOrderPayment).not.toHaveBeenCalled();
+  expect(markOrderPaymentCanceled).not.toHaveBeenCalled();
+});
+
+await test("a payment refunded before it was recorded is not counted as paid", async () => {
+  order.kind = "made_to_order";
+  order.status = "awaiting_deposit";
+  const row = depositRow("row-1", "pending", "provider-1");
+  listOrderPayments.mockResolvedValueOnce([row]);
+  getOrderPayment.mockResolvedValueOnce(row);
+  fetchPayment.mockResolvedValueOnce({
+    ...paidDeposit("provider-1", row.id),
+    refunded_amount: { value: "120.00", currency: "RUB" },
+  });
+
+  await syncPendingProductOrder(
+    order as unknown as Parameters<typeof syncPendingProductOrder>[0],
+  );
+
+  // Иначе следующая оплата этапа сочтётся двойной
+  expect(markOrderPaymentCanceled).toHaveBeenCalledWith("row-1");
+  expect(markOrderPaymentSucceeded).not.toHaveBeenCalled();
+  expect(applyMadeToOrderPayment).not.toHaveBeenCalled();
+  expect(issueNpdReceipt).not.toHaveBeenCalled();
+  expect(notifyMadeToOrderPayment).not.toHaveBeenCalled();
+});
+
+await test("a late webhook does not revive a payment canceled after a refund", async () => {
+  order.kind = "made_to_order";
+  getOrderPayment.mockResolvedValueOnce({
+    ...depositRow("row-1", "canceled", "provider-1"),
+  });
+
+  await applyProductOrderPayment(order.id, {
+    ...paidDeposit("provider-1", "row-1"),
+    refunded_amount: { value: "120.00", currency: "RUB" },
+  });
+
+  expect(markOrderPaymentSucceeded).not.toHaveBeenCalled();
+  expect(applyMadeToOrderPayment).not.toHaveBeenCalled();
+  expect(notifyMadeToOrderPayment).not.toHaveBeenCalled();
+});
+
+await test("every paid link is checked when the order opens", async () => {
+  order.kind = "made_to_order";
+  order.status = "awaiting_deposit";
+  const first = depositRow("row-1", "pending", "provider-1");
+  const second = depositRow("row-2", "pending", "provider-2");
+  listOrderPayments.mockResolvedValueOnce([first, second]);
+  getOrderPayment.mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+  markOrderPaymentSucceeded
+    .mockResolvedValueOnce(true)
+    .mockResolvedValueOnce(true);
+  applyMadeToOrderPayment
+    .mockImplementationOnce(async () => {
+      order.status = "in_production";
+      return true;
+    })
+    .mockImplementationOnce(async () => false);
+  fetchPayment
+    .mockResolvedValueOnce(paidDeposit("provider-1", first.id))
+    .mockResolvedValueOnce(paidDeposit("provider-2", second.id));
+
+  await syncPendingProductOrder(
+    order as unknown as Parameters<typeof syncPendingProductOrder>[0],
+  );
+
+  // Второе списание тоже записано и попадёт мастеру, хотя заказ уже в работе
+  expect(fetchPayment).toHaveBeenCalledWith("provider-1");
+  expect(fetchPayment).toHaveBeenCalledWith("provider-2");
+  expect(markOrderPaymentSucceeded).toHaveBeenCalledWith("row-2");
+  expect(notifyMadeToOrderPayment).toHaveBeenCalledWith("row-2");
 });
 
 if (

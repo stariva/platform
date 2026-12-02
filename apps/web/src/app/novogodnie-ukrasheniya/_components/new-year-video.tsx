@@ -135,7 +135,9 @@ export function NewYearVideo({
       muted
       loop
       playsInline
-      preload="metadata"
+      // Ролики ниже первого экрана не тянут трафик при загрузке страницы:
+      // постер уже виден, а воспроизведение само подгрузит данные.
+      preload={variant === "hero" ? "metadata" : "none"}
       className={cn("block h-full w-full object-cover", className)}
     />
   );

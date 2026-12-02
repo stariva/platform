@@ -41,11 +41,20 @@ yandexAnalyticsSyncWorkflow.task({
   fn: () => webApi.jobs.analytics.metrikaLogs({ source: "visits" }, timeout),
 });
 
-yandexAnalyticsSyncWorkflow.task({
+const hits = yandexAnalyticsSyncWorkflow.task({
   name: "metrika-hits",
   parents: [goals],
   ...retry,
   fn: () => webApi.jobs.analytics.metrikaLogs({ source: "hits" }, timeout),
+});
+
+// Конверсии досылаем после выгрузки хитов: по ним отсекаем цели,
+// которые браузер уже успел отправить сам.
+yandexAnalyticsSyncWorkflow.task({
+  name: "metrika-offline-conversions",
+  parents: [hits],
+  ...retry,
+  fn: () => webApi.jobs.analytics.metrikaConversions(undefined, timeout),
 });
 
 yandexAnalyticsSyncWorkflow.task({

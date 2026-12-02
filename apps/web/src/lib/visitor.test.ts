@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { ATTRIBUTION_COOKIE } from "./campaign-attribution";
+import { ANALYTICS_OPT_OUT_COOKIE } from "./cookie-consent";
 import {
   clientIp,
   collectVisitor,
@@ -284,6 +285,15 @@ test("Metrika ClientID comes from _ym_uid and only as digits", () => {
   assert.equal(metrikaClientId(`${METRIKA_UID_COOKIE}=abc`), undefined);
   assert.equal(metrikaClientId(`${METRIKA_UID_COOKIE}=123`), undefined);
   assert.equal(metrikaClientId(null), undefined);
+});
+
+test("no Metrika ClientID after the visitor opted out of analytics", () => {
+  assert.equal(
+    metrikaClientId(
+      `${METRIKA_UID_COOKIE}=1729500000123456789; ${ANALYTICS_OPT_OUT_COOKIE}=1`,
+    ),
+    undefined,
+  );
 });
 
 test("visitor keeps the Metrika ClientID but never shows it to the master", async () => {

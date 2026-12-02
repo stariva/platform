@@ -1,11 +1,16 @@
 import type { MetadataRoute } from "next";
+import { ADVENT_PATH } from "@/lib/advent";
 import { blogPosts } from "@/lib/blog-data";
 import { categories, getProducts } from "@/lib/catalog/service";
 import { BIG_TREE_PATH, TREES_PATH, WORKSHOP_PATH } from "@/lib/elka/data";
+import { GIFT_PICKER_PATH } from "@/lib/gift-picker";
 import { IN_STOCK_HREF } from "@/lib/in-stock";
+import { MEANING_QUIZ_PATH } from "@/lib/meaning-quiz";
 import { NEW_YEAR_PATH } from "@/lib/new-year";
+import { OBEREG_PATH } from "@/lib/obereg";
 import { productHref } from "@/lib/products";
 import { SITE_URL as BASE_URL } from "@/lib/site-url";
+import { TREE_GAME_PATH } from "@/lib/tree-dressing";
 import { fetchPublishedWorkshops } from "@/lib/workshops/workshops-db";
 import { absoluteImageUrl } from "@/lib/workshops-data";
 import { GNOMES_PATH } from "./gnomy/_data";
@@ -21,6 +26,31 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${BASE_URL}${NEW_YEAR_PATH}`,
       changeFrequency: "weekly",
       priority: 0.9,
+    },
+    {
+      url: `${BASE_URL}${ADVENT_PATH}`,
+      changeFrequency: "daily",
+      priority: 0.85,
+    },
+    {
+      url: `${BASE_URL}${OBEREG_PATH}`,
+      changeFrequency: "weekly",
+      priority: 0.85,
+    },
+    {
+      url: `${BASE_URL}${GIFT_PICKER_PATH}`,
+      changeFrequency: "weekly",
+      priority: 0.85,
+    },
+    {
+      url: `${BASE_URL}${MEANING_QUIZ_PATH}`,
+      changeFrequency: "weekly",
+      priority: 0.85,
+    },
+    {
+      url: `${BASE_URL}${TREE_GAME_PATH}`,
+      changeFrequency: "weekly",
+      priority: 0.85,
     },
     { url: `${BASE_URL}/abazhury`, changeFrequency: "weekly", priority: 0.9 },
     {

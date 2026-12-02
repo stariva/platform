@@ -231,88 +231,90 @@ export default async function ReviewsPage({
         ]}
       />
 
-      <section className="py-16 lg:py-24 bg-sand">
-        <div className="max-w-[1400px] mx-auto px-6 lg:px-10">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 mb-10 lg:mb-14">
-            <div>
-              <div className="label-caps text-terracotta mb-4 flex items-center gap-3">
-                <span className="w-8 h-px bg-terracotta" />
-                Отзывы покупателей
+      <main id="main-content" tabIndex={-1}>
+        <section className="py-16 lg:py-24 bg-sand">
+          <div className="max-w-[1400px] mx-auto px-6 lg:px-10">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 mb-10 lg:mb-14">
+              <div>
+                <div className="label-caps text-terracotta mb-4 flex items-center gap-3">
+                  <span className="w-8 h-px bg-terracotta" />
+                  Отзывы покупателей
+                </div>
+                <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl text-espresso leading-[1.05] tracking-tight text-balance max-w-3xl">
+                  Что говорят <span className="italic">мои покупатели</span>
+                </h1>
               </div>
-              <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl text-espresso leading-[1.05] tracking-tight text-balance max-w-3xl">
-                Что говорят <span className="italic">мои покупатели</span>
-              </h1>
+              {summary && <RatingPanel summary={summary} />}
             </div>
-            {summary && <RatingPanel summary={summary} />}
-          </div>
 
-          <div className="mb-10 lg:mb-12">
-            <Filters query={query} ratingCounts={ratingCounts} />
-          </div>
-
-          {result.reviews.length === 0 ? (
-            <div className="py-16 text-center">
-              <p className="font-serif text-2xl text-espresso">
-                {all.length === 0
-                  ? "Отзывы скоро появятся"
-                  : "Под выбранные фильтры отзывов нет"}
-              </p>
-              {all.length > 0 && (
-                <Link
-                  href="/reviews"
-                  className="mt-4 inline-block label-caps-md text-espresso underline underline-offset-[6px] decoration-espresso/25 hover:decoration-terracotta hover:text-terracotta transition-colors"
-                >
-                  Сбросить фильтры
-                </Link>
-              )}
+            <div className="mb-10 lg:mb-12">
+              <Filters query={query} ratingCounts={ratingCounts} />
             </div>
-          ) : (
-            <>
-              <p className="mb-6 label-caps text-taupe" aria-live="polite">
-                Показано {result.reviews.length} из {result.total}
-              </p>
-              <div className="columns-1 md:columns-2 lg:columns-3 gap-6 lg:gap-8">
-                {result.reviews.map((review, i) => (
-                  <ReviewCard
-                    key={review.id}
-                    review={review}
-                    index={i}
-                    productHref={
-                      review.workshopSlug
-                        ? workshopHrefs.get(review.workshopSlug)
-                        : productHrefs.get(review.productIds[0] ?? "")
-                    }
-                  />
-                ))}
-              </div>
-              <Pagination
-                page={result.page}
-                pageCount={result.pageCount}
-                query={query}
-              />
-            </>
-          )}
 
-          {sourceProfiles.length > 0 && (
-            <p className="mt-10 text-center label-caps text-taupe">
-              Отзывы покупателей с&nbsp;
-              {sourceProfiles.map(({ name, href }, i) => (
-                <span key={name}>
-                  {i > 0 && " и "}
-                  <a
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline underline-offset-4 hover:text-terracotta transition-colors"
+            {result.reviews.length === 0 ? (
+              <div className="py-16 text-center">
+                <p className="font-serif text-2xl text-espresso">
+                  {all.length === 0
+                    ? "Отзывы скоро появятся"
+                    : "Под выбранные фильтры отзывов нет"}
+                </p>
+                {all.length > 0 && (
+                  <Link
+                    href="/reviews"
+                    className="mt-4 inline-block label-caps-md text-espresso underline underline-offset-[6px] decoration-espresso/25 hover:decoration-terracotta hover:text-terracotta transition-colors"
                   >
-                    {name}
-                  </a>
-                </span>
-              ))}
-            </p>
-          )}
-        </div>
-      </section>
+                    Сбросить фильтры
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <>
+                <p className="mb-6 label-caps text-taupe" aria-live="polite">
+                  Показано {result.reviews.length} из {result.total}
+                </p>
+                <div className="columns-1 md:columns-2 lg:columns-3 gap-6 lg:gap-8">
+                  {result.reviews.map((review, i) => (
+                    <ReviewCard
+                      key={review.id}
+                      review={review}
+                      index={i}
+                      productHref={
+                        review.workshopSlug
+                          ? workshopHrefs.get(review.workshopSlug)
+                          : productHrefs.get(review.productIds[0] ?? "")
+                      }
+                    />
+                  ))}
+                </div>
+                <Pagination
+                  page={result.page}
+                  pageCount={result.pageCount}
+                  query={query}
+                />
+              </>
+            )}
+
+            {sourceProfiles.length > 0 && (
+              <p className="mt-10 text-center label-caps text-taupe">
+                Отзывы покупателей с&nbsp;
+                {sourceProfiles.map(({ name, href }, i) => (
+                  <span key={name}>
+                    {i > 0 && " и "}
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline underline-offset-4 hover:text-terracotta transition-colors"
+                    >
+                      {name}
+                    </a>
+                  </span>
+                ))}
+              </p>
+            )}
+          </div>
+        </section>
+      </main>
 
       <Footer />
     </div>

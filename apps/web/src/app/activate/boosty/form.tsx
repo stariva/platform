@@ -3,13 +3,9 @@
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { formErrorMessage, webApi } from "@/lib/web-api";
 
 type Status = "idle" | "success" | "info" | "error";
-
-interface ActivationResponse {
-  queued?: boolean;
-  error?: string;
-}
 
 export function BoostyActivationForm() {
   const [email, setEmail] = useState("");
@@ -24,22 +20,10 @@ export function BoostyActivationForm() {
     setStatus("idle");
     const address = email.trim().toLowerCase();
     try {
-      const response = await fetch("/api/boosty/activate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: address }),
+      const data = await webApi.workshops.activateBoosty({
+        email: address,
       });
-      const data = (await response
-        .json()
-        .catch(() => null)) as ActivationResponse | null;
-      if (!response.ok) {
-        setStatus("error");
-        setMessage(
-          data?.error ?? "Не удалось активировать доступ. Попробуйте ещё раз.",
-        );
-        return;
-      }
-      if (data?.queued) {
+      if (data.queued) {
         setStatus("info");
         setMessage(
           "Не удалось открыть доступ автоматически. Заявка передана — мы проверим оплату и напишем на почту.",
@@ -50,9 +34,14 @@ export function BoostyActivationForm() {
       setMessage(
         `Если заказ на ${address} найден, доступ открыт. Мы отправили на этот адрес ссылку для входа — проверьте почту, включая «Спам». Если письма нет, напишите Ольге в чат заказа.`,
       );
-    } catch {
+    } catch (error) {
       setStatus("error");
-      setMessage("Не удалось активировать доступ. Попробуйте ещё раз позже.");
+      setMessage(
+        formErrorMessage(
+          error,
+          "Не удалось активировать доступ. Попробуйте ещё раз позже.",
+        ),
+      );
     } finally {
       setBusy(false);
     }

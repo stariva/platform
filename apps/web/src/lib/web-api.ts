@@ -1,6 +1,7 @@
 import { createORPCClient, ORPCError } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { WEB_RPC_PATH, type WebClient } from "@stariva/web-api/contract";
+import { embeddedFrameHeaders } from "./auth/embedded-frame";
 
 interface WebApiCallContext {
   /**
@@ -8,6 +9,8 @@ interface WebApiCallContext {
    * браузер отправит его с fetch keepalive.
    */
   keepalive?: boolean;
+  /** Отмена/таймаут обычного запроса, например проверки корзины. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -19,7 +22,15 @@ export const webApi: WebClient<WebApiCallContext> = createORPCClient(
   new RPCLink<WebApiCallContext>({
     url: WEB_RPC_PATH,
     fetch: (url, init, { context }) =>
-      fetch(url, { ...init, keepalive: context.keepalive ?? false }),
+      fetch(url, {
+        ...init,
+        headers: {
+          ...Object.fromEntries(new Headers(init.headers)),
+          ...embeddedFrameHeaders(),
+        },
+        keepalive: context.keepalive ?? false,
+        signal: context.signal ?? init.signal,
+      }),
   }),
 );
 

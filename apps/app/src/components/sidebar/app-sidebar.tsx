@@ -25,6 +25,7 @@ import {
   IconChartPie,
   IconChevronDown,
   IconCoin,
+  IconCreditCard,
   IconExternalLink,
   IconGauge,
   IconHeartbeat,
@@ -139,6 +140,12 @@ const learning: NavItem[] = [
 
 const marketing: NavItem[] = [
   { title: "Сводка", url: "/crm", icon: IconChartBar },
+  { title: "Отчёты по рекламе", url: "/crm/advertising", icon: IconChartLine },
+  {
+    title: "Списания Директа",
+    url: "/crm/direct-expenses",
+    icon: IconCreditCard,
+  },
   { title: "Промокоды", url: "/promo-codes", icon: IconTicket },
   {
     title: "Кампании и расходы",

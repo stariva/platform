@@ -13,11 +13,11 @@ const campaign = {
 test.each([undefined, "existing-campaign"])(
   "VK campaign rejects a Direct link on save (id: %s)",
   (id) => {
-    for (const directCampaignId of ["123", " 123 ", "0"]) {
-      const result = schema.safeParse({ ...campaign, id, directCampaignId });
+    for (const directCampaignIds of ["123", " 123 ", "123, 456"]) {
+      const result = schema.safeParse({ ...campaign, id, directCampaignIds });
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.issues[0]?.path).toEqual(["directCampaignId"]);
+        expect(result.error.issues[0]?.path).toEqual(["directCampaignIds"]);
       }
     }
   },
@@ -25,8 +25,8 @@ test.each([undefined, "existing-campaign"])(
 
 test.each([undefined, "", "   "])(
   "VK campaign accepts an absent or empty Direct link (%j)",
-  (directCampaignId) => {
-    expect(schema.safeParse({ ...campaign, directCampaignId }).success).toBe(
+  (directCampaignIds) => {
+    expect(schema.safeParse({ ...campaign, directCampaignIds }).success).toBe(
       true,
     );
   },
@@ -41,11 +41,20 @@ test.each([
   "other",
 ])("Direct link validation for %s is preserved", (channel) => {
   expect(
-    schema.parse({ ...campaign, channel, directCampaignId: " 123 " }),
-  ).toMatchObject({ directCampaignId: 123 });
-  for (const directCampaignId of ["abc", "1234567890123456"]) {
+    schema.parse({
+      ...campaign,
+      channel,
+      directCampaignIds: " 123, 456; 123 ",
+    }),
+  ).toMatchObject({ directCampaignIds: [123, 456] });
+  for (const directCampaignIds of [
+    "abc",
+    "1234567890123456",
+    "0",
+    "123 x 456",
+  ]) {
     expect(
-      schema.safeParse({ ...campaign, channel, directCampaignId }).success,
+      schema.safeParse({ ...campaign, channel, directCampaignIds }).success,
     ).toBe(false);
   }
 });

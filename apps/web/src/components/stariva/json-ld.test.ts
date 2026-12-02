@@ -24,3 +24,35 @@ test("a review cannot close the JSON-LD script tag", () => {
     "Отлично!</script><script>alert(1)</script>",
   );
 });
+
+test("item list offers carry the real availability and skip unknown status", async () => {
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { ItemListJsonLd } = await import("./json-ld");
+  const html = renderToStaticMarkup(
+    ItemListJsonLd({
+      name: "Коллекция",
+      url: "/c",
+      items: [
+        {
+          name: "A",
+          url: "/a",
+          price: 108,
+          currency: "RUB",
+          availability: "BackOrder",
+        },
+        {
+          name: "B",
+          url: "/b",
+          price: 108,
+          currency: "RUB",
+          availability: "OutOfStock",
+        },
+        { name: "C", url: "/c", price: 108, currency: "RUB" },
+      ],
+    }),
+  );
+  expect(html).toContain("https://schema.org/BackOrder");
+  expect(html).toContain("https://schema.org/OutOfStock");
+  expect(html).not.toContain("https://schema.org/InStock");
+  expect(html.match(/"Offer"/g)?.length).toBe(2);
+});

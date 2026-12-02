@@ -1,4 +1,5 @@
 import { logger } from "@stariva/config";
+import { withDbRetry } from "@stariva/db";
 import { cache } from "react";
 import { z } from "zod";
 import { isPurchasable } from "@/lib/in-stock";
@@ -13,19 +14,42 @@ export interface ProductsResult {
 }
 
 /**
+ * База не ответила даже после ретраев. В рантайме выбрасывается из
+ * getProductsResult: страницы каталога кэшируются ISR, и рендер с ошибкой —
+ * единственный способ не записать деградированную версию в кэш. Next.js при
+ * ошибке ревалидации продолжает раздавать последнюю успешно сгенерированную
+ * страницу, поэтому кратковременный сбой базы вообще не виден посетителям.
+ */
+export class CatalogUnavailableError extends Error {
+  constructor(cause: unknown) {
+    super("catalog_unavailable", { cause });
+    this.name = "CatalogUnavailableError";
+  }
+}
+
+/**
  * Каталог и остатки — из своей базы (таблица products). Ozon нужен только для
  * доставки готовых изделий. Один запрос на рендер: страница, метаданные и
  * отзывы берут товары из одного результата.
+ *
+ * Транзиентные сбои TCP до Postgres (обрыв conntrack-записи в k3s, перезапуск
+ * пода базы) ретраятся: одиночный сетевой сбой не должен уронить рендер.
  */
 export const getProductsResult = cache(async (): Promise<ProductsResult> => {
   try {
-    const products = await fetchPublishedProducts();
+    const products = await withDbRetry(fetchPublishedProducts);
     return { products, status: "available" };
   } catch (error) {
-    // База недоступна (в том числе при сборке образа) — это сбой, а не пустой
-    // каталог: страницы показывают «каталог временно недоступен».
     logger.warn("catalog.products.unavailable", { error: String(error) });
-    return { products: [], status: "unavailable" };
+    // Во время сборки образа базы нет в принципе — там рендерим деградированную
+    // страницу, чтобы билд не падал. Первый же запрос после выкатки запустит
+    // ревалидацию и заменит её настоящей.
+    if (process.env.NEXT_PHASE === "phase-production-build") {
+      return { products: [], status: "unavailable" };
+    }
+    // В рантайме бросаем: деградированный рендер не должен попасть в ISR-кэш.
+    // Динамические потребители (корзина и др.) ловят CatalogUnavailableError.
+    throw new CatalogUnavailableError(error);
   }
 });
 
@@ -113,7 +137,7 @@ export interface ReviewFilter {
  */
 const getPublishedReviews = cache(async (): Promise<Review[]> => {
   try {
-    return await fetchPublishedReviews();
+    return await withDbRetry(fetchPublishedReviews);
   } catch (error) {
     // Нет базы — просто не показываем отзывы, страница от этого не падает
     logger.warn("catalog.reviews.unavailable", { error: String(error) });

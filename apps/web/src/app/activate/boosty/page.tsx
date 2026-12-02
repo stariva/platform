@@ -12,7 +12,11 @@ export default function BoostyActivationPage() {
   return (
     <>
       <Header />
-      <main className="min-h-[70vh] bg-parchment px-5 py-20 text-espresso">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="min-h-[70vh] bg-parchment px-5 py-20 text-espresso"
+      >
         <div className="mx-auto max-w-xl">
           <p className="label-caps text-terracotta">Мастер-классы Stariva</p>
           <h1 className="mt-4 font-serif text-4xl leading-tight">

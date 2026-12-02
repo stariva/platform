@@ -1,5 +1,11 @@
 import { ORPCError } from "@orpc/server";
-import { adCampaigns, adExpenses, desc, eq } from "@stariva/db";
+import {
+  adCampaignDirectIds,
+  adCampaigns,
+  adExpenses,
+  desc,
+  eq,
+} from "@stariva/db";
 import { syncDirectExpenses } from "@stariva/web-api";
 import { z } from "zod";
 
@@ -32,7 +38,28 @@ const CHANNELS = [
  * @example client.admin.crm.campaigns()
  */
 export const campaigns = adminProcedure.handler(async ({ context }) => {
-  const { campaigns: rows, expenses, clients } = await loadCrm(context.db);
+  const [{ campaigns: rows, expenses, clients }, directRows] =
+    await Promise.all([
+      loadCrm(context.db),
+      context.db.select().from(adCampaignDirectIds),
+    ]);
+  const directIdsByCampaign = new Map<string, number[]>();
+  for (const row of directRows) {
+    const ids = directIdsByCampaign.get(row.campaignId) ?? [];
+    ids.push(row.directCampaignId);
+    directIdsByCampaign.set(row.campaignId, ids);
+  }
+  for (const campaign of rows) {
+    if (
+      campaign.directCampaignId != null &&
+      !directIdsByCampaign.get(campaign.id)?.includes(campaign.directCampaignId)
+    ) {
+      directIdsByCampaign.set(campaign.id, [
+        campaign.directCampaignId,
+        ...(directIdsByCampaign.get(campaign.id) ?? []),
+      ]);
+    }
+  }
   const totals = new Map(
     buildReport(
       clients,
@@ -52,6 +79,7 @@ export const campaigns = adminProcedure.handler(async ({ context }) => {
       );
     return {
       ...campaign,
+      directCampaignIds: directIdsByCampaign.get(campaign.id) ?? [],
       spend: rubles(total?.spend ?? 0),
       leads: total?.leads ?? 0,
       buyers: total?.buyers ?? 0,
@@ -72,13 +100,17 @@ export const campaign = adminProcedure
     if (!row) {
       throw new ORPCError("NOT_FOUND", { message: "Кампания не найдена" });
     }
-    const [expenses, crm] = await Promise.all([
+    const [expenses, crm, directRows] = await Promise.all([
       context.db
         .select()
         .from(adExpenses)
         .where(eq(adExpenses.campaignId, input.id))
         .orderBy(desc(adExpenses.spentOn), desc(adExpenses.createdAt)),
       loadCrm(context.db),
+      context.db
+        .select()
+        .from(adCampaignDirectIds)
+        .where(eq(adCampaignDirectIds.campaignId, input.id)),
     ]);
     const total = buildReport(crm.clients, crm.expenses, [row.id], {
       from: null,
@@ -100,7 +132,15 @@ export const campaign = adminProcedure
         manual: sourceView(client.source, campaignsById).manual,
       }));
     return {
-      campaign: row,
+      campaign: {
+        ...row,
+        directCampaignIds: [
+          ...new Set([
+            ...(row.directCampaignId != null ? [row.directCampaignId] : []),
+            ...directRows.map((direct) => direct.directCampaignId),
+          ]),
+        ],
+      },
       expenses: expenses.map((expense) => ({
         ...expense,
         amount: rubles(expense.amount),
@@ -119,11 +159,26 @@ const utmSchema = z
   .max(120)
   .transform((value) => normalizeUtm(value));
 
-const directCampaignSchema = z
+const directCampaignIdsSchema = z
   .string()
   .trim()
-  .regex(/^\d{0,15}$/, "ID кампании в Директе — только цифры")
-  .transform((value) => (value ? Number(value) : null));
+  .max(200)
+  .refine(
+    (value) =>
+      value
+        .split(/[\s,;]+/)
+        .filter(Boolean)
+        .every((part) => /^\d{1,15}$/.test(part) && Number(part) > 0),
+    "ID кампаний в Директе — только цифры через запятую",
+  )
+  .transform((value) => [
+    ...new Set(
+      value
+        .split(/[\s,;]+/)
+        .filter(Boolean)
+        .map((part) => Number(part)),
+    ),
+  ]);
 
 /**
  * Создаёт кампанию (без id) или сохраняет её. Метки приводятся к нижнему
@@ -140,7 +195,7 @@ export const saveCampaign = adminProcedure
         channel: z.enum(CHANNELS),
         utmSource: utmSchema,
         utmCampaign: utmSchema,
-        directCampaignId: directCampaignSchema.optional(),
+        directCampaignIds: directCampaignIdsSchema.optional(),
         notes: z
           .string()
           .trim()
@@ -149,45 +204,74 @@ export const saveCampaign = adminProcedure
         archived: z.boolean().default(false),
       })
       .refine(
-        (value) => value.channel !== "vk_ads" || value.directCampaignId == null,
+        (value) =>
+          value.channel !== "vk_ads" || !value.directCampaignIds?.length,
         {
           message: "К кампании VK Ads нельзя привязать кампанию Директа",
-          path: ["directCampaignId"],
+          path: ["directCampaignIds"],
         },
       ),
   )
   .handler(async ({ context, input }) => {
-    const { id, ...fields } = input;
-    if (fields.utmCampaign && !fields.utmSource) {
+    const { id, directCampaignIds, ...inputFields } = input;
+    const syncDirectIds = directCampaignIds !== undefined;
+    const directIds = directCampaignIds ?? [];
+    if (inputFields.utmCampaign && !inputFields.utmSource) {
       throw new ORPCError("BAD_REQUEST", {
         message: "Укажите utm_source — utm_campaign без него не сработает",
       });
     }
+    const fields = {
+      ...inputFields,
+      ...(syncDirectIds ? { directCampaignId: directIds[0] ?? null } : {}),
+    };
     let saved: { id: string } | undefined;
     try {
-      if (!id) {
-        [saved] = await context.db
-          .insert(adCampaigns)
-          .values(fields)
-          .returning({ id: adCampaigns.id });
-        if (!saved) throw new Error("ad_campaign_insert_failed");
-      } else {
-        [saved] = await context.db
-          .update(adCampaigns)
-          .set(fields)
-          .where(eq(adCampaigns.id, id))
-          .returning({ id: adCampaigns.id });
-        if (!saved) {
-          throw new ORPCError("NOT_FOUND", { message: "Кампания не найдена" });
+      saved = await context.db.transaction(async (tx) => {
+        let row: { id: string } | undefined;
+        if (!id) {
+          [row] = await tx
+            .insert(adCampaigns)
+            .values(fields)
+            .returning({ id: adCampaigns.id });
+          if (!row) throw new Error("ad_campaign_insert_failed");
+        } else {
+          [row] = await tx
+            .update(adCampaigns)
+            .set(fields)
+            .where(eq(adCampaigns.id, id))
+            .returning({ id: adCampaigns.id });
+          if (!row) {
+            throw new ORPCError("NOT_FOUND", {
+              message: "Кампания не найдена",
+            });
+          }
         }
-      }
+        if (syncDirectIds) {
+          await tx
+            .delete(adCampaignDirectIds)
+            .where(eq(adCampaignDirectIds.campaignId, row.id));
+          if (directIds.length > 0) {
+            await tx.insert(adCampaignDirectIds).values(
+              directIds.map((directCampaignId) => ({
+                campaignId: row.id,
+                directCampaignId,
+              })),
+            );
+          }
+        }
+        return row;
+      });
     } catch (error) {
       if (isUniqueViolation(error, "ad_campaigns_utm_idx")) {
         throw new ORPCError("CONFLICT", {
           message: "Кампания с такими метками уже заведена",
         });
       }
-      if (isUniqueViolation(error, "ad_campaigns_direct_campaign_idx")) {
+      if (
+        isUniqueViolation(error, "ad_campaigns_direct_campaign_idx") ||
+        isUniqueViolation(error, "ad_campaign_direct_ids_direct_campaign_idx")
+      ) {
         throw new ORPCError("CONFLICT", {
           message: "Эта кампания Директа уже привязана к другой кампании",
         });

@@ -54,8 +54,14 @@ class NextResponseMock extends Response {
     });
   }
 }
+class NextRequestMock extends Request {
+  get nextUrl() {
+    return new URL(this.url);
+  }
+}
 mock.module("next/server", () => ({
   after,
+  NextRequest: NextRequestMock,
   NextResponse: NextResponseMock,
 }));
 mock.module("@/lib/workshops/buyer", () => ({

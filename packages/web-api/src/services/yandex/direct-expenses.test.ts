@@ -34,6 +34,7 @@ test("сначала убирает лишние дни, потом пишет �
   expect(upsert).toContain(
     "on conflict (campaign_id, spent_on) where source = 'yandex_direct'",
   );
+  expect(upsert).toContain("ad_campaign_direct_ids");
   // Ручной расход за день главнее
   expect(upsert).toContain("m.source = 'manual'");
   expect(queries[1]?.params).toEqual(["2026-10-11", "2026-10-24"]);

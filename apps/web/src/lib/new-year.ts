@@ -1,3 +1,5 @@
+import { productSlugSchema } from "@stariva/validators";
+import { z } from "zod";
 import type { Product } from "./catalog/types";
 
 /** Merchandising only: prices, photos and descriptions always come from products.
@@ -30,6 +32,17 @@ export const NEW_YEAR_PARCEL = {
 /** Отдельные фигурки печатаются партиями: меньше этого количества заказ не принимаем. */
 export const MIN_NEW_YEAR_ORNAMENT_QUANTITY = 7;
 
+/** Большая горизонтальная подвеска с цифрами года — самостоятельный сувенир, а не часть поштучного минимального набора. */
+export const YEAR_OBEREG_2027_SLUG = "novogodnee-ukrashenie-2027";
+export const YEAR_OBEREG_2027_IMAGE = "/images/new-year/2027.png";
+export const YEAR_OBEREG_2027_DISPLAY_NAME = "Оберег 2027";
+export const YEAR_OBEREG_2027_HREF = `/catalog/interior/${YEAR_OBEREG_2027_SLUG}`;
+export const MAX_YEAR_OBEREG_2027_QUANTITY = 3;
+
+export function isYearObereg2027Slug(slug: string): boolean {
+  return slug === YEAR_OBEREG_2027_SLUG;
+}
+
 /** Ячеек в стандартном подарочном футляре: большему составу нужен большой футляр. */
 export const NEW_YEAR_GIFT_BOX_CAPACITY = 7;
 
@@ -45,7 +58,7 @@ export const newYearGiftBoxes = [
     slug: "novogodnyaya-podarochnaya-korobka-na-14",
     capacity: 14,
     title: "Большой футляр на 14 фигурок",
-    text: "Выдвижной ящик с 14 ячейками — для «Сказочного терема» и больших наборов, собранных поштучно",
+    text: "Выдвижной ящик с 14 ячейками — для «Зимнего леса», «Сказочного терема» и больших наборов, собранных поштучно",
   },
 ] as const;
 
@@ -75,14 +88,20 @@ export function newYearGiftBoxMerchandising(slug: string): {
   };
 }
 
-export function pluralFigurines(count: number): string {
+function pluralSlavic(count: number, one: string, few: string, many: string) {
   const mod10 = count % 10;
   const mod100 = count % 100;
-  if (mod10 === 1 && mod100 !== 11) return "фигурка";
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
-    return "фигурки";
-  }
-  return "фигурок";
+  if (mod10 === 1 && mod100 !== 11) return one;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+  return many;
+}
+
+export function pluralFigurines(count: number): string {
+  return pluralSlavic(count, "фигурка", "фигурки", "фигурок");
+}
+
+export function pluralOrnaments(count: number): string {
+  return pluralSlavic(count, "образ", "образа", "образов");
 }
 
 export function accusativeFigurines(count: number): string {
@@ -100,25 +119,35 @@ export function pluralGiftBoxes(count: number): string {
   return "футляров";
 }
 
+export function pluralCells(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return "ячейка";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return "ячейки";
+  }
+  return "ячеек";
+}
+
 export const ornaments = [
   {
     id: "shar",
     name: "Ёлочный шар",
-    meaning: "Символ гармонии, цельности и семейного единства.",
+    meaning: "Символ гармонии и семейного единства.",
     detail:
       "Круглый подвес с крупным цветком, веточками и растительным узором.",
   },
   {
     id: "matryoshka",
     name: "Матрёшка",
-    meaning: "Символ материнской заботы, крепкой семьи и преемственности.",
+    meaning: "Символ материнской заботы и крепкой семьи.",
     detail:
       "Расписная матрёшка в цветочном платке — самый узнаваемый народный образ.",
   },
   {
     id: "loshadka",
     name: "Лошадка",
-    meaning: "Оберег доброго пути, бодрой силы и удачи в делах.",
+    meaning: "Символ доброго пути, бодрости и удачи.",
     detail:
       "Узорная лошадка с цветочной сбруей по мотивам русской деревянной игрушки.",
   },
@@ -161,7 +190,7 @@ export const ornaments = [
   {
     id: "koza",
     name: "Коза",
-    meaning: "Знак весёлого года, плодородия и лёгкой удачи.",
+    meaning: "Знак весёлого, щедрого года и лёгкой удачи.",
     detail: "Нарядная коза с цветком на роге и праздничным святочным узором.",
   },
   {
@@ -173,7 +202,7 @@ export const ornaments = [
   {
     id: "kokoshnik",
     name: "Кокошник",
-    meaning: "Символ женской красоты, достоинства и берегини дома.",
+    meaning: "Символ женской красоты, достоинства и заботы о доме.",
     detail: "Нарядный кокошник с цветочным венцом и ажурным узором.",
   },
   {
@@ -185,7 +214,7 @@ export const ornaments = [
   {
     id: "bell",
     name: "Колокольчик",
-    meaning: "Предвестник добрых вестей и светлой радости в доме.",
+    meaning: "Знак добрых вестей и светлой радости в доме.",
     detail: "Нарядный колокольчик с бантом, цветочной розеткой и бусинами.",
   },
   {
@@ -200,23 +229,139 @@ export const ornaments = [
     meaning: "Пожелание заботы, сердечного тепла и бережных объятий.",
     detail: "Тёплая варежка с цветком, завитками и уютным зимним узором.",
   },
+  {
+    id: "ptitsa",
+    name: "Птица",
+    meaning: "Вестница добрых новостей и лёгких перемен.",
+    detail: "Узорная птица с распахнутым крылом и белым растительным рельефом.",
+  },
+  {
+    id: "ded-moroz",
+    name: "Дед Мороз",
+    meaning: "Хранитель зимнего чуда, подарков и исполнения желаний.",
+    detail: "Добрый Дед Мороз с резным белым узором на синем зимнем силуэте.",
+  },
+  {
+    id: "olen",
+    name: "Олень",
+    meaning: "Знак верного пути, благородной силы и движения к мечте.",
+    detail: "Гордый олень с ветвистыми рогами и цветочным белым рельефом.",
+  },
+  {
+    id: "elka",
+    name: "Ёлка",
+    meaning: "Символ живой силы, обновления и нескучного дома.",
+    detail: "Нарядная ёлка со славянским растительным орнаментом.",
+  },
+  {
+    id: "lisichka",
+    name: "Лисичка",
+    meaning: "Знак яркой удачи, смекалки и красивых решений.",
+    detail: "Лесная лисичка с пышным хвостом и белым цветочным узором.",
+  },
+  {
+    id: "mishka",
+    name: "Мишка",
+    meaning: "Оберег семейного тепла, силы и спокойной защиты.",
+    detail: "Уютный мишка с резным орнаментом, как тёплый зимний талисман.",
+  },
+  {
+    id: "sova",
+    name: "Сова",
+    meaning: "Символ мудрости, ясного взгляда и бережного выбора.",
+    detail: "Сова с ажурными крыльями, лесными веточками и белым рельефом.",
+  },
+  {
+    id: "zayats",
+    name: "Заяц",
+    meaning: "Добрый знак лёгкости, быстрого счастья и весёлых вестей.",
+    detail: "Прыткий заяц с цветочным орнаментом и мягким зимним характером.",
+  },
+  {
+    id: "snegovik",
+    name: "Снеговик",
+    meaning: "Символ домашнего веселья и простых зимних радостей.",
+    detail:
+      "Снеговик с нарядным рельефом — самый жизнерадостный гость коллекции.",
+  },
+  {
+    id: "belka",
+    name: "Белка",
+    meaning: "Знак запасливости, домашнего достатка и ловкой удачи.",
+    detail: "Белка с жёлудем, пушистым хвостом и белым лесным орнаментом.",
+  },
 ] as const;
 
 export type Ornament = (typeof ornaments)[number];
 export const ornamentSlug = (id: Ornament["id"]) =>
   `novogodnee-ukrashenie-${id}`;
 
-const ornamentImageFile: Partial<Record<Ornament["id"], string>> = {
-  house: "house.svg",
-  samovar: "samovar.svg",
-  matryoshka: "ornament.svg",
-  loshadka: "ornament.svg",
-};
-
+/** Локальный эскиз фигурки до загрузки фотографии товара в админке. */
 export const ornamentImage = (id: Ornament["id"]) =>
-  `/images/new-year/${ornamentImageFile[id] ?? `${id}.png`}`;
+  `/images/new-year/${id}.png`;
 
+// «Сказочный терем» первый: у него наибольшая выгода, и конфигуратор
+// подаёт его как главный набор коллекции.
 export const ornamentSets = [
+  {
+    slug: "novogodniy-nabor-skazochniy-terem",
+    name: "Сказочный терем",
+    meaning:
+      "Полное собрание добрых пожеланий семье — 14 оберегов в одном наборе.",
+    description:
+      "Обе семёрки в одном тереме — 14 образов со смыслом: петух — символ достатка и защиты дома от невзгод, резной наличник — хранитель семейного очага и уюта, баранка — символ круга жизни, изобилия и гостеприимства, коза — знак весёлого, щедрого года и лёгкой удачи.",
+    ids: [
+      "shar",
+      "matryoshka",
+      "loshadka",
+      "house",
+      "samovar",
+      "window",
+      "balalaika",
+      "petukh",
+      "bublik",
+      "koza",
+      "snowflake",
+      "bell",
+      "kokoshnik",
+      "varezhka",
+    ],
+  },
+  {
+    slug: "novogodniy-nabor-zimniy-les",
+    name: "Зимний лес",
+    meaning: "Зимнее чудо, семейное тепло и лёгкая удача — 10 лесных оберегов.",
+    description:
+      "Десять синих фигурок с белым рельефом — Дед Мороз, олень, нарядная ёлка и лесные звери. Собрание для зимней сказки дома или готового подарка близким.",
+    ids: [
+      "ptitsa",
+      "ded-moroz",
+      "olen",
+      "elka",
+      "lisichka",
+      "mishka",
+      "sova",
+      "zayats",
+      "snegovik",
+      "belka",
+    ],
+  },
+  {
+    slug: "novogodniy-nabor-russkaya-skazka",
+    name: "Русская сказка",
+    meaning: "Пожелание достатка, защиты семейного очага и лёгкой удачи.",
+    description:
+      "Семь образов народной сказки со смыслом: петух — символ достатка и защиты дома от невзгод, резной наличник — хранитель семейного очага и уюта, коза — знак весёлого, щедрого года и лёгкой удачи, балалайка, лошадка, матрёшка и шар — к радости и крепкой семье.",
+    ids: [
+      "shar",
+      "matryoshka",
+      "petukh",
+      "loshadka",
+      "balalaika",
+      "window",
+      "koza",
+    ],
+  },
   {
     slug: "novogodniy-nabor-zimniy-uyut",
     name: "Зимний уют",
@@ -233,46 +378,6 @@ export const ornamentSets = [
       "bublik",
     ],
   },
-  {
-    slug: "novogodniy-nabor-russkaya-skazka",
-    name: "Русская сказка",
-    meaning: "Пожелание достатка, защиты семейного очага и лёгкой удачи.",
-    description:
-      "Семь образов народной сказки со смыслом: петух — символ достатка и защиты дома от невзгод, резной наличник — хранитель семейного очага и уюта, коза — знак весёлого года, плодородия и лёгкой удачи, балалайка, лошадка, матрёшка и шар — к радости и крепкой семье.",
-    ids: [
-      "shar",
-      "matryoshka",
-      "petukh",
-      "loshadka",
-      "balalaika",
-      "window",
-      "koza",
-    ],
-  },
-  {
-    slug: "novogodniy-nabor-skazochniy-terem",
-    name: "Сказочный терем",
-    meaning:
-      "Полное собрание добрых пожеланий семье — 14 оберегов в одном наборе.",
-    description:
-      "Обе семёрки в одном тереме — 14 образов со смыслом: петух — символ достатка и защиты дома от невзгод, резной наличник — хранитель семейного очага и уюта, баранка — символ круга жизни, изобилия и гостеприимства, коза — знак весёлого года, плодородия и лёгкой удачи.",
-    ids: [
-      "shar",
-      "matryoshka",
-      "loshadka",
-      "house",
-      "samovar",
-      "window",
-      "balalaika",
-      "petukh",
-      "bublik",
-      "koza",
-      "snowflake",
-      "bell",
-      "kokoshnik",
-      "varezhka",
-    ],
-  },
 ] satisfies {
   slug: string;
   name: string;
@@ -280,6 +385,10 @@ export const ornamentSets = [
   description: string;
   ids: Ornament["id"][];
 }[];
+
+const SET_FALLBACK_IMAGES: ReadonlyMap<string, string> = new Map([
+  ["novogodniy-nabor-zimniy-les", "/images/new-year/winter-forest-set.png"],
+]);
 
 export function isNewYearProduct(slug: string): boolean {
   return (
@@ -300,6 +409,29 @@ export function isNewYearSubcategory(
   subcategory: string,
 ): subcategory is NewYearSubcategory {
   return (NEW_YEAR_SUBCATEGORIES as readonly string[]).includes(subcategory);
+}
+
+/** Slug фигурки из `?ornament=` ссылки «Собрать набор»; мусор отбрасываем. */
+export function parseOrnamentParam(value: string | null): string | undefined {
+  const parsed = productSlugSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
+const ornamentsParamSchema = z
+  .string()
+  .max(2000)
+  .transform((value) =>
+    value
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean),
+  )
+  .pipe(z.array(productSlugSchema).max(32));
+
+/** Список slug'ов из `?ornaments=` (персональная подборка); мусор отбрасываем. */
+export function parseOrnamentsParam(value: string | null): string[] {
+  const parsed = ornamentsParamSchema.safeParse(value);
+  return parsed.success ? parsed.data : [];
 }
 
 /** Компактная карточка товара для интерактивного конфигуратора. */
@@ -430,6 +562,7 @@ const REDUNDANT_TITLE_PREFIX =
 export function newYearDisplayName(
   product: Pick<NewYearConfiguratorProduct, "name" | "slug">,
 ): string {
+  if (isYearObereg2027Slug(product.slug)) return YEAR_OBEREG_2027_DISPLAY_NAME;
   const ornamentId = ornamentIdForSlug(product.slug);
   if (ornamentId) {
     const known = ornaments.find((item) => item.id === ornamentId);
@@ -502,10 +635,48 @@ export function newYearSetContents(
   });
 }
 
-/** Сколько физических фигурок в одной единице товара: одна отдельная или состав набора. */
-export function newYearFigurinesPerItem(slug: string): number {
-  if (ornamentIdForSlug(slug)) return 1;
+/** Сколько маленьких фигурок в одной единице товара. Большой оберег года не участвует в поштучном минимуме — он самостоятельный сувенир. */
+export function newYearFigurinesPerItem(
+  slug: string,
+  subcategory?: NewYearSubcategory,
+): number {
+  if (isYearObereg2027Slug(slug)) return 0;
+  if (subcategory === "ornaments" || ornamentIdForSlug(slug)) return 1;
   return ornamentSets.find((set) => set.slug === slug)?.ids.length ?? 0;
+}
+
+export interface NewYearMinimumOrderItem {
+  productSlug: string;
+  quantity: number;
+  /** Сохранённый в корзине или вычисленный сервером состав позиции. */
+  newYearFigurines?: number;
+}
+
+/**
+ * Сколько фигурок не хватает до производственной партии. Большой оберег года
+ * можно купить один, но он не «закрывает» минимум маленьких фигурок: если
+ * покупатель добавил 1–6 маленьких, партию всё равно нужно добрать до семи.
+ */
+export function newYearMinimumOrderMissing(
+  items: readonly NewYearMinimumOrderItem[],
+): number {
+  let batchFigurines = 0;
+  let hasObereg = false;
+  let hasOtherItems = false;
+  for (const item of items) {
+    if (item.quantity <= 0) continue;
+    if (isYearObereg2027Slug(item.productSlug)) {
+      hasObereg = true;
+      continue;
+    }
+    hasOtherItems = true;
+    batchFigurines +=
+      item.quantity *
+      (item.newYearFigurines ?? newYearFigurinesPerItem(item.productSlug));
+  }
+  // Отдельно продаётся только сам оберег: футляр без маленьких фигурок не продаём.
+  if (hasObereg && !hasOtherItems) return 0;
+  return Math.max(0, MIN_NEW_YEAR_ORNAMENT_QUANTITY - batchFigurines);
 }
 
 /** Фото товара из базы; локальный эскиз — только если фото ещё не загружено. */
@@ -514,8 +685,10 @@ export function newYearProductImage(
 ): string {
   const image = product.images[0];
   if (image && !image.endsWith("/placeholder.jpg")) return image;
+  if (isYearObereg2027Slug(product.slug)) return YEAR_OBEREG_2027_IMAGE;
   const ornamentId = ornamentIdForSlug(product.slug);
-  return ornamentId ? ornamentImage(ornamentId) : "/placeholder.jpg";
+  if (ornamentId) return ornamentImage(ornamentId);
+  return SET_FALLBACK_IMAGES.get(product.slug) ?? "/placeholder.jpg";
 }
 
 const LEGACY_BOX_SLUGS = ["novogodnyaya-podarochnaya-korobka"];
@@ -525,13 +698,39 @@ export function newYearSubcategoryFor(
 ): NewYearSubcategory | undefined {
   if (isNewYearSubcategory(product.subcategory)) return product.subcategory;
   if (product.subcategory !== "planters") return undefined;
-  if (ornaments.some((item) => ornamentSlug(item.id) === product.slug)) {
+  if (
+    isYearObereg2027Slug(product.slug) ||
+    ornaments.some((item) => ornamentSlug(item.id) === product.slug)
+  ) {
     return "ornaments";
   }
   if (ornamentSets.some((set) => set.slug === product.slug)) {
     return "ornament_sets";
   }
   if (LEGACY_BOX_SLUGS.includes(product.slug)) return "gift_boxes";
+}
+
+/**
+ * Готовые наборы в порядке коллекции: «Сказочный терем» первым, затем
+ * «Зимний лес» и семёрки. Наборы вне статической коллекции — в конце,
+ * в исходном порядке.
+ */
+export function sortNewYearSets<TSet extends { slug: string }>(
+  sets: readonly TSet[],
+): TSet[] {
+  const rank = (slug: string) => {
+    const index = ornamentSets.findIndex((set) => set.slug === slug);
+    return index === -1 ? ornamentSets.length : index;
+  };
+  return [...sets].sort((a, b) => rank(a.slug) - rank(b.slug));
+}
+
+/** В составе набора есть коза — символ 2027 года. */
+export function newYearSetHasKoza(slug: string): boolean {
+  const ids: readonly string[] | undefined = ornamentSets.find(
+    (set) => set.slug === slug,
+  )?.ids;
+  return ids?.includes("koza") ?? false;
 }
 
 export interface NewYearProductGroups {

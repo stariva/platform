@@ -14,7 +14,11 @@ export default async function OrderPage({
   return (
     <>
       <Header variant="solid" />
-      <main className="pt-28 lg:pt-36 pb-24 px-5">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="pt-28 lg:pt-36 pb-24 px-5"
+      >
         <OrderStatus
           orderId={orderId}
           paymentReturn={query.payment === "success"}

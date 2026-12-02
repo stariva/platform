@@ -15,7 +15,11 @@ export default function NotFound() {
     <div className="min-h-screen bg-white flex flex-col">
       <Header variant="solid" />
 
-      <main className="flex-1 flex flex-col items-center justify-center px-5 py-24 lg:py-40">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 flex flex-col items-center justify-center px-5 py-24 lg:py-40"
+      >
         {/* Large editorial number */}
         <div className="relative select-none mb-10 lg:mb-16" aria-hidden="true">
           <span className="font-serif text-[clamp(140px,28vw,320px)] leading-none text-near-black/[0.04] tracking-tighter pointer-events-none">

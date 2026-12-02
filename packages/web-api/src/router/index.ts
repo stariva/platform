@@ -1,10 +1,12 @@
 import { os } from "../orpc";
 import { accountRouter } from "./account";
 import { adminRouter } from "./admin";
+import { cartRouter } from "./cart";
 import { checkoutRouter } from "./checkout";
 import { formsRouter } from "./forms";
 import { jobsRouter } from "./jobs";
 import { ordersRouter } from "./orders";
+import { workshopsRouter } from "./workshops";
 
 /** `os.router` сверяет реализацию с контрактом ещё и в рантайме. */
 export const webRouter = os.router({
@@ -13,7 +15,9 @@ export const webRouter = os.router({
   account: accountRouter,
   forms: formsRouter,
   orders: ordersRouter,
+  cart: cartRouter,
   checkout: checkoutRouter,
+  workshops: workshopsRouter,
 });
 
 export type WebRouter = typeof webRouter;

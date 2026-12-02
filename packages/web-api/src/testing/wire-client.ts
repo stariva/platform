@@ -1,6 +1,7 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { RPCHandler } from "@orpc/server/fetch";
+import { ResponseHeadersHandlerPlugin } from "@orpc/server/plugins";
 import type { Session } from "@stariva/auth";
 import { WEB_RPC_PATH, type WebClient } from "../contract";
 import { webErrorStatusMap } from "../errors";
@@ -10,14 +11,15 @@ import { webRouter } from "../router";
 /*
  * Клиент для тестов: настоящий RPCLink, но запросы уходят прямо в
  * обработчик витрины, без сети. Проверяем весь путь по проводу: доступ,
- * коды ошибок и HTTP-статусы из errorStatusMap.
+ * коды ошибок и HTTP-статусы из errorStatuses.
  *
  * Модуль тянет за собой роутер, поэтому тест импортирует его динамически,
  * уже после mock.module для сервисов.
  */
 
 const handler = new RPCHandler(webRouter, {
-  errorStatusMap: webErrorStatusMap,
+  errorStatuses: webErrorStatusMap,
+  plugins: [new ResponseHeadersHandlerPlugin()],
 });
 
 // Сервисы витрины по умолчанию: ничего не делают. Тест подменяет нужные
@@ -51,6 +53,18 @@ const idleServices: WebServices = {
   }),
   issueFormToken: async () => "form-token",
   subscribeToNewsletter: async () => {},
+  cart: {
+    validate: async () => ({ status: "unavailable" }),
+    recordEvent: async () => {},
+  },
+  account: {
+    setPassword: async () => ({ status: "unauthorized" }),
+  },
+  workshops: {
+    activateBoosty: async () => ({ status: "unavailable" }),
+    redeem: async () => ({ status: "not_found" }),
+    createPayment: async () => ({ status: "payments_unavailable" }),
+  },
   customOrders: {
     isAccepting: () => true,
     save: async () => ({ id: "request-id", number: 1 }),
@@ -75,6 +89,7 @@ const idleServices: WebServices = {
     startPayment: async () => ({ status: "not_found" }),
   },
   checkout: {
+    saveLead: async () => {},
     checkPhone: async () => ({ status: "unconfigured" }),
     quote: async () => ({ status: "unconfigured" }),
     create: async () => ({ status: "unconfigured" }),
@@ -89,10 +104,16 @@ const idleServices: WebServices = {
 };
 
 let lastResponseStatus = 0;
+let lastResponse: Response | null = null;
 
 /** HTTP-статус последнего ответа обработчика. */
 export function lastStatus(): number {
   return lastResponseStatus;
+}
+
+/** Set-Cookie последнего ответа обработчика. */
+export function lastSetCookies(): string[] {
+  return lastResponse?.headers.getSetCookie() ?? [];
 }
 
 export interface WireClientOptions {
@@ -123,6 +144,7 @@ export function wireClient(options: WireClientOptions = {}): WebClient {
         });
         const result = matched ? response : new Response(null, { status: 404 });
         lastResponseStatus = result.status;
+        lastResponse = result;
         return result;
       },
     }),

@@ -71,7 +71,11 @@ export default async function InStockPage() {
             : `${BASE_URL}${p.images[0]}`,
         }))}
       />
-      <main className="min-h-screen bg-parchment pt-[60px] lg:pt-[68px]">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="min-h-screen bg-parchment pt-[60px] lg:pt-[68px]"
+      >
         {/* ── Hero ── */}
         <section className="border-b border-espresso/8">
           <div className="max-w-[1440px] mx-auto px-5 lg:px-12 pt-10 pb-10 lg:pt-14 lg:pb-14">

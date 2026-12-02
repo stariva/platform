@@ -1,6 +1,7 @@
 import type { CheckoutQuote, CheckoutServices } from "@stariva/web-api";
 import { normalizeTelegramHandle } from "@stariva/web-api/contract";
 import { attributionFromRequest } from "@/lib/campaign-attribution";
+import { saveCheckoutLeadService } from "@/lib/cart/server-services";
 import { LEGAL_VERSION } from "@/lib/legal";
 import { MADE_TO_ORDER_DAYS } from "@/lib/made-to-order";
 import { NEW_YEAR_PARCEL } from "@/lib/new-year";
@@ -38,7 +39,7 @@ import {
 import { priceKitBundleLines, resolveKitOrderGift } from "./elka-kit-bundle";
 import { hasPurchasedElkaWorkshop } from "./elka-kit-offer";
 import { FALLBACK_DELIVERY_PRICE_KOPECKS } from "./made-to-order-flow";
-import { newYearSecondBoxDiscountKopecks } from "./new-year-second-box-offer";
+import { newYearAutomaticDiscounts } from "./new-year-automatic-offers";
 import {
   notifyCustomer,
   notifyMadeToOrderRequested,
@@ -176,6 +177,7 @@ async function quoteInstantParcel(input: {
  * атрибуция из cookie и уведомления мастеру.
  */
 export const checkoutServices: CheckoutServices = {
+  saveLead: saveCheckoutLeadService,
   async checkPhone(phone) {
     if (!isOzonDeliveryConfigured()) return { status: "unconfigured" };
     try {
@@ -458,7 +460,7 @@ export const checkoutServices: CheckoutServices = {
         (sum, item) => sum + item.price * item.quantity,
         0,
       );
-      const automaticDiscount = newYearSecondBoxDiscountKopecks(items);
+      const automaticDiscount = newYearAutomaticDiscounts(items).totalKopecks;
       const evaluation = await validateStoredPromoCode(
         input.code,
         productsKopecks - automaticDiscount,
