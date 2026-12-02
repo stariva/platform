@@ -2,6 +2,7 @@ import { isAdminUser } from "@stariva/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { sessionQuery } from "./embedded-frame";
 import { auth, type Session } from "./server";
 
 /**
@@ -9,7 +10,11 @@ import { auth, type Session } from "./server";
  * Обёрнуто в cache(), чтобы за один рендер сессия запрашивалась один раз.
  */
 export const getSession = cache(async (): Promise<Session | null> => {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const requestHeaders = await headers();
+  const session = await auth.api.getSession({
+    headers: requestHeaders,
+    query: sessionQuery(requestHeaders),
+  });
   return session ?? null;
 });
 

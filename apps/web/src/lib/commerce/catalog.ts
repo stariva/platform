@@ -9,9 +9,12 @@ import {
   PHOTO_SIZE,
 } from "@/lib/made-to-order";
 import {
+  isYearObereg2027Slug,
+  MAX_YEAR_OBEREG_2027_QUANTITY,
   MIN_NEW_YEAR_ORNAMENT_QUANTITY,
   type NewYearSubcategory,
   newYearFigurinesPerItem,
+  newYearMinimumOrderMissing,
   newYearSetContents,
   newYearSubcategoryFor,
 } from "@/lib/new-year";
@@ -113,6 +116,8 @@ export interface ResolvedMadeToOrderItem extends RequestedMadeToOrderItem {
   price: number;
   /** Есть только у изделий новогоднего конфигуратора. */
   newYearSubcategory?: NewYearSubcategory;
+  /** Маленьких фигурок в одной единице сезонного товара. */
+  newYearFigurines?: number;
 }
 
 /** Размер или цвет не из тех, что предлагает карточка изделия. */
@@ -200,11 +205,13 @@ export async function resolveInstantMadeToOrderItems(
   }
   const resolved: ResolvedMadeToOrderItem[] = [];
   const unavailable = new Set<string>();
-  let figurineQuantity = 0;
 
   for (const [productSlug, quantity] of quantities) {
     const product = productsBySlug.get(productSlug);
     const price = product ? priceInKopecks(product) : null;
+    const maxQuantity = isYearObereg2027Slug(productSlug)
+      ? MAX_YEAR_OBEREG_2027_QUANTITY
+      : MAX_MADE_TO_ORDER_QUANTITY;
     if (
       !product ||
       requestedItems.some(
@@ -216,17 +223,13 @@ export async function resolveInstantMadeToOrderItems(
       price === null ||
       !product.madeToOrder ||
       !newYearSubcategoryFor(product) ||
-      quantity > MAX_MADE_TO_ORDER_QUANTITY
+      quantity > maxQuantity
     ) {
       unavailable.add(productSlug);
       continue;
     }
     const subcategory = newYearSubcategoryFor(product);
-    if (subcategory === "ornaments") {
-      figurineQuantity += quantity;
-    } else if (subcategory === "ornament_sets") {
-      figurineQuantity += quantity * newYearFigurinesPerItem(productSlug);
-    }
+    const figurines = newYearFigurinesPerItem(productSlug, subcategory);
     const contents =
       subcategory === "ornament_sets" ? newYearSetContents(productSlug) : [];
     resolved.push({
@@ -235,6 +238,7 @@ export async function resolveInstantMadeToOrderItems(
       name: product.name,
       price,
       newYearSubcategory: subcategory,
+      ...(figurines > 0 ? { newYearFigurines: figurines } : {}),
       options: {
         size: PHOTO_SIZE,
         color: PHOTO_COLOR,
@@ -247,8 +251,11 @@ export async function resolveInstantMadeToOrderItems(
   if (unavailable.size > 0) {
     throw new CatalogItemsUnavailableError([...unavailable]);
   }
-  if (figurineQuantity < MIN_NEW_YEAR_ORNAMENT_QUANTITY) {
-    throw new NewYearMinimumOrderError(figurineQuantity);
+  const minimumMissing = newYearMinimumOrderMissing(resolved);
+  if (minimumMissing > 0) {
+    throw new NewYearMinimumOrderError(
+      MIN_NEW_YEAR_ORNAMENT_QUANTITY - minimumMissing,
+    );
   }
   return resolved;
 }

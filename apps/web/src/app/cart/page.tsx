@@ -34,7 +34,7 @@ import {
   type CartLineState,
   useCartValidation,
 } from "@/lib/cart/use-cart-validation";
-import { newYearSecondBoxDiscountKopecks } from "@/lib/commerce/new-year-second-box-offer";
+import { newYearAutomaticDiscounts } from "@/lib/commerce/new-year-automatic-offers";
 import {
   IN_STOCK_HREF,
   IN_STOCK_SHIP_DAYS,
@@ -45,7 +45,7 @@ import { madeToOrderLeadTimeOf } from "@/lib/made-to-order";
 import {
   accusativeFigurines,
   MIN_NEW_YEAR_ORNAMENT_QUANTITY,
-  newYearFigurinesPerItem,
+  newYearMinimumOrderMissing,
 } from "@/lib/new-year";
 import { CartItemRow } from "./cart-item-row";
 import {
@@ -114,21 +114,9 @@ export default function CartPage() {
     const buyable = sectionItems.filter(
       (item) => stateOf(item).status !== "unavailable",
     );
-    const figurineQuantity =
-      kind === "instant_made_to_order"
-        ? buyable.reduce(
-            (sum, item) =>
-              sum +
-              item.quantity *
-                (item.newYearFigurines ??
-                  newYearFigurinesPerItem(item.productSlug)),
-            0,
-          )
-        : 0;
     const minimumMissing =
-      kind === "instant_made_to_order" &&
-      figurineQuantity < MIN_NEW_YEAR_ORNAMENT_QUANTITY
-        ? MIN_NEW_YEAR_ORNAMENT_QUANTITY - figurineQuantity
+      kind === "instant_made_to_order"
+        ? newYearMinimumOrderMissing(buyable)
         : 0;
     return {
       kind,
@@ -145,10 +133,14 @@ export default function CartPage() {
         (item) => stateOf(item).status === "unavailable",
       ),
       subtotal: buyable.reduce((sum, i) => sum + i.price * i.quantity, 0),
-      automaticDiscount:
+      automaticDiscounts:
         kind === "instant_made_to_order"
-          ? newYearSecondBoxDiscountKopecks(buyable)
-          : 0,
+          ? newYearAutomaticDiscounts(buyable)
+          : {
+              secondBoxKopecks: 0,
+              obereg2027Kopecks: 0,
+              totalKopecks: 0,
+            },
       count: buyable.reduce((sum, i) => sum + i.quantity, 0),
       // Срок берём из изделий; у тех, у кого своего нет, — общий
       leadTime: madeToOrderLeadTimeOf(
@@ -329,7 +321,27 @@ export default function CartPage() {
                     <CartSummary
                       kind={section.kind}
                       subtotal={section.subtotal}
-                      discount={section.automaticDiscount}
+                      discount={section.automaticDiscounts.totalKopecks}
+                      discountRows={[
+                        ...(section.automaticDiscounts.secondBoxKopecks > 0
+                          ? [
+                              {
+                                label: "Скидка на второй футляр",
+                                amount:
+                                  section.automaticDiscounts.secondBoxKopecks,
+                              },
+                            ]
+                          : []),
+                        ...(section.automaticDiscounts.obereg2027Kopecks > 0
+                          ? [
+                              {
+                                label: "Скидка на оберег 2027",
+                                amount:
+                                  section.automaticDiscounts.obereg2027Kopecks,
+                              },
+                            ]
+                          : []),
+                      ]}
                       secondSetOffer={section.kind === "instant_made_to_order"}
                       count={section.count}
                       unavailableCount={section.unavailable.length}
@@ -353,7 +365,7 @@ export default function CartPage() {
         <MobileCheckoutBar
           kind={single.kind}
           subtotal={single.subtotal}
-          discount={single.automaticDiscount}
+          discount={single.automaticDiscounts.totalKopecks}
           secondSetOffer={single.kind === "instant_made_to_order"}
           count={single.count}
           blocked={

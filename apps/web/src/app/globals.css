@@ -680,3 +680,24 @@
 .chat-input-scroll::-webkit-scrollbar {
   display: none;
 }
+
+/* Telegram Mini App в тёмной теме: токены сайта инвертируются только пока
+   на <html> есть telegram-dark (его ставит и снимает /miniapp). */
+.telegram-dark {
+  --white: #211d19;
+  --off-white: #2a2521;
+  --light-grey: #38322d;
+  --mid-grey: #7d746b;
+  --text-grey: #b8afa5;
+  --dark-grey: #d8d0c7;
+  --near-black: #faf7f2;
+  --terracotta: var(--near-black);
+  --terracotta-dark: var(--dark-grey);
+  --destructive: #f08a80;
+  --destructive-foreground: #211d19;
+  --success: #8ed0aa;
+  --success-soft: #26352b;
+  --border: rgba(250, 247, 242, 0.13);
+  --input: rgba(250, 247, 242, 0.18);
+  --ring: var(--near-black);
+}

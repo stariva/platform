@@ -38,6 +38,8 @@ interface VideoPlayerProps {
   courseHref: string;
   /** Email покупателя: виден поверх видео, чтобы по записи экрана было видно, чья копия. */
   watermark: string;
+  /** Внешний запрос перемотки (тап по главе в миниаппе). */
+  seekRequest?: { time: number; nonce: number } | null;
 }
 
 /** Что отдал account.lessonVideo: HLS через сайт или, пока видео не нарезано, MP4. */
@@ -203,6 +205,7 @@ export function VideoPlayer({
   nextLesson,
   courseHref,
   watermark,
+  seekRequest,
 }: VideoPlayerProps) {
   const [source, setSource] = useState<LessonSource | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -320,6 +323,7 @@ export function VideoPlayer({
               initialCompleted={initialCompleted}
               nextLesson={nextLesson}
               courseHref={courseHref}
+              seekRequest={seekRequest}
               source={source}
               resumeRef={resumeRef}
               positionRef={positionRef}
@@ -344,6 +348,7 @@ function LessonController({
   initialCompleted,
   nextLesson,
   courseHref,
+  seekRequest,
   source,
   resumeRef,
   positionRef,
@@ -355,6 +360,7 @@ function LessonController({
   initialCompleted: boolean;
   nextLesson: VideoPlayerProps["nextLesson"];
   courseHref: string;
+  seekRequest?: VideoPlayerProps["seekRequest"];
   source: LessonSource | null;
   resumeRef: RefObject<ResumeState>;
   positionRef: RefObject<number>;
@@ -499,6 +505,17 @@ function LessonController({
     }
   }, [source, duration, store, resumeRef, positionRef]);
 
+  // ── Тап по главе снаружи плеера ─────────────────────────────────
+  useEffect(() => {
+    if (!seekRequest || !ready) return;
+    // Зритель вернулся к главе — автопереход к следующему уроку отменяем
+    setCountdown(null);
+    store
+      .seek(seekRequest.time)
+      .then(() => store.play().catch(() => {}))
+      .catch(() => {});
+  }, [seekRequest, ready, store]);
+
   // ── Позиция и прогресс ──────────────────────────────────────────
   useEffect(() => {
     if (!ready || !duration) return;
@@ -506,8 +523,12 @@ function LessonController({
     durationRef.current = duration;
     // Видео идёт дальше места, с которого продолжили, — источник рабочий
     if (currentTime > resumeRef.current.position + 10) retriesRef.current = 0;
-    // Троттлинг сохранения: не чаще раза в 10 секунд
-    if (Math.abs(currentTime - lastSavedRef.current) >= 10) {
+    // Троттлинг сохранения: не чаще раза в 10 секунд. Пройденный урок не
+    // пишем: сервер по позиции снял бы с него отметку «пройден»
+    if (
+      !completedRef.current &&
+      Math.abs(currentTime - lastSavedRef.current) >= 10
+    ) {
       lastSavedRef.current = currentTime;
       saveProgress(currentTime, duration);
     }
@@ -741,8 +762,8 @@ function LessonController({
     } catch {
       /* без автозапуска — не страшно */
     }
-    router.push(`/account/workshops/${slug}/${nextLesson.id}`);
-  }, [nextLesson, router, slug]);
+    router.push(`${courseHref}/${nextLesson.id}`);
+  }, [nextLesson, router, courseHref]);
 
   useEffect(() => {
     if (countdown === null) return;
@@ -776,7 +797,7 @@ function LessonController({
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
-            className="absolute z-[35] left-3 bottom-20 sm:left-5 sm:bottom-24 flex items-center gap-3 rounded-full bg-black/75 py-1.5 pl-4 pr-1.5 text-xs sm:text-sm text-white backdrop-blur-md"
+            className="absolute z-[35] left-3 top-3 sm:left-5 sm:top-auto sm:bottom-24 flex items-center gap-3 rounded-full bg-black/75 py-1.5 pl-4 pr-1.5 text-xs sm:text-sm text-white backdrop-blur-md"
           >
             <span className="text-white/80">
               Продолжаем с {formatTime(resumeNotice)}
@@ -803,7 +824,7 @@ function LessonController({
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
-            className="absolute z-[35] left-3 right-3 bottom-20 sm:left-5 sm:right-auto sm:bottom-24 flex items-center gap-3 rounded-full bg-black/75 py-1.5 pl-4 pr-1.5 text-xs sm:text-sm text-white backdrop-blur-md"
+            className="absolute z-[35] left-3 right-3 top-3 sm:left-5 sm:right-auto sm:top-auto sm:bottom-24 flex items-center gap-3 rounded-full bg-black/75 py-1.5 pl-4 pr-1.5 text-xs sm:text-sm text-white backdrop-blur-md"
           >
             <span className="text-white/80">Видео не успевает загрузиться</span>
             <button

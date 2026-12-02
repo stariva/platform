@@ -41,6 +41,7 @@ import {
 } from "@/lib/made-to-order";
 import {
   isNewYearProductPurchasable,
+  isYearObereg2027Slug,
   MIN_NEW_YEAR_ORNAMENT_QUANTITY,
   NEW_YEAR_PATH,
   type NewYearSubcategory,
@@ -172,7 +173,7 @@ function NewYearPurchasePanel({
 
   const purchasable = isNewYearProductPurchasable(product);
 
-  if (subcategory === "ornaments") {
+  if (subcategory === "ornaments" && !isYearObereg2027Slug(product.slug)) {
     const meaning = ornamentMeaningForSlug(product.slug);
     return (
       <div className="mb-8 rounded-xl border border-espresso/8 bg-sand p-5">
@@ -241,6 +242,7 @@ function NewYearPurchasePanel({
 
   const figurines =
     subcategory === "ornament_sets" ? newYearFigurinesPerItem(product.slug) : 0;
+  const yearObereg = isYearObereg2027Slug(product.slug);
 
   return (
     <div className="mb-8 rounded-xl border border-espresso/8 bg-sand p-5">
@@ -249,12 +251,15 @@ function NewYearPurchasePanel({
         Новогодняя коллекция · изготовим за 2–4 дня
       </div>
       <p className="text-taupe text-[13px] leading-relaxed mb-5">
-        {figurines > 0
-          ? `${figurines} ${pluralFigurines(figurines)} с подвесами в комплекте. `
-          : ""}
+        {yearObereg
+          ? "Большая подвеска-сувенир года со шнурком и карточкой. Можно купить отдельно, а вместе с новогодним набором она стоит на 25% дешевле, а 6 декабря, в день Козы, — вдвое: скидка посчитается в корзине автоматически. "
+          : figurines > 0
+            ? `${figurines} ${pluralFigurines(figurines)} с подвесами в комплекте. `
+            : ""}
         Оплата на сайте — без звонков и согласований, доставка в пункт выдачи
-        Ozon рассчитается при оформлении. Подарочный футляр-шкатулка добавляется
-        в конфигураторе коллекции.
+        Ozon рассчитывается при оформлении.
+        {!yearObereg &&
+          " Подарочный футляр-шкатулка добавляется в конфигураторе коллекции."}
       </p>
       {purchasable ? (
         <>

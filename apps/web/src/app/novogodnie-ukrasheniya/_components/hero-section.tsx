@@ -3,6 +3,8 @@ import Link from "next/link";
 import { NewYearCountdown } from "@/components/stariva/new-year-countdown";
 import { TrackedLink } from "@/components/stariva/tracked-link";
 import { Button } from "@/components/ui/button";
+import { GIFT_PICKER_PATH } from "@/lib/gift-picker";
+import { MEANING_QUIZ_PATH } from "@/lib/meaning-quiz";
 import { NEW_YEAR_MATERIAL_COPY } from "@/lib/new-year";
 import { OBEREG_PATH, OBEREG_YEAR } from "@/lib/obereg";
 import {
@@ -115,6 +117,22 @@ export function HeroSection({
                 className="inline-flex min-h-11 items-center text-sm font-medium text-(--ny-accent) underline underline-offset-4 decoration-(--ny-accent)/30 hover:decoration-(--ny-accent)"
               >
                 Нарядить виртуальную ёлку со смыслом →
+              </TrackedLink>
+              <TrackedLink
+                href={GIFT_PICKER_PATH}
+                goal="newyear_to_gift_picker"
+                beforeLeave
+                className="inline-flex min-h-11 items-center text-sm font-medium text-(--ny-accent) underline underline-offset-4 decoration-(--ny-accent)/30 hover:decoration-(--ny-accent)"
+              >
+                Подобрать оберег в подарок за три вопроса →
+              </TrackedLink>
+              <TrackedLink
+                href={MEANING_QUIZ_PATH}
+                goal="newyear_to_meaning_quiz"
+                beforeLeave
+                className="inline-flex min-h-11 items-center text-sm font-medium text-(--ny-accent) underline underline-offset-4 decoration-(--ny-accent)/30 hover:decoration-(--ny-accent)"
+              >
+                Угадать смысл 16 образов в викторине →
               </TrackedLink>
             </div>
           </div>

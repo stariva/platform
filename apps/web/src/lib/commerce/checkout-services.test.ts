@@ -26,6 +26,7 @@ for (const scenario of [
   "instant create refuses a higher delivery price than the buyer saw",
   "instant promo validation uses server catalog prices",
   "instant promo validation applies promo after the second-box discount",
+  "instant promo validation applies promo after the 2027 ornament discount",
   "instant create passes the promo code into the order",
   "instant create reports an invalid promo without creating payment",
 ]) {

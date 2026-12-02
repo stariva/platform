@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { GIFT_PICKER_PATH } from "@/lib/gift-picker";
+import { MEANING_QUIZ_PATH } from "@/lib/meaning-quiz";
 import { NEW_YEAR_PATH } from "@/lib/new-year";
 import { OBEREG_PATH } from "@/lib/obereg";
 import { RASKRASKA_PATH } from "@/lib/raskraska";
@@ -60,6 +62,22 @@ test("игра-раскраска «Русская сказка» есть в si
   const entries = await sitemapAsBuild();
   const entry = entries.find(
     (item) => new URL(item.url).pathname === RASKRASKA_PATH,
+  );
+  expect(entry).toBeDefined();
+});
+
+test("подбор подарка «Кому какой оберег» есть в sitemap", async () => {
+  const entries = await sitemapAsBuild();
+  const entry = entries.find(
+    (item) => new URL(item.url).pathname === GIFT_PICKER_PATH,
+  );
+  expect(entry).toBeDefined();
+});
+
+test("викторина «Угадай смысл» есть в sitemap", async () => {
+  const entries = await sitemapAsBuild();
+  const entry = entries.find(
+    (item) => new URL(item.url).pathname === MEANING_QUIZ_PATH,
   );
   expect(entry).toBeDefined();
 });
