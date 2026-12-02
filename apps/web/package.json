@@ -15,8 +15,8 @@
     "seed:advent": "bun --env-file=../../.env src/scripts/seed-advent-promos.ts"
   },
   "dependencies": {
-    "@ai-sdk/openai-compatible": "^3.0.97",
-    "@ai-sdk/react": "^4.0.191",
+    "@ai-sdk/openai-compatible": "^3.0.98",
+    "@ai-sdk/react": "^4.0.192",
     "@hookform/resolvers": "^7.0.10",
     "@orpc/client": "2.0.0-beta.54",
     "@orpc/server": "2.0.0-beta.54",
@@ -47,6 +47,7 @@
     "@radix-ui/react-toggle": "1.2.1",
     "@radix-ui/react-toggle-group": "1.2.1",
     "@radix-ui/react-tooltip": "1.4.1",
+    "@react-three/fiber": "9.8.2",
     "@sindresorhus/slugify": "^4.0.1",
     "@stariva/auth": "workspace:*",
     "@stariva/config": "workspace:*",
@@ -59,7 +60,7 @@
     "@videojs/core": "10.7.1",
     "@videojs/hlsjs-video": "10.7.1",
     "@videojs/react": "10.7.1",
-    "ai": "^7.0.186",
+    "ai": "^7.0.187",
     "better-auth": "1.7.29",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -69,12 +70,12 @@
     "embla-carousel-react": "8.6.0",
     "htmlparser2": "^12.0.0",
     "input-otp": "^1.5.0",
-    "lucide-react": "1.85.0",
+    "lucide-react": "1.86.0",
     "motion": "^14.14.0",
     "next": "16.4.6",
     "next-themes": "^0.4.6",
-    "posthog-js": "^1.456.2",
-    "posthog-node": "^6.2.1",
+    "posthog-js": "^1.456.5",
+    "posthog-node": "^6.2.3",
     "react": "19.3.1",
     "react-day-picker": "^10.0.2",
     "react-dom": "19.3.1",
@@ -82,7 +83,8 @@
     "react-resizable-panels": "^4.27.0",
     "recharts": "^3.11.3",
     "sonner": "^2.0.8",
-    "tailwind-merge": "^3.7.2",
+    "tailwind-merge": "^3.7.3",
+    "three": "0.187.0",
     "undici": "8.14.0",
     "vaul": "^1.1.2",
     "zod": "4.6.7"
@@ -94,9 +96,10 @@
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
     "@types/yandex-maps": "^2.1.36",
     "tailwindcss": "4.3.5",
     "tw-animate-css": "1.4.0",
-    "typescript": "7.1.0-dev.20261114.1"
+    "typescript": "7.1.0-dev.20261201.1"
   }
 }

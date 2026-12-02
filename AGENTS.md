@@ -26,6 +26,7 @@ This block is written and re-added by `turbo` before repository-scoped commands 
 ## Команды
 
 - `bun dev` — app + зависимости; `bun dev:all` — все приложения.
+- `bun run build` — production-сборка через Turbo; просто `bun build` — это встроенный бандлер Bun, а не root-script.
 - `bun check` / `bun check:fix` — Biome (линт + формат).
 - `bun typecheck` — tsc по всем пакетам.
 - `bun test` — turbo test; точечно — `bun test <path>`.
