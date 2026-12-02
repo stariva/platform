@@ -3,6 +3,7 @@ import { GIFT_PICKER_PATH } from "@/lib/gift-picker";
 import { MEANING_QUIZ_PATH } from "@/lib/meaning-quiz";
 import { NEW_YEAR_PATH } from "@/lib/new-year";
 import { OBEREG_PATH } from "@/lib/obereg";
+import { RASKRASKA_PATH } from "@/lib/raskraska";
 import { ELKA_KIT_PATH } from "./nabor-elka/_data";
 import sitemap from "./sitemap";
 
@@ -53,6 +54,14 @@ test("игра «Оберег на 2027 год» есть в sitemap", async () 
   const entries = await sitemapAsBuild();
   const entry = entries.find(
     (item) => new URL(item.url).pathname === OBEREG_PATH,
+  );
+  expect(entry).toBeDefined();
+});
+
+test("игра-раскраска «Русская сказка» есть в sitemap", async () => {
+  const entries = await sitemapAsBuild();
+  const entry = entries.find(
+    (item) => new URL(item.url).pathname === RASKRASKA_PATH,
   );
   expect(entry).toBeDefined();
 });

@@ -18,6 +18,8 @@
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.98",
     "@ai-sdk/react": "^4.0.192",
+    "@cantoo/fontkit": "2.0.12",
+    "@cantoo/pdf-lib": "2.11.1",
     "@hookform/resolvers": "^7.0.10",
     "@orpc/client": "2.0.0-beta.54",
     "@orpc/server": "2.0.0-beta.54",

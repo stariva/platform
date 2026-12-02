@@ -214,7 +214,11 @@ function scrubEvent(event: CaptureResult | null): CaptureResult | null {
 const PRIVATE_BLOCK = "[data-analytics-private]";
 
 function maskPrivateInput(text: string, element?: HTMLElement | null) {
-  return element?.closest?.(PRIVATE_BLOCK) ? text.replace(/./g, "*") : text;
+  const email =
+    element?.tagName === "INPUT" && element.getAttribute("type") === "email";
+  return email || element?.closest?.(PRIVATE_BLOCK)
+    ? text.replace(/./g, "*")
+    : text;
 }
 
 const IGNORE_PARAM = "ph_ignore";
@@ -279,8 +283,9 @@ function postHog(send?: (posthog: PostHog) => void) {
         before_send: scrubEvent,
         session_recording: {
           // Тексты и поля в записях видны как есть (пароли PostHog прячет сам).
-          // Исключение — блоки с data-analytics-private (кабинет, статус заказа).
+          // Исключения — email и блоки с data-analytics-private.
           maskAllInputs: false,
+          maskInputOptions: { email: true },
           maskTextSelector: `${PRIVATE_BLOCK}, ${PRIVATE_BLOCK} *`,
           maskInputFn: maskPrivateInput,
           // Применяется и к адресу страницы в записи, не только к запросам.
