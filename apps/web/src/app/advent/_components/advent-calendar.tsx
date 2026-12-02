@@ -9,7 +9,7 @@ import {
 import { motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,9 +22,20 @@ import type { AdventPhase } from "@/lib/advent";
 import { reachGoal } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 
+/**
+ * Закрытое окошко: в ответ страницы уходят только номер и дата, чтобы история
+ * и промокод не раскрывались раньше срока через HTML.
+ */
+export interface AdventLockedDay {
+  day: number;
+  label: string;
+  locked: true;
+}
+
 export interface AdventCalendarDay {
   day: number;
   label: string;
+  locked: false;
   ornamentId: string;
   name: string;
   image: string;
@@ -37,8 +48,7 @@ export interface AdventCalendarDay {
 }
 
 interface AdventCalendarProps {
-  days: AdventCalendarDay[];
-  unlocked: number;
+  days: (AdventCalendarDay | AdventLockedDay)[];
   currentDay: number | null;
   phase: AdventPhase;
 }
@@ -88,19 +98,24 @@ function DayDialog({
   entry,
   open,
   onOpenChange,
+  onCloseAutoFocus,
   isToday,
   promoExpired,
 }: {
   entry: AdventCalendarDay | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus: (event: Event) => void;
   isToday: boolean;
   promoExpired: boolean;
 }) {
   if (!entry) return null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg overflow-hidden border-birch bg-parchment p-0">
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] max-w-lg overflow-y-auto overscroll-contain border-birch bg-parchment p-0"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <div className="relative aspect-[16/9] w-full overflow-hidden bg-sand">
           <Image
             src={entry.image}
@@ -168,16 +183,16 @@ function WindowButton({
   state,
   onOpen,
 }: {
-  entry: AdventCalendarDay;
+  entry: AdventCalendarDay | AdventLockedDay;
   state: "locked" | "today" | "open";
-  onOpen: () => void;
+  onOpen: (trigger: HTMLButtonElement) => void;
 }) {
-  const locked = state === "locked";
+  const locked = entry.locked;
   return (
     <motion.button
       type="button"
       disabled={locked}
-      onClick={onOpen}
+      onClick={(event) => onOpen(event.currentTarget)}
       whileHover={locked ? undefined : { scale: 1.04, rotate: -1 }}
       whileTap={locked ? undefined : { scale: 0.97 }}
       aria-label={
@@ -194,7 +209,7 @@ function WindowButton({
         state === "open" && "border-birch bg-cream",
       )}
     >
-      {locked ? (
+      {entry.locked ? (
         <>
           <LockKeyholeIcon
             className="mb-2 size-5 text-espresso/30"
@@ -252,20 +267,27 @@ function WindowButton({
  */
 export function AdventCalendar({
   days,
-  unlocked,
   currentDay,
   phase,
 }: AdventCalendarProps) {
   const [selected, setSelected] = useState<AdventCalendarDay | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  // Окошки не являются DialogTrigger, поэтому фокус после закрытия
+  // возвращаем к открывшей кнопке вручную.
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
 
-  function stateOf(day: number): "locked" | "today" | "open" {
-    if (day > unlocked) return "locked";
-    if (day === currentDay) return "today";
+  function stateOf(
+    entry: AdventCalendarDay | AdventLockedDay,
+  ): "locked" | "today" | "open" {
+    if (entry.locked) return "locked";
+    if (entry.day === currentDay) return "today";
     return "open";
   }
 
-  function open(entry: AdventCalendarDay) {
+  function open(entry: AdventCalendarDay, trigger: HTMLButtonElement) {
+    triggerRef.current = trigger;
     setSelected(entry);
+    setDialogOpen(true);
     reachGoal("advent_open_window", { day: entry.day });
   }
 
@@ -276,16 +298,20 @@ export function AdventCalendar({
           <WindowButton
             key={entry.day}
             entry={entry}
-            state={stateOf(entry.day)}
-            onOpen={() => open(entry)}
+            state={stateOf(entry)}
+            onOpen={(trigger) => {
+              if (!entry.locked) open(entry, trigger);
+            }}
           />
         ))}
       </div>
       <DayDialog
         entry={selected}
-        open={selected !== null}
-        onOpenChange={(next) => {
-          if (!next) setSelected(null);
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          triggerRef.current?.focus();
         }}
         isToday={selected !== null && selected.day === currentDay}
         promoExpired={

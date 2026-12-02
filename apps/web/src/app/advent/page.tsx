@@ -21,6 +21,7 @@ import { SITE_OPEN_GRAPH, SITE_URL } from "@/lib/site-url";
 import {
   AdventCalendar,
   type AdventCalendarDay,
+  type AdventLockedDay,
 } from "./_components/advent-calendar";
 
 // Открытые окошки зависят от московской полуночи — кэшировать страницу нельзя.
@@ -71,11 +72,16 @@ export default function AdventPage() {
   const unlocked = adventUnlockedDays(now);
   const currentDay = adventCurrentDay(now);
 
-  const days: AdventCalendarDay[] = adventDays.map((entry) => {
+  const days = adventDays.map((entry): AdventCalendarDay | AdventLockedDay => {
+    const label = adventDayLabel(entry.day);
+    if (entry.day > unlocked) {
+      return { day: entry.day, label, locked: true };
+    }
     const ornament = adventOrnament(entry);
     return {
       day: entry.day,
-      label: adventDayLabel(entry.day),
+      label,
+      locked: false,
       ornamentId: entry.ornamentId,
       name: ornament.name,
       image: ornamentImage(entry.ornamentId),
@@ -129,12 +135,7 @@ export default function AdventPage() {
           aria-label="Окошки адвент-календаря"
           className="mx-auto max-w-360 px-5 py-8 lg:px-12"
         >
-          <AdventCalendar
-            days={days}
-            unlocked={unlocked}
-            currentDay={currentDay}
-            phase={phase}
-          />
+          <AdventCalendar days={days} currentDay={currentDay} phase={phase} />
         </section>
 
         <section
