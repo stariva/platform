@@ -1,10 +1,18 @@
 "use client";
 
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import * as THREE from "three";
-import { ornamentImage } from "@/lib/new-year";
+import { ornamentImage, ornaments } from "@/lib/new-year";
 import { slotScale, TREE_SLOTS, type TreePlacement } from "@/lib/tree-dressing";
+import { cn } from "@/lib/utils";
 
 /**
  * Объёмная зимняя сцена: ель собрана из сотен инстансированных ветвей со снежными
@@ -587,6 +595,26 @@ function HungOrnament({
     [placement.slot],
   );
   const worldQuat = useMemo(() => new THREE.Quaternion(), []);
+  const alphaMask = useMemo(
+    () => buildAlphaMask(texture.image as CanvasImageSource | undefined),
+    [texture],
+  );
+  const raycast = useCallback(
+    function (
+      this: THREE.Mesh,
+      raycaster: THREE.Raycaster,
+      intersects: THREE.Intersection[],
+    ) {
+      const hits: THREE.Intersection[] = [];
+      THREE.Mesh.prototype.raycast.call(this, raycaster, hits);
+      for (const hit of hits) {
+        if (!alphaMask || !hit.uv || isOpaqueAt(alphaMask, hit.uv)) {
+          intersects.push(hit);
+        }
+      }
+    },
+    [alphaMask],
+  );
 
   useEffect(() => {
     texture.colorSpace = THREE.SRGBColorSpace;
@@ -636,10 +664,10 @@ function HungOrnament({
           <cylinderGeometry args={[0.006, 0.006, thread, 4]} />
           <meshBasicMaterial color="#d9c9a8" />
         </mesh>
-        WebGL-сцены, кликабельность даёт raycaster three.js
         <mesh
           ref={planeRef}
           position={[0, -thread - size / 2, 0]}
+          raycast={raycast}
           onClick={(event) => {
             if (!interactive) return;
             event.stopPropagation();
@@ -701,7 +729,6 @@ function SlotMarker({
           depthTest={false}
         />
       </mesh>
-      WebGL-сцены, кликабельность даёт raycaster three.js
       <mesh
         onClick={(event) => {
           event.stopPropagation();
@@ -720,6 +747,40 @@ function SlotMarker({
       </mesh>
     </group>
   );
+}
+
+// ── Попадание только по непрозрачным пикселям фигурки ────────────────────────
+const ALPHA_HIT_THRESHOLD = 0.08;
+const ALPHA_MASK_SIZE = 64;
+
+/** Маска альфы текстуры: прозрачные края билборда не перехватывают клик. */
+function buildAlphaMask(image: CanvasImageSource | undefined) {
+  if (!image) return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = ALPHA_MASK_SIZE;
+  canvas.height = ALPHA_MASK_SIZE;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  try {
+    ctx.drawImage(image, 0, 0, ALPHA_MASK_SIZE, ALPHA_MASK_SIZE);
+    return ctx.getImageData(0, 0, ALPHA_MASK_SIZE, ALPHA_MASK_SIZE).data;
+  } catch {
+    return null;
+  }
+}
+
+function isOpaqueAt(mask: Uint8ClampedArray, uv: THREE.Vector2) {
+  const x = Math.min(
+    ALPHA_MASK_SIZE - 1,
+    Math.max(0, Math.floor(uv.x * ALPHA_MASK_SIZE)),
+  );
+  // flipY: строка 0 картинки — верх плоскости (v = 1).
+  const y = Math.min(
+    ALPHA_MASK_SIZE - 1,
+    Math.max(0, Math.floor((1 - uv.y) * ALPHA_MASK_SIZE)),
+  );
+  const alpha = mask[(y * ALPHA_MASK_SIZE + x) * 4 + 3] ?? 0;
+  return alpha / 255 >= ALPHA_HIT_THRESHOLD;
 }
 
 // ── Проекция точек подвеса на экран для drag-and-drop из лавки ───────────────
@@ -1075,6 +1136,102 @@ export interface TreeScene3DProps {
   onOrnamentClick?: (placement: TreePlacement) => void;
 }
 
+/** Доли высоты канваса: фигурка (при slotScale = 1) и нитка подвеса на экране. */
+const ORNAMENT_SCREEN_SHARE = 0.09;
+const THREAD_SCREEN_SHARE = 0.02;
+
+// ── Клавиатурный слой: невидимые кнопки поверх канваса по проекции 3D-точек ──
+function KeyboardLayer({
+  placements,
+  selecting,
+  interactive,
+  projectedRef,
+  onSlotClick,
+  onOrnamentClick,
+}: Pick<
+  TreeScene3DProps,
+  | "placements"
+  | "selecting"
+  | "interactive"
+  | "projectedRef"
+  | "onSlotClick"
+  | "onOrnamentClick"
+>) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const buttonsRef = useRef(new Map<number, HTMLButtonElement>());
+
+  useEffect(() => {
+    let frame = 0;
+    const tick = () => {
+      const height = containerRef.current?.clientHeight ?? 0;
+      buttonsRef.current.forEach((button, index) => {
+        const point = projectedRef.current[index];
+        if (!point) return;
+        button.style.left = `${point.x}%`;
+        button.style.top = `${point.y}%`;
+        // Кнопка снятия накрывает саму фигурку, висящую под точкой подвеса.
+        const scale = Number(button.dataset.ornamentScale);
+        if (scale > 0) {
+          const size = height * ORNAMENT_SCREEN_SHARE * scale;
+          button.style.width = `${size}px`;
+          button.style.height = `${size}px`;
+          button.style.marginTop = `${height * THREAD_SCREEN_SHARE}px`;
+        }
+      });
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [projectedRef]);
+
+  if (!interactive) return null;
+
+  const bindButton = (index: number) => (el: HTMLButtonElement | null) => {
+    if (el) buttonsRef.current.set(index, el);
+    else buttonsRef.current.delete(index);
+  };
+  const occupied = new Map(
+    placements.map((placement) => [placement.slot, placement]),
+  );
+  const buttonClass =
+    "pointer-events-none absolute -translate-x-1/2 opacity-0 outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[#ffc46e]";
+
+  return (
+    <div ref={containerRef} className="pointer-events-none absolute inset-0">
+      {TREE_SLOTS.map((slot, index) => {
+        const placement = occupied.get(index);
+        if (placement) {
+          const name =
+            ornaments.find((item) => item.id === placement.id)?.name ??
+            placement.id;
+          return (
+            <button
+              key={`${slot.x}-${slot.y}`}
+              ref={bindButton(index)}
+              type="button"
+              aria-label={`Снять с ветки «${name}»`}
+              data-ornament-scale={slotScale(slot)}
+              onClick={() => onOrnamentClick?.(placement)}
+              className={cn(buttonClass, "rounded-xl")}
+            />
+          );
+        }
+        if (!selecting) return null;
+        return (
+          <button
+            key={`${slot.x}-${slot.y}`}
+            ref={bindButton(index)}
+            type="button"
+            aria-label={`Повесить игрушку на ветку ${index + 1}`}
+            onClick={() => onSlotClick?.(index)}
+            className={cn(buttonClass, "size-9 -translate-y-1/2 rounded-full")}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
 export function TreeScene3D(props: TreeScene3DProps) {
   const worldRef = useRef<THREE.Group>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -1089,23 +1246,37 @@ export function TreeScene3D(props: TreeScene3DProps) {
   }, []);
 
   return (
-    <Canvas
-      dpr={[1, 1.8]}
-      camera={{ position: [0, 3.8, 13.2], fov: 40, near: 0.1, far: 60 }}
-      gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
-      onCreated={({ gl }) => {
-        gl.toneMapping = THREE.ACESFilmicToneMapping;
-        gl.toneMappingExposure = 1.12;
-      }}
-      style={{ position: "absolute", inset: 0 }}
-    >
-      <CameraRig reducedMotion={reducedMotion} />
-      <World
-        {...props}
-        reducedMotion={reducedMotion}
-        worldRef={worldRef}
-        projectorRef={props.projectedRef}
+    <>
+      <Canvas
+        dpr={[1, 1.8]}
+        camera={{ position: [0, 3.8, 13.2], fov: 40, near: 0.1, far: 60 }}
+        gl={{
+          antialias: true,
+          alpha: true,
+          powerPreference: "high-performance",
+        }}
+        onCreated={({ gl }) => {
+          gl.toneMapping = THREE.ACESFilmicToneMapping;
+          gl.toneMappingExposure = 1.12;
+        }}
+        style={{ position: "absolute", inset: 0 }}
+      >
+        <CameraRig reducedMotion={reducedMotion} />
+        <World
+          {...props}
+          reducedMotion={reducedMotion}
+          worldRef={worldRef}
+          projectorRef={props.projectedRef}
+        />
+      </Canvas>
+      <KeyboardLayer
+        placements={props.placements}
+        selecting={props.selecting}
+        interactive={props.interactive}
+        projectedRef={props.projectedRef}
+        onSlotClick={props.onSlotClick}
+        onOrnamentClick={props.onOrnamentClick}
       />
-    </Canvas>
+    </>
   );
 }
