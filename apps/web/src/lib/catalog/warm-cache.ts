@@ -28,6 +28,7 @@ const WARM_PATHS = [
   "/elka-makrame-na-stenu",
   "/gnomy",
   "/obereg-2027",
+  "/komu-obereg",
 ];
 
 const STARTUP_GRACE_MS = 3_000;
