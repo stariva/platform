@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, asc, gte, lte } from "@stariva/db";
+import { and, asc, gte, isNull, lte } from "@stariva/db";
 import { createDatabase } from "@stariva/db/client";
 import {
   directSearchQueries,
@@ -125,9 +125,12 @@ const GOAL_PRIORITY: Record<string, number> = {
 async function reportGoals(): Promise<string[]> {
   if (env.YANDEX_DIRECT_GOAL_IDS)
     return env.YANDEX_DIRECT_GOAL_IDS.split(",").slice(0, MAX_GOALS);
+  // Удалённые в Метрике цели не запрашиваем: конверсий по ним уже не будет,
+  // а место в лимите целей отчёта они занимают.
   const goals = await db
     .select({ id: metrikaGoals.id, type: metrikaGoals.type })
     .from(metrikaGoals)
+    .where(isNull(metrikaGoals.deletedAt))
     .orderBy(asc(metrikaGoals.id));
   return goals
     .sort(

@@ -1,5 +1,5 @@
 import { logger } from "@stariva/config";
-import { db } from "@stariva/db";
+import { and, db, isNull, notInArray } from "@stariva/db";
 import { metrikaGoals, metrikaHits, metrikaVisits } from "@stariva/db/schema";
 import { z } from "zod";
 import { env } from "../../env";
@@ -255,6 +255,7 @@ export async function syncMetrikaGoals(): Promise<{ goals: number }> {
           name: goal.name,
           type: goal.type,
           data: goal,
+          deletedAt: null,
           syncedAt,
         })),
       )
@@ -262,6 +263,21 @@ export async function syncMetrikaGoals(): Promise<{ goals: number }> {
         target: metrikaGoals.id,
         set: excludedColumns(metrikaGoals, "id"),
       });
+    // Целей, которых нет в ответе API, в Метрике больше нет — помечаем
+    // удалёнными. Строки остаются: по ним расшифровываются goal_ids
+    // старых хитов и визитов.
+    await db
+      .update(metrikaGoals)
+      .set({ deletedAt: syncedAt })
+      .where(
+        and(
+          notInArray(
+            metrikaGoals.id,
+            goals.map((goal) => goal.id),
+          ),
+          isNull(metrikaGoals.deletedAt),
+        ),
+      );
   }
   return { goals: goals.length };
 }

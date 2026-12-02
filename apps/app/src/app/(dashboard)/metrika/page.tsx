@@ -23,6 +23,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { z } from "zod";
+import { dateTime } from "~/components/crm/crm-meta";
 import {
   first,
   type PeriodParams,
@@ -150,6 +151,10 @@ export default async function MetrikaPage({
     offset: (page - 1) * PAGE_SIZE,
   };
 
+  const goalNames = Object.fromEntries(
+    summary.goals.map((goal) => [goal.id, goal.name]),
+  );
+
   let total = 0;
   let table: ReactNode;
 
@@ -161,7 +166,12 @@ export default async function MetrikaPage({
         to: range.to,
       });
       total = result.total;
-      table = <MetrikaHitsTable rows={result.items as MetrikaHitRow[]} />;
+      table = (
+        <MetrikaHitsTable
+          rows={result.items as MetrikaHitRow[]}
+          goalNames={goalNames}
+        />
+      );
       break;
     }
     case "goals": {
@@ -177,9 +187,26 @@ export default async function MetrikaPage({
         to: range.to,
       });
       total = result.total;
-      table = <MetrikaVisitsTable rows={result.items as MetrikaVisitRow[]} />;
+      table = (
+        <MetrikaVisitsTable
+          rows={result.items as MetrikaVisitRow[]}
+          goalNames={goalNames}
+        />
+      );
     }
   }
+
+  // Крон выгружает логи раз в сутки утром; за 26 часов без синка что-то сломалось
+  const SYNC_STALE_MS = 26 * 60 * 60_000;
+  const staleSyncs = (
+    [
+      ["визиты", summary.syncedAt.visits],
+      ["просмотры и события", summary.syncedAt.hits],
+      ["цели", summary.syncedAt.goals],
+    ] as const
+  ).filter(
+    ([, at]) => !at || Date.now() - new Date(at).getTime() > SYNC_STALE_MS,
+  );
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   if (page > pages) redirect(pageHref(filters, pages));
@@ -201,6 +228,21 @@ export default async function MetrikaPage({
             orders.visitor-&gt;ymClientId.
           </p>
         </div>
+
+        {staleSyncs.length > 0 && (
+          <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
+            <span className="font-medium">Синхронизация Метрики отстаёт: </span>
+            {staleSyncs
+              .map(([label, at]) =>
+                at
+                  ? `${label} — последняя выгрузка ${dateTime.format(new Date(at))}`
+                  : `${label} — ещё ни разу не выгружались`,
+              )
+              .join("; ")}
+            . Проверьте воркфлоу yandex-analytics-sync: за эти дни данные уже
+            могли уйти за скользящее окно выгрузки.
+          </div>
+        )}
 
         <PeriodPicker
           basePath={BASE}
@@ -385,7 +427,7 @@ export default async function MetrikaPage({
                     )}
                     {summary.topPages.map((row) => (
                       <TableRow key={row.url ?? "unknown"}>
-                        <TableCell className="max-w-[300px] truncate text-sm">
+                        <TableCell className="max-w-75 truncate text-sm">
                           <div
                             className="truncate"
                             title={row.url ?? undefined}

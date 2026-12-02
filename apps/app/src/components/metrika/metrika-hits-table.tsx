@@ -16,9 +16,11 @@ export type MetrikaHitsTableRow = MetrikaHitRow;
 
 interface MetrikaHitsTableProps {
   rows: MetrikaHitsTableRow[];
+  /** id цели → название из metrika_goals. */
+  goalNames: Record<number, string>;
 }
 
-export function MetrikaHitsTable({ rows }: MetrikaHitsTableProps) {
+export function MetrikaHitsTable({ rows, goalNames }: MetrikaHitsTableProps) {
   return (
     <div className="rounded-lg border contain-inline-size">
       <Table>
@@ -49,16 +51,16 @@ export function MetrikaHitsTable({ rows }: MetrikaHitsTableProps) {
               <TableCell className="text-muted-foreground whitespace-nowrap text-sm">
                 {dateTime.format(row.at)}
               </TableCell>
-              <TableCell className="max-w-[140px] truncate text-sm font-medium">
+              <TableCell className="max-w-35 truncate text-sm font-medium">
                 {row.clientId ?? "—"}
               </TableCell>
-              <TableCell className="max-w-[140px] truncate text-sm">
+              <TableCell className="max-w-35 truncate text-sm">
                 {row.visitId ?? "—"}
               </TableCell>
-              <TableCell className="max-w-[300px] truncate text-sm">
+              <TableCell className="max-w-75 truncate text-sm">
                 {truncateUrl(row.url, 70)}
               </TableCell>
-              <TableCell className="max-w-[240px] truncate text-sm">
+              <TableCell className="max-w-60 truncate text-sm">
                 {row.title ?? "—"}
               </TableCell>
               <TableCell className="text-sm">
@@ -68,10 +70,18 @@ export function MetrikaHitsTable({ rows }: MetrikaHitsTableProps) {
                   <Badge variant="secondary">Событие</Badge>
                 )}
               </TableCell>
-              <TableCell className="text-sm">
-                {row.goalIds && row.goalIds.length > 0
-                  ? row.goalIds.join(", ")
-                  : "—"}
+              <TableCell className="max-w-60 text-sm">
+                {row.goalIds && row.goalIds.length > 0 ? (
+                  <span className="flex flex-wrap gap-1">
+                    {row.goalIds.map((id) => (
+                      <Badge key={id} variant="secondary">
+                        {goalNames[id] ?? `#${id}`}
+                      </Badge>
+                    ))}
+                  </span>
+                ) : (
+                  "—"
+                )}
               </TableCell>
             </TableRow>
           ))}

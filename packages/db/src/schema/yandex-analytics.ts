@@ -35,6 +35,9 @@ export const metrikaGoals = pgTable("metrika_goals", {
   name: text("name").notNull(),
   type: text("type").notNull(),
   data: jsonb("data").$type<Record<string, unknown>>().notNull(),
+  // Заполнено, когда цель удалена в Метрике: в ответах API её больше нет.
+  // Строку не удаляем — по ней расшифровываются goal_ids старых хитов.
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
   syncedAt: timestamp("synced_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
