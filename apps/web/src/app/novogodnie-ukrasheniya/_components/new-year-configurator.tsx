@@ -1014,21 +1014,35 @@ export function NewYearConfigurator({
     ...yearOberegEntry,
     ...(selectedBox ? [{ product: selectedBox, quantity: boxesNeeded }] : []),
   ];
-  // Корзина даёт скидку на один оберег за заказ — показываем только прирост от этого добавления.
+  // Корзина даёт скидку на один оберег за заказ — считаем её с учётом того, что уже лежит в корзине.
   const instantCartItems = items.filter(
     (item) =>
       item.fulfillmentType === "made_to_order" &&
       item.instantMadeToOrder === true,
   );
-  const yearOberegDiscountKopecks = Math.max(
-    0,
+  const obereg2027DiscountWith = (entries: SelectedProductEntry[]) =>
     newYearObereg2027DiscountKopecks([
       ...instantCartItems,
-      ...entriesToAdd.map(({ product, quantity }) => ({
+      ...entries.map(({ product, quantity }) => ({
         ...newYearCartLine(product),
         quantity,
       })),
-    ]) - newYearObereg2027DiscountKopecks(instantCartItems),
+    ]);
+  const discountWithSelection = obereg2027DiscountWith(entriesToAdd);
+  /** На сколько изменится скидка всего заказа после добавления. */
+  const yearOberegDiscountKopecks = Math.max(
+    0,
+    discountWithSelection - obereg2027DiscountWith([]),
+  );
+  /** Сколько экономит именно этот оберег по сравнению с тем же добавлением без него. */
+  const yearOberegCardDiscountKopecks = Math.max(
+    0,
+    discountWithSelection -
+      obereg2027DiscountWith(
+        entriesToAdd.filter(
+          ({ product }) => !isYearObereg2027Slug(product.slug),
+        ),
+      ),
   );
 
   const previewTiles = useMemo<PreviewTile[]>(() => {
@@ -1494,11 +1508,12 @@ export function NewYearConfigurator({
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-medium text-espresso tabular-nums">
                       {formatPrice(yearObereg.price, yearObereg.currency)}
-                      {yearOberegSelected && yearOberegDiscountKopecks > 0 && (
-                        <span className="ml-2 text-xs text-(--ny-accent)">
-                          −{formatPrice(yearOberegDiscountKopecks / 100)}
-                        </span>
-                      )}
+                      {yearOberegSelected &&
+                        yearOberegCardDiscountKopecks > 0 && (
+                          <span className="ml-2 text-xs text-(--ny-accent)">
+                            −{formatPrice(yearOberegCardDiscountKopecks / 100)}
+                          </span>
+                        )}
                     </span>
                     <Button
                       type="button"
