@@ -5,6 +5,7 @@ import {
   ornamentWishes,
   parseTreeParam,
   serializeTreeParam,
+  slotAzimuth,
   slotScale,
   TREE_SLOTS,
   treeWish,
@@ -15,6 +16,71 @@ test("parseTreeParam читает валидную композицию", () => 
   assert.deepEqual(placements, [
     { id: "petukh", slot: 0 },
     { id: "loshadka", slot: 5 },
+  ]);
+});
+
+test("передние точки подвеса не менялись: старые ссылки смотрят так же", () => {
+  const front = TREE_SLOTS.slice(0, 24);
+  assert.deepEqual(
+    front.map((slot) => [slot.x, slot.y, slot.tier, slot.turn]),
+    [
+      [50, 17, 0, undefined],
+      [41, 26, 1, undefined],
+      [59, 26, 1, undefined],
+      [33, 35, 2, undefined],
+      [50, 34, 2, undefined],
+      [67, 35, 2, undefined],
+      [26, 45, 3, undefined],
+      [42, 44, 3, undefined],
+      [58, 44, 3, undefined],
+      [74, 45, 3, undefined],
+      [22, 56, 4, undefined],
+      [37, 55, 4, undefined],
+      [53, 56, 4, undefined],
+      [68, 55, 4, undefined],
+      [79, 56, 4, undefined],
+      [17, 67, 5, undefined],
+      [33, 67, 5, undefined],
+      [50, 67, 5, undefined],
+      [67, 67, 5, undefined],
+      [83, 67, 5, undefined],
+      [26, 78, 5, undefined],
+      [44, 78, 5, undefined],
+      [60, 78, 5, undefined],
+      [76, 78, 5, undefined],
+    ],
+  );
+});
+
+test("боковые и задняя стороны — тот же рисунок точек, повёрнутый на четверти круга", () => {
+  assert.equal(TREE_SLOTS.length, 96);
+  for (let i = 0; i < 24; i++) {
+    const base = TREE_SLOTS[i];
+    assert.ok(base);
+    for (let copy = 1; copy <= 3; copy++) {
+      const turned = TREE_SLOTS[i + 24 * copy];
+      assert.ok(turned, `нет точки ${i + 24 * copy}`);
+      assert.equal(slotAzimuth(turned), (slotAzimuth(base) ?? 0) + 90 * copy);
+      // Высота и ярус те же: ель вращается, фигурка висит на той же ветви.
+      assert.equal(turned.y, base.y);
+      assert.equal(turned.tier, base.tier);
+    }
+  }
+});
+
+test("азимут передней точки выводится из её положения: центр — перед елью", () => {
+  assert.equal(slotAzimuth(TREE_SLOTS[0] ?? { x: 50, y: 0, tier: 0 }), 0);
+  const left = TREE_SLOTS[15];
+  const right = TREE_SLOTS[19];
+  assert.ok(left && right);
+  assert.ok((slotAzimuth(left) ?? 0) < -40 && (slotAzimuth(left) ?? 0) > -50);
+  assert.ok((slotAzimuth(right) ?? 0) > 40 && (slotAzimuth(right) ?? 0) < 50);
+});
+
+test("parseTreeParam принимает фигурку на задней стороне ели", () => {
+  assert.deepEqual(parseTreeParam("petukh.48,loshadka.95"), [
+    { id: "petukh", slot: 48 },
+    { id: "loshadka", slot: 95 },
   ]);
 });
 

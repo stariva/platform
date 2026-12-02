@@ -299,11 +299,12 @@ export function TreeScene({
         </g>
       </svg>
 
-      {/* Точки подвеса: видны и доступны, только когда выбрана фигурка */}
+      {/* Точки подвеса: видны и доступны, только когда выбрана фигурка.
+          На плоской ели есть только передняя сторона — боковые точки не показываем. */}
       {interactive &&
         selecting &&
         TREE_SLOTS.map((slot, index) => {
-          if (occupiedSlots.has(index)) return null;
+          if (occupiedSlots.has(index) || slot.turn !== undefined) return null;
           return (
             <button
               key={`${slot.x}-${slot.y}`}

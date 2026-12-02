@@ -10,17 +10,24 @@ import { type Ornament, ornaments } from "./new-year";
 export const TREE_GAME_PATH = "/naryadi-elku";
 
 /**
- * Точки подвеса на кроне в процентах от её прямоугольника (x — от левого
- * края, y — от вершины). Ярус нужен сцене, чтобы качать именно ту ветку,
- * на которую сели игрушка. Точек больше, чем фигурок: выбор места — часть игры.
+ * Точка подвеса: x и y — проценты от прямоугольника кроны (x — от левого края,
+ * y — от вершины) на плоской ёлке — SVG-фолбэке и OG-открытке. Ярус нужен сцене,
+ * чтобы качать именно ту ветку, на которую села игрушка. Точек больше, чем
+ * фигурок: выбор места — часть игры.
  */
 export interface TreeSlot {
   x: number;
   y: number;
   tier: number;
+  /**
+   * Азимут вокруг ствола в градусах: 0 — перед елью, 180 — сзади. Заполнен
+   * только у точек боковых и задней сторон; у передних выводится из x.
+   */
+  turn?: number;
 }
 
-export const TREE_SLOTS: readonly TreeSlot[] = [
+/** Точки передней стороны: с них игра начиналась, их знают старые ссылки. */
+const FRONT_SLOTS: readonly TreeSlot[] = [
   { x: 50, y: 17, tier: 0 },
   { x: 41, y: 26, tier: 1 },
   { x: 59, y: 26, tier: 1 },
@@ -45,7 +52,39 @@ export const TREE_SLOTS: readonly TreeSlot[] = [
   { x: 44, y: 78, tier: 5 },
   { x: 60, y: 78, tier: 5 },
   { x: 76, y: 78, tier: 5 },
-] as const;
+];
+
+/** Сдвиг плоских координат для копий: фигурки разных сторон не ложатся друг на друга. */
+const TURNED_SHIFT = [-5, 4, 9] as const;
+
+/** Азимут точки передней стороны: горизонтальный процент → угол от вертикальной оси. */
+function frontAzimuth(x: number): number {
+  const sinAngle = Math.max(-0.95, Math.min(0.95, ((x - 50) / 50) * 1.08));
+  return (Math.asin(sinAngle) * 180) / Math.PI;
+}
+
+/** Азимут любой точки вокруг ствола, градусов: 0 — перед елью, 180 — сзади. */
+export function slotAzimuth(slot: TreeSlot): number {
+  return slot.turn ?? frontAzimuth(slot.x);
+}
+
+/**
+ * Боковые и задняя стороны — тот же рисунок точек, повёрнутый на 90°, 180° и
+ * 270°: ель вращается вокруг ствола, и нарядить можно любую её сторону.
+ */
+const TURNED_SLOTS: readonly TreeSlot[] = [90, 180, 270].flatMap((turn, copy) =>
+  FRONT_SLOTS.map((slot) => ({
+    x: Math.min(90, Math.max(10, slot.x + (TURNED_SHIFT[copy] ?? 0))),
+    y: slot.y,
+    tier: slot.tier,
+    turn: frontAzimuth(slot.x) + turn,
+  })),
+);
+
+export const TREE_SLOTS: readonly TreeSlot[] = [
+  ...FRONT_SLOTS,
+  ...TURNED_SLOTS,
+];
 
 /** Чем ниже на ели, тем крупнее игрушка — простая перспектива кроны. */
 export function slotScale(slot: TreeSlot): number {
