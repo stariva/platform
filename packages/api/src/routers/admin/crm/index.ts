@@ -16,6 +16,7 @@ import {
   saleForRequest,
   saveClient,
 } from "./clients";
+import { directExpenses } from "./direct-expenses";
 import {
   addBusinessExpense,
   addOrderCost,
@@ -40,6 +41,7 @@ import { report } from "./report";
 
 export const adminCrmRouter = {
   advertising,
+  directExpenses,
   report,
   analytics,
   profit,

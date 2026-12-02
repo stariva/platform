@@ -240,6 +240,12 @@ export default async function AdvertisingReportsPage({
                 {label}
               </a>
             ))}
+            <Link
+              href="/crm/direct-expenses"
+              className="rounded-full border bg-background px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              Списания
+            </Link>
           </nav>
         </div>
 

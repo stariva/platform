@@ -108,8 +108,20 @@ const REPORTS: Record<
 
 /**
  * Цели для конверсий: из YANDEX_DIRECT_GOAL_IDS, иначе первые 10 целей
- * счётчика — сначала JavaScript-события (оплаты, заявки), потом остальные.
+ * счётчика — сначала JavaScript-события (оплаты, заявки), затем покупки и
+ * заказы: у кампаний с оплатой за конверсии именно они попадают в списания.
+ * Остальные автоцели (клики по телефону, формы) — в последнюю очередь.
  */
+const GOAL_PRIORITY: Record<string, number> = {
+  action: 0,
+  a_purchase: 1,
+  e_purchase: 1,
+  a_create_order: 2,
+  payment_system: 3,
+  a_begin_checkout: 4,
+  e_cart: 5,
+};
+
 async function reportGoals(): Promise<string[]> {
   if (env.YANDEX_DIRECT_GOAL_IDS)
     return env.YANDEX_DIRECT_GOAL_IDS.split(",").slice(0, MAX_GOALS);
@@ -118,7 +130,11 @@ async function reportGoals(): Promise<string[]> {
     .from(metrikaGoals)
     .orderBy(asc(metrikaGoals.id));
   return goals
-    .sort((a, b) => Number(b.type === "action") - Number(a.type === "action"))
+    .sort(
+      (a, b) =>
+        (GOAL_PRIORITY[a.type] ?? 6) - (GOAL_PRIORITY[b.type] ?? 6) ||
+        a.id - b.id,
+    )
     .slice(0, MAX_GOALS)
     .map((goal) => String(goal.id));
 }
