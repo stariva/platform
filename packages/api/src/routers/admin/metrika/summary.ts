@@ -64,6 +64,9 @@ export const summary = adminProcedure
       topDevices,
       topPages,
       goals,
+      [visitsSynced],
+      [hitsSynced],
+      [goalsSynced],
     ] = await Promise.all([
       context.db
         .select({
@@ -180,6 +183,17 @@ export const summary = adminProcedure
         .select({ id: metrikaGoals.id, name: metrikaGoals.name })
         .from(metrikaGoals)
         .orderBy(metrikaGoals.id),
+
+      // Свежесть выгрузки Logs API: по ней в админке видно, что синк сломался
+      context.db
+        .select({ at: sql<Date | null>`max(${metrikaVisits.syncedAt})` })
+        .from(metrikaVisits),
+      context.db
+        .select({ at: sql<Date | null>`max(${metrikaHits.syncedAt})` })
+        .from(metrikaHits),
+      context.db
+        .select({ at: sql<Date | null>`max(${metrikaGoals.syncedAt})` })
+        .from(metrikaGoals),
     ]);
 
     return {
@@ -220,5 +234,10 @@ export const summary = adminProcedure
         hits: row.hits,
       })),
       goals,
+      syncedAt: {
+        visits: visitsSynced?.at ?? null,
+        hits: hitsSynced?.at ?? null,
+        goals: goalsSynced?.at ?? null,
+      },
     };
   });

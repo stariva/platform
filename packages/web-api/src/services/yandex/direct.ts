@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, asc, gte, lte } from "@stariva/db";
+import { and, asc, gte, isNull, lte, or } from "@stariva/db";
 import { createDatabase } from "@stariva/db/client";
 import {
   directSearchQueries,
@@ -122,12 +122,26 @@ const GOAL_PRIORITY: Record<string, number> = {
   e_cart: 5,
 };
 
+// С запасом больше окна ежедневной перевыгрузки Директа (14 дней).
+const DELETED_GOAL_GRACE_MS = 31 * 24 * 60 * 60_000;
+
 async function reportGoals(): Promise<string[]> {
   if (env.YANDEX_DIRECT_GOAL_IDS)
     return env.YANDEX_DIRECT_GOAL_IDS.split(",").slice(0, MAX_GOALS);
+  // Давно удалённые в Метрике цели не запрашиваем: конверсий по ним уже не
+  // будет, а место в лимите целей отчёта они занимают. Недавно удалённые
+  // оставляем, пока их дни попадают в окно перевыгрузки: иначе замена строк
+  // стёрла бы уже сохранённые конверсии до удаления.
+  const deletedCutoff = new Date(Date.now() - DELETED_GOAL_GRACE_MS);
   const goals = await db
     .select({ id: metrikaGoals.id, type: metrikaGoals.type })
     .from(metrikaGoals)
+    .where(
+      or(
+        isNull(metrikaGoals.deletedAt),
+        gte(metrikaGoals.deletedAt, deletedCutoff),
+      ),
+    )
     .orderBy(asc(metrikaGoals.id));
   return goals
     .sort(

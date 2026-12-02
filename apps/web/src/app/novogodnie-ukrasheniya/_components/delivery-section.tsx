@@ -1,3 +1,4 @@
+import { TruckIcon } from "lucide-react";
 import Link from "next/link";
 
 const DELIVERY_STEPS = [
@@ -26,6 +27,27 @@ export function DeliverySection() {
       <h2 id="delivery-title" className="ny-heading">
         Как получить украшения
       </h2>
+      <div className="mt-8 rounded-3xl border border-(--ny-accent)/15 bg-(--ny-paper) p-5 sm:p-6">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-4">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-(--ny-accent) text-white">
+              <TruckIcon className="size-6" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-taupe">
+                Ozon Доставка
+              </p>
+              <p className="mt-2 max-w-xl font-serif text-2xl leading-tight text-espresso sm:text-3xl">
+                До пункта выдачи — обычно около 150 ₽
+              </p>
+            </div>
+          </div>
+          <p className="max-w-sm text-sm leading-relaxed text-taupe sm:text-right">
+            Точную стоимость и дату покажем сразу при выборе пункта — до оплаты
+            заказа.
+          </p>
+        </div>
+      </div>
       <ol className="mt-10 grid gap-8 md:grid-cols-3">
         {DELIVERY_STEPS.map(([title, text], index) => (
           <li key={title}>

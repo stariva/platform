@@ -1,5 +1,6 @@
 import type { MetrikaGoalRow } from "@stariva/db/schema";
 import {
+  Badge,
   Table,
   TableBody,
   TableCell,
@@ -40,11 +41,21 @@ export function MetrikaGoalsTable({ rows }: MetrikaGoalsTableProps) {
             </TableRow>
           )}
           {rows.map((row) => (
-            <TableRow key={row.id}>
+            <TableRow
+              key={row.id}
+              className={row.deletedAt ? "opacity-60" : undefined}
+            >
               <TableCell className="text-muted-foreground text-sm">
                 {row.id}
               </TableCell>
-              <TableCell className="font-medium text-sm">{row.name}</TableCell>
+              <TableCell className="font-medium text-sm">
+                {row.name}
+                {row.deletedAt && (
+                  <Badge variant="outline" className="ml-2">
+                    Удалена в Метрике
+                  </Badge>
+                )}
+              </TableCell>
               <TableCell className="text-sm">{row.type}</TableCell>
               <TableCell className="text-muted-foreground whitespace-nowrap text-sm">
                 {dateTime.format(row.syncedAt)}

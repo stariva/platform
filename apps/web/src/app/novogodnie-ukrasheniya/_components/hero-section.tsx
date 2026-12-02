@@ -175,7 +175,7 @@ export function HeroSection({
         <span aria-hidden="true">✳</span>
         <span>Лёгкие и небьющиеся · с подвесами</span>
         <span aria-hidden="true">✳</span>
-        <span>Изготовим за 2–4 дня · доставка Ozon</span>
+        <span>Изготовим за 2–4 дня · доставка Ozon обычно около 150 ₽</span>
       </div>
     </>
   );
