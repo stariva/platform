@@ -530,6 +530,41 @@ await test("instant promo validation applies promo after the second-box discount
   expect(validateStoredPromoCode).toHaveBeenCalledWith("newyear", 230_000);
 });
 
+await test("instant promo validation applies promo after the 2027 ornament discount", async () => {
+  const options = {
+    size: "Как на фото",
+    color: "Как на фото",
+    measurements: [],
+  };
+  resolveInstantMadeToOrderItems.mockResolvedValueOnce([
+    {
+      productSlug: "novogodnee-ukrashenie-shar",
+      name: "Цветочный шар",
+      price: 10_000,
+      quantity: 7,
+      newYearFigurines: 1,
+      options,
+    },
+    {
+      productSlug: "novogodnee-ukrashenie-2027",
+      name: "Оберег 2027. Год Красной Козы",
+      price: 100_000,
+      quantity: 1,
+      options,
+    },
+  ]);
+  validateStoredPromoCode.mockClear();
+  const result = await checkoutServices.validateInstantMadeToOrderPromo({
+    code: "newyear",
+    items: [{ productSlug: "shar", quantity: 1 }],
+  });
+  expect(result.status).toBe("ok");
+  if (result.status === "ok") {
+    expect(result.validation.productsKopecks).toBe(170_000);
+  }
+  expect(validateStoredPromoCode).toHaveBeenCalledWith("newyear", 145_000);
+});
+
 await test("instant create passes the promo code into the order", async () => {
   createInstantMadeToOrderOrder.mockClear();
   const result = await checkoutServices.createInstantMadeToOrder({
