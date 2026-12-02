@@ -19,10 +19,13 @@ import { reachGoal, trackProductEvent } from "@/lib/analytics";
 import { useCart } from "@/lib/cart/cart-context";
 import { flyToCart } from "@/lib/cart/fly-to-cart";
 import { MAX_MADE_TO_ORDER_QUANTITY } from "@/lib/commerce/made-to-order-options";
+import { newYearObereg2027DiscountKopecks } from "@/lib/commerce/new-year-automatic-offers";
 import { newYearCartLine } from "@/lib/commerce/new-year-cart-line";
 import {
   accusativeFigurines,
   isNewYearProductPurchasable,
+  isYearObereg2027Slug,
+  MAX_YEAR_OBEREG_2027_QUANTITY,
   MIN_NEW_YEAR_ORNAMENT_QUANTITY,
   NEW_YEAR_GIFT_BOX_CAPACITY,
   type NewYearConfiguratorProduct,
@@ -717,6 +720,14 @@ export function NewYearConfigurator({
   catalogUnavailable,
 }: NewYearConfiguratorProps) {
   const { add, items } = useCart();
+  const yearObereg = useMemo(
+    () => ornaments.find((product) => isYearObereg2027Slug(product.slug)),
+    [ornaments],
+  );
+  const smallOrnaments = useMemo(
+    () => ornaments.filter((product) => !isYearObereg2027Slug(product.slug)),
+    [ornaments],
+  );
   // «Сказочный терем» первым: у него наибольшая выгода, он и выбран по умолчанию.
   const orderedSets = sortNewYearSets(sets);
   const [mode, setMode] = useState<Mode>(sets.length > 0 ? "set" : "custom");
@@ -726,6 +737,7 @@ export function NewYearConfigurator({
   const [selectedSetSlug, setSelectedSetSlug] = useState<string | null>(
     orderedSets.find(purchasable)?.slug ?? orderedSets[0]?.slug ?? null,
   );
+  const [yearOberegSelected, setYearOberegSelected] = useState(false);
   const [giftBox, setGiftBox] = useState(false);
   const [added, setAdded] = useState(false);
   const [nudge, setNudge] = useState<string | null>(null);
@@ -789,7 +801,7 @@ export function NewYearConfigurator({
 
   const setOrnamentQuantity = useCallback(
     (slug: string, nextQuantity: number) => {
-      const product = ornaments.find((item) => item.slug === slug);
+      const product = smallOrnaments.find((item) => item.slug === slug);
       if (!product || !purchasable(product)) return;
       const available = Math.max(
         0,
@@ -807,14 +819,14 @@ export function NewYearConfigurator({
         return { ...current, [slug]: clamped };
       });
     },
-    [ornaments, quantityInCart],
+    [smallOrnaments, quantityInCart],
   );
 
   useEffect(() => {
     const onSelectOrnament = (event: Event) => {
       const slug = (event as CustomEvent<{ slug?: string }>).detail?.slug;
       if (!slug) return;
-      const product = ornaments.find((item) => item.slug === slug);
+      const product = smallOrnaments.find((item) => item.slug === slug);
       if (!product || !purchasable(product)) return;
       const available = MAX_MADE_TO_ORDER_QUANTITY - quantityInCart(slug);
       const next = (selectedQuantities[slug] ?? 0) + 1;
@@ -833,7 +845,7 @@ export function NewYearConfigurator({
     window.addEventListener(SELECT_ORNAMENT_EVENT, onSelectOrnament);
     return () =>
       window.removeEventListener(SELECT_ORNAMENT_EVENT, onSelectOrnament);
-  }, [ornaments, quantityInCart, selectedQuantities]);
+  }, [smallOrnaments, quantityInCart, selectedQuantities]);
 
   // Ссылка «Собрать набор с этой фигуркой» с карточки товара:
   // /novogodnie-ukrasheniya?ornament=<slug>#configurator
@@ -852,7 +864,7 @@ export function NewYearConfigurator({
     if (slugs.length === 0) return;
     const additions = new Map<string, number>();
     for (const slug of slugs) {
-      const product = ornaments.find(
+      const product = smallOrnaments.find(
         (item) => item.slug === slug && purchasable(item),
       );
       if (product) {
@@ -870,7 +882,7 @@ export function NewYearConfigurator({
     });
     const count = [...additions.values()].reduce((sum, item) => sum + item, 0);
     const firstSlug = [...additions.keys()][0];
-    const firstProduct = ornaments.find((item) => item.slug === firstSlug);
+    const firstProduct = smallOrnaments.find((item) => item.slug === firstSlug);
     const firstName = firstProduct ? newYearDisplayName(firstProduct) : "";
     setSelectionAnnouncement(({ version }) => ({
       version: version + 1,
@@ -879,15 +891,17 @@ export function NewYearConfigurator({
           ? `Персональная подборка в вашем наборе — ${count} ${pluralFigurines(count)}`
           : `«${firstName}» — в вашем наборе, количество: 1`,
     }));
-  }, [ornaments]);
+  }, [smallOrnaments]);
 
   const selectedOrnamentEntries = useMemo<SelectedProductEntry[]>(() => {
-    const bySlug = new Map(ornaments.map((product) => [product.slug, product]));
+    const bySlug = new Map(
+      smallOrnaments.map((product) => [product.slug, product]),
+    );
     return Object.entries(selectedQuantities).flatMap(([slug, quantity]) => {
       const product = bySlug.get(slug);
       return product && quantity > 0 ? [{ product, quantity }] : [];
     });
-  }, [ornaments, selectedQuantities]);
+  }, [smallOrnaments, selectedQuantities]);
 
   const selectedCustomFigurinesCount = useMemo(
     () =>
@@ -932,7 +946,7 @@ export function NewYearConfigurator({
   }, [sets, ornaments]);
 
   const customOrnamentPrice = useMemo(() => {
-    const priced = ornaments.filter(purchasable);
+    const priced = smallOrnaments.filter(purchasable);
     if (priced.length === 0) return "по 108 ₽";
     const cheapest = priced.reduce((min, item) =>
       item.price < min.price ? item : min,
@@ -942,7 +956,7 @@ export function NewYearConfigurator({
       (item) => formatPrice(item.price, item.currency) === label,
     );
     return `${uniform ? "по" : "от"} ${label}`;
-  }, [ornaments]);
+  }, [smallOrnaments]);
 
   const selectedSet = sets.find((product) => product.slug === selectedSetSlug);
   const selectedSetMerchandising = useMemo(
@@ -991,9 +1005,22 @@ export function NewYearConfigurator({
   const freeCells = selectedBox
     ? Math.max(0, boxesNeeded * selectedBoxCapacity - selectedFigurinesCount)
     : 0;
-  const entriesToAdd: SelectedProductEntry[] = selectedBox
-    ? [...mainEntries, { product: selectedBox, quantity: boxesNeeded }]
-    : mainEntries;
+  const yearOberegEntry: SelectedProductEntry[] =
+    yearObereg && yearOberegSelected && mainEntries.length > 0
+      ? [{ product: yearObereg, quantity: 1 }]
+      : [];
+  const entriesToAdd: SelectedProductEntry[] = [
+    ...mainEntries,
+    ...yearOberegEntry,
+    ...(selectedBox ? [{ product: selectedBox, quantity: boxesNeeded }] : []),
+  ];
+  const yearOberegDiscountKopecks = newYearObereg2027DiscountKopecks(
+    entriesToAdd.map(({ product, quantity }) => ({
+      productSlug: product.slug,
+      price: Math.round(product.price * 100),
+      quantity,
+    })),
+  );
 
   const previewTiles = useMemo<PreviewTile[]>(() => {
     const tiles: PreviewTile[] =
@@ -1014,6 +1041,12 @@ export function NewYearConfigurator({
               }))
             : [{ key: `set-${selectedSet.slug}`, product: selectedSet }]
           : [];
+    if (yearOberegEntry[0]) {
+      tiles.push({
+        key: "year-obereg-2027",
+        product: yearOberegEntry[0].product,
+      });
+    }
     if (selectedBox) {
       for (let index = 0; index < boxesNeeded; index += 1) {
         tiles.push({ key: `box-${index}`, product: selectedBox });
@@ -1027,12 +1060,14 @@ export function NewYearConfigurator({
     selectedSetMerchandising,
     selectedBox,
     boxesNeeded,
+    yearOberegEntry,
   ]);
 
   const total = entriesToAdd.reduce(
     (sum, { product, quantity }) => sum + product.price * quantity,
     0,
   );
+  const totalAfterAutomaticDiscounts = total - yearOberegDiscountKopecks / 100;
   const hasSelection = mainEntries.length > 0;
 
   const figurinesInCart = items.reduce(
@@ -1053,8 +1088,10 @@ export function NewYearConfigurator({
     0,
     MIN_NEW_YEAR_ORNAMENT_QUANTITY - customQuantityAfterAdd,
   );
-  const limitFor = (_product: NewYearConfiguratorProduct) =>
-    MAX_MADE_TO_ORDER_QUANTITY;
+  const limitFor = (product: NewYearConfiguratorProduct) =>
+    isYearObereg2027Slug(product.slug)
+      ? MAX_YEAR_OBEREG_2027_QUANTITY
+      : MAX_MADE_TO_ORDER_QUANTITY;
   const blockedByCart = entriesToAdd.some(
     ({ product, quantity }) =>
       purchasable(product) &&
@@ -1065,6 +1102,12 @@ export function NewYearConfigurator({
     customMinimumMet &&
     entriesToAdd.every(({ product }) => purchasable(product)) &&
     !blockedByCart;
+  const yearOberegInCart = yearObereg ? quantityInCart(yearObereg.slug) : 0;
+  const yearOberegCanAdd =
+    yearObereg &&
+    purchasable(yearObereg) &&
+    mainEntries.length > 0 &&
+    yearOberegInCart < MAX_YEAR_OBEREG_2027_QUANTITY;
 
   const addSelection = (trigger: HTMLButtonElement) => {
     if (!canAdd) return;
@@ -1112,7 +1155,7 @@ export function NewYearConfigurator({
     const next: Record<string, number> = {};
     for (const id of definition.ids) {
       const slug = ornamentSlug(id);
-      const product = ornaments.find((item) => item.slug === slug);
+      const product = smallOrnaments.find((item) => item.slug === slug);
       if (!product || !purchasable(product)) continue;
       const available = Math.max(
         0,
@@ -1128,11 +1171,11 @@ export function NewYearConfigurator({
       ornamentSets.filter((definition) =>
         definition.ids.some((id) => {
           const slug = ornamentSlug(id);
-          const product = ornaments.find((item) => item.slug === slug);
+          const product = smallOrnaments.find((item) => item.slug === slug);
           return product && purchasable(product);
         }),
       ),
-    [ornaments],
+    [smallOrnaments],
   );
 
   if (ornaments.length === 0 && sets.length === 0) {
@@ -1159,7 +1202,7 @@ export function NewYearConfigurator({
   const barHint =
     mode === "custom" && !customMinimumMet
       ? `ещё ${customMissing} ${accusativeFigurines(customMissing)} до минимума`
-      : formatPrice(total);
+      : formatPrice(totalAfterAutomaticDiscounts);
 
   return (
     <section
@@ -1221,7 +1264,7 @@ export function NewYearConfigurator({
               : "Выберите готовый набор"}
           </StepLabel>
           {mode === "custom" ? (
-            ornaments.length > 0 ? (
+            smallOrnaments.length > 0 ? (
               <>
                 <div className="mb-4 flex items-start gap-3 rounded-2xl border border-(--ny-accent)/20 bg-(--ny-accent)/5 p-4">
                   <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-(--ny-accent) shadow-sm">
@@ -1292,7 +1335,7 @@ export function NewYearConfigurator({
                   )}
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  {ornaments.map((product) => (
+                  {smallOrnaments.map((product) => (
                     <OrnamentCard
                       key={product.slug}
                       product={product}
@@ -1417,6 +1460,59 @@ export function NewYearConfigurator({
             )}
           </div>
 
+          {yearObereg && purchasable(yearObereg) && mainEntries.length > 0 && (
+            <div className="mt-6 rounded-2xl border border-(--ny-accent)/20 bg-white/75 p-3.5">
+              <div className="flex gap-3">
+                <div className="relative h-20 w-24 shrink-0 overflow-hidden rounded-xl bg-white">
+                  <Image
+                    src={newYearProductImage(yearObereg)}
+                    alt=""
+                    fill
+                    sizes="96px"
+                    className="object-contain p-1.5"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-espresso">
+                    Большой оберег «2027»
+                  </p>
+                  <p className="mt-1 text-xs leading-snug text-taupe">
+                    Главная подвеска года — отдельно от футляра, с карточкой.
+                    {selectedFigurinesCount >= 14
+                      ? " В большом наборе первая — в подарок."
+                      : " К любому новогоднему набору — скидка 25%, а 6 декабря, в день Козы, — 50%."}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-espresso tabular-nums">
+                      {formatPrice(yearObereg.price, yearObereg.currency)}
+                      {yearOberegSelected && yearOberegDiscountKopecks > 0 && (
+                        <span className="ml-2 text-xs text-(--ny-accent)">
+                          −{formatPrice(yearOberegDiscountKopecks / 100)}
+                        </span>
+                      )}
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={yearOberegSelected ? "secondary" : "outline"}
+                      disabled={!yearOberegCanAdd && !yearOberegSelected}
+                      onClick={() =>
+                        setYearOberegSelected((current) => !current)
+                      }
+                      className="rounded-full"
+                    >
+                      {yearOberegSelected
+                        ? "Убрать"
+                        : yearOberegCanAdd
+                          ? "Добавить"
+                          : "Уже в корзине"}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {fittingBox ? (
             <fieldset className="mt-6">
               <legend className="mb-3 text-sm font-medium text-espresso">
@@ -1478,10 +1574,18 @@ export function NewYearConfigurator({
           )}
 
           <div className="mt-6 border-t border-espresso/10 pt-5">
+            {yearOberegDiscountKopecks > 0 && (
+              <div className="mb-2 flex items-baseline justify-between gap-3 text-sm">
+                <span className="text-taupe">Скидка на оберег 2027</span>
+                <span className="text-(--ny-accent) tabular-nums">
+                  −{formatPrice(yearOberegDiscountKopecks / 100)}
+                </span>
+              </div>
+            )}
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-sm text-taupe">Итого</span>
               <span className="font-serif text-3xl text-espresso tabular-nums">
-                {formatPrice(total)}
+                {formatPrice(totalAfterAutomaticDiscounts)}
               </span>
             </div>
             {mode === "custom" && !customMinimumMet && (

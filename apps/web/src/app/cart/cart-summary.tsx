@@ -18,6 +18,7 @@ import type { FulfillmentType } from "@/lib/cart/cart-context";
 
 import { IN_STOCK_SHIP_DAYS, pluralItems } from "@/lib/in-stock";
 import { MADE_TO_ORDER_DAYS } from "@/lib/made-to-order";
+import { YEAR_OBEREG_2027_HREF } from "@/lib/new-year";
 import { formatPrice } from "@/lib/products";
 import { cn } from "@/lib/utils";
 
@@ -105,6 +106,8 @@ interface CartSummaryProps {
   subtotal: number;
   /** Автоматическая скидка на товары, в копейках. */
   discount?: number;
+  /** Расшифровка автоматических скидок, в копейках. */
+  discountRows?: { label: string; amount: number }[];
   /** Показать новогоднее предложение про второй подарок. */
   secondSetOffer?: boolean;
   count: number;
@@ -125,6 +128,7 @@ export function CartSummary({
   kind,
   subtotal,
   discount = 0,
+  discountRows,
   secondSetOffer = false,
   count,
   unavailableCount,
@@ -158,14 +162,27 @@ export function CartSummary({
               {formatPrice(subtotal / 100)}
             </dd>
           </div>
-          {discount > 0 && (
-            <div className="flex items-baseline justify-between gap-4">
-              <dt className="text-taupe">Скидка на второй футляр</dt>
-              <dd className="text-terracotta-dark tabular-nums">
-                −{formatPrice(discount / 100)}
-              </dd>
-            </div>
-          )}
+          {discount > 0 &&
+            (discountRows && discountRows.length > 0 ? (
+              discountRows.map((row) => (
+                <div
+                  key={row.label}
+                  className="flex items-baseline justify-between gap-4"
+                >
+                  <dt className="text-taupe">{row.label}</dt>
+                  <dd className="text-terracotta-dark tabular-nums">
+                    −{formatPrice(row.amount / 100)}
+                  </dd>
+                </div>
+              ))
+            ) : (
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-taupe">Автоматическая скидка</dt>
+                <dd className="text-terracotta-dark tabular-nums">
+                  −{formatPrice(discount / 100)}
+                </dd>
+              </div>
+            ))}
           <div className="flex items-baseline justify-between gap-4">
             <dt className="text-taupe">{copy.delivery}</dt>
             <dd className="text-taupe text-right">{copy.deliveryValue}</dd>
@@ -231,8 +248,15 @@ export function CartSummary({
               <p className="font-medium text-espresso">Берёте в подарок?</p>
               <p className="mt-1 text-taupe">
                 При заказе 2-х любых наборов — подарочная коробка на второй
-                набор со скидкой 50%.
+                набор со скидкой 50%. Большой оберег «2027» к набору — на 25%
+                дешевле, а 6 декабря — вдвое.
               </p>
+              <Link
+                href={YEAR_OBEREG_2027_HREF}
+                className="mt-1 inline-block text-xs font-medium text-espresso underline underline-offset-4 hover:text-taupe transition-colors"
+              >
+                Добавить оберег года
+              </Link>
               <p className="mt-1 text-xs text-taupe">
                 {discount > 0
                   ? "Скидка уже применена автоматически."

@@ -147,6 +147,14 @@ function DayDialog({
             </p>
           </div>
 
+          {entry.day === 6 && (
+            <p className="rounded-2xl border border-terracotta/25 bg-terracotta/8 px-4 py-3 text-sm leading-relaxed text-espresso">
+              День Козы: большой оберег «2027» к новогоднему набору сегодня
+              стоит вдвое дешевле. Скидка применится в корзине автоматически и
+              сложится с промокодом дня.
+            </p>
+          )}
+
           <div className="mt-1 flex flex-col gap-3 rounded-2xl border border-birch bg-white/70 p-4">
             <p className="text-xs uppercase tracking-[0.15em] text-taupe">
               Бонус дня — скидка {entry.discountPercent}%

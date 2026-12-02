@@ -27,7 +27,7 @@ interface NewYearOfferItem {
  * работает и для коробок, объединённых в одну позицию с количеством 2+.
  */
 export function newYearSecondBoxDiscountKopecks(
-  items: NewYearOfferItem[],
+  items: readonly NewYearOfferItem[],
 ): number {
   let setUnits = 0;
   let boxUnits = 0;

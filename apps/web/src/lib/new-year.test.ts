@@ -6,10 +6,12 @@ import {
   groupNewYearProducts,
   isNewYearProductPurchasable,
   isNewYearSubcategory,
+  isYearObereg2027Slug,
   newYearDisplayName,
   newYearFigurinesPerItem,
   newYearGiftBoxCapacity,
   newYearGiftBoxMerchandising,
+  newYearMinimumOrderMissing,
   newYearProductImage,
   newYearSetContents,
   newYearSetMerchandising,
@@ -434,4 +436,49 @@ test("parseOrnamentsParam validates comma-separated slugs with zod", () => {
   assert.deepEqual(parseOrnamentsParam(`${first},<script>`), []);
   assert.deepEqual(parseOrnamentsParam("Koza"), []);
   assert.deepEqual(parseOrnamentsParam(Array(33).fill(first).join(",")), []);
+});
+
+test("the 2027 year ornament is standalone but does not count as a small figurine", () => {
+  const obereg = {
+    productSlug: "novogodnee-ukrashenie-2027",
+    quantity: 1,
+  };
+
+  assert.equal(isYearObereg2027Slug(obereg.productSlug), true);
+  assert.equal(newYearFigurinesPerItem(obereg.productSlug), 0);
+  assert.equal(newYearMinimumOrderMissing([obereg]), 0);
+  assert.equal(
+    newYearMinimumOrderMissing([
+      obereg,
+      {
+        productSlug: ornamentSlug("shar"),
+        quantity: 6,
+        newYearFigurines: 1,
+      },
+    ]),
+    1,
+  );
+  assert.equal(
+    newYearMinimumOrderMissing([
+      obereg,
+      {
+        productSlug: ornamentSlug("shar"),
+        quantity: 7,
+        newYearFigurines: 1,
+      },
+    ]),
+    0,
+  );
+});
+
+test("the 2027 year ornament has a seasonal fallback image and display name", () => {
+  const obereg = product({
+    slug: "novogodnee-ukrashenie-2027",
+    subcategory: "ornaments",
+    images: ["/placeholder.jpg"],
+  });
+
+  assert.equal(newYearProductImage(obereg), "/images/new-year/2027.png");
+  assert.equal(newYearDisplayName(obereg), "Оберег 2027");
+  assert.equal(newYearSubcategoryFor(obereg), "ornaments");
 });

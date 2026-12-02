@@ -32,6 +32,17 @@ export const NEW_YEAR_PARCEL = {
 /** Отдельные фигурки печатаются партиями: меньше этого количества заказ не принимаем. */
 export const MIN_NEW_YEAR_ORNAMENT_QUANTITY = 7;
 
+/** Большая горизонтальная подвеска с цифрами года — самостоятельный сувенир, а не часть поштучного минимального набора. */
+export const YEAR_OBEREG_2027_SLUG = "novogodnee-ukrashenie-2027";
+export const YEAR_OBEREG_2027_IMAGE = "/images/new-year/2027.png";
+export const YEAR_OBEREG_2027_DISPLAY_NAME = "Оберег 2027";
+export const YEAR_OBEREG_2027_HREF = `/catalog/interior/${YEAR_OBEREG_2027_SLUG}`;
+export const MAX_YEAR_OBEREG_2027_QUANTITY = 3;
+
+export function isYearObereg2027Slug(slug: string): boolean {
+  return slug === YEAR_OBEREG_2027_SLUG;
+}
+
 /** Ячеек в стандартном подарочном футляре: большему составу нужен большой футляр. */
 export const NEW_YEAR_GIFT_BOX_CAPACITY = 7;
 
@@ -551,6 +562,7 @@ const REDUNDANT_TITLE_PREFIX =
 export function newYearDisplayName(
   product: Pick<NewYearConfiguratorProduct, "name" | "slug">,
 ): string {
+  if (isYearObereg2027Slug(product.slug)) return YEAR_OBEREG_2027_DISPLAY_NAME;
   const ornamentId = ornamentIdForSlug(product.slug);
   if (ornamentId) {
     const known = ornaments.find((item) => item.id === ornamentId);
@@ -623,10 +635,45 @@ export function newYearSetContents(
   });
 }
 
-/** Сколько физических фигурок в одной единице товара: одна отдельная или состав набора. */
-export function newYearFigurinesPerItem(slug: string): number {
-  if (ornamentIdForSlug(slug)) return 1;
+/** Сколько маленьких фигурок в одной единице товара. Большой оберег года не участвует в поштучном минимуме — он самостоятельный сувенир. */
+export function newYearFigurinesPerItem(
+  slug: string,
+  subcategory?: NewYearSubcategory,
+): number {
+  if (isYearObereg2027Slug(slug)) return 0;
+  if (subcategory === "ornaments" || ornamentIdForSlug(slug)) return 1;
   return ornamentSets.find((set) => set.slug === slug)?.ids.length ?? 0;
+}
+
+export interface NewYearMinimumOrderItem {
+  productSlug: string;
+  quantity: number;
+  /** Сохранённый в корзине или вычисленный сервером состав позиции. */
+  newYearFigurines?: number;
+}
+
+/**
+ * Сколько фигурок не хватает до производственной партии. Большой оберег года
+ * можно купить один, но он не «закрывает» минимум маленьких фигурок: если
+ * покупатель добавил 1–6 маленьких, партию всё равно нужно добрать до семи.
+ */
+export function newYearMinimumOrderMissing(
+  items: readonly NewYearMinimumOrderItem[],
+): number {
+  let batchFigurines = 0;
+  let hasStandaloneObereg = false;
+  for (const item of items) {
+    if (item.quantity <= 0) continue;
+    if (isYearObereg2027Slug(item.productSlug)) {
+      hasStandaloneObereg = true;
+      continue;
+    }
+    batchFigurines +=
+      item.quantity *
+      (item.newYearFigurines ?? newYearFigurinesPerItem(item.productSlug));
+  }
+  if (batchFigurines === 0 && hasStandaloneObereg) return 0;
+  return Math.max(0, MIN_NEW_YEAR_ORNAMENT_QUANTITY - batchFigurines);
 }
 
 /** Фото товара из базы; локальный эскиз — только если фото ещё не загружено. */
@@ -635,6 +682,7 @@ export function newYearProductImage(
 ): string {
   const image = product.images[0];
   if (image && !image.endsWith("/placeholder.jpg")) return image;
+  if (isYearObereg2027Slug(product.slug)) return YEAR_OBEREG_2027_IMAGE;
   const ornamentId = ornamentIdForSlug(product.slug);
   if (ornamentId) return ornamentImage(ornamentId);
   return SET_FALLBACK_IMAGES.get(product.slug) ?? "/placeholder.jpg";
@@ -647,7 +695,10 @@ export function newYearSubcategoryFor(
 ): NewYearSubcategory | undefined {
   if (isNewYearSubcategory(product.subcategory)) return product.subcategory;
   if (product.subcategory !== "planters") return undefined;
-  if (ornaments.some((item) => ornamentSlug(item.id) === product.slug)) {
+  if (
+    isYearObereg2027Slug(product.slug) ||
+    ornaments.some((item) => ornamentSlug(item.id) === product.slug)
+  ) {
     return "ornaments";
   }
   if (ornamentSets.some((set) => set.slug === product.slug)) {
