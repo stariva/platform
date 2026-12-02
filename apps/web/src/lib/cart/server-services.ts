@@ -22,7 +22,11 @@ import { hasPurchasedElkaWorkshop } from "@/lib/commerce/elka-kit-offer";
 import { elkaKitPrice } from "@/lib/commerce/elka-kit-price";
 import { MAX_MADE_TO_ORDER_QUANTITY } from "@/lib/commerce/made-to-order-options";
 import { isKit } from "@/lib/in-stock";
-import { newYearSubcategoryFor } from "@/lib/new-year";
+import {
+  isYearObereg2027Slug,
+  MAX_YEAR_OBEREG_2027_QUANTITY,
+  newYearSubcategoryFor,
+} from "@/lib/new-year";
 import { collectVisitor } from "@/lib/visitor";
 
 /** Origin браузера должен совпадать с публичным хостом, как в legacy route handlers. */
@@ -100,7 +104,9 @@ export async function validateCart(
           name: product.name,
           image: product.images[0] ?? "",
           price,
-          maxQuantity: MAX_MADE_TO_ORDER_QUANTITY,
+          maxQuantity: isYearObereg2027Slug(productSlug)
+            ? MAX_YEAR_OBEREG_2027_QUANTITY
+            : MAX_MADE_TO_ORDER_QUANTITY,
           ...(newYearSubcategory ? { newYearSubcategory } : {}),
           ...(product.leadTimeDays
             ? { leadTimeDays: product.leadTimeDays }

@@ -7,6 +7,7 @@ import type { Product } from "@/lib/catalog/types";
 import { isCatalogProductBuyable } from "@/lib/commerce/catalog";
 import {
   isNewYearProductPurchasable,
+  isYearObereg2027Slug,
   NEW_YEAR_PATH,
   type NewYearProductGroups,
   type NewYearSharedOrnamentSpecs,
@@ -117,8 +118,14 @@ export function CollectionSection({
   groups: NewYearProductGroups;
   unavailable: boolean;
 }) {
-  const sharedSpecs = sharedNewYearOrnamentSpecs(groups.ornaments);
-  const ornamentFulfillments = groups.ornaments
+  const yearObereg = groups.ornaments.find((product) =>
+    isYearObereg2027Slug(product.slug),
+  );
+  const smallOrnaments = groups.ornaments.filter(
+    (product) => !isYearObereg2027Slug(product.slug),
+  );
+  const sharedSpecs = sharedNewYearOrnamentSpecs(smallOrnaments);
+  const ornamentFulfillments = smallOrnaments
     .filter(
       (product) =>
         isCatalogProductBuyable(product) ||
@@ -167,6 +174,59 @@ export function CollectionSection({
         boxes={groups.boxes.map(toNewYearConfiguratorProduct)}
         catalogUnavailable={unavailable}
       />
+      {yearObereg && (
+        <section
+          id="obereg-2027"
+          className="ny-section"
+          aria-labelledby="obereg-2027-title"
+        >
+          <div className="grid overflow-hidden rounded-[2rem] border border-(--ny-accent)/20 bg-(--ny-deep) text-white lg:grid-cols-[1.05fr_0.95fr]">
+            <div className="p-7 sm:p-10 lg:p-12">
+              <p className="ny-eyebrow text-white/65">Главный сувенир года</p>
+              <h2
+                id="obereg-2027-title"
+                className="mt-3 font-serif text-4xl leading-tight sm:text-5xl"
+              >
+                Большой оберег «2027» с Красной Козой
+              </h2>
+              <p className="mt-5 max-w-xl leading-relaxed text-white/78">
+                Широкая подвеска с козочкой внутри нуля — не часть маленького
+                набора, а самостоятельный знак года для ёлки, двери или подарка.
+                В комплекте шнурок и карточка со смыслом. Её можно купить
+                отдельно, а вместе с новогодним набором — на 25% дешевле, а 6
+                декабря, в день Козы, — вдвое: скидка появится в корзине
+                автоматически.
+              </p>
+              <div className="mt-7 flex flex-wrap items-center gap-4">
+                {isNewYearProductPurchasable(yearObereg) && (
+                  <p className="font-serif text-3xl tabular-nums">
+                    {formatPrice(yearObereg.price, yearObereg.currency)}
+                  </p>
+                )}
+                <Link
+                  href={productHref(yearObereg)}
+                  className="inline-flex min-h-12 items-center justify-center rounded-full bg-white px-6 text-sm font-medium text-(--ny-deep) transition-colors hover:bg-(--ny-paper)"
+                >
+                  Посмотреть и купить
+                </Link>
+              </div>
+              <p className="mt-4 text-sm text-white/62">
+                В заказе не больше трёх штук; первая идёт в подарок к большому
+                набору от 14 фигурок.
+              </p>
+            </div>
+            <div className="relative min-h-72 bg-white/8 lg:min-h-full">
+              <Image
+                src={newYearProductImage(yearObereg)}
+                alt="Большая новогодняя подвеска «2027» с Красной Козой"
+                fill
+                sizes="(max-width: 1024px) 100vw, 45vw"
+                className="object-contain p-8"
+              />
+            </div>
+          </div>
+        </section>
+      )}
       <section
         id="packaging"
         className="ny-section"
@@ -225,7 +285,7 @@ export function CollectionSection({
             <h2 id="ornaments-title" className="ny-heading">
               Фигурки по отдельности
             </h2>
-            {groups.ornaments.length > 0 && (
+            {smallOrnaments.length > 0 && (
               <p className="mt-5 max-w-2xl text-taupe">
                 Рассмотрите каждый сюжет в деталях. Отметьте любые 7 или больше
                 фигурок в «Свой набор» — можно собрать как разные образы, так и
@@ -233,7 +293,7 @@ export function CollectionSection({
               </p>
             )}
           </div>
-          {groups.ornaments.length > 0 && hasSharedOverview && (
+          {smallOrnaments.length > 0 && hasSharedOverview && (
             <dl className="flex flex-col gap-1.5 rounded-2xl border border-espresso/10 bg-(--ny-paper) px-5 py-4 text-sm text-taupe lg:shrink-0">
               {sharedSpecs.dimensions && (
                 <div>
@@ -256,9 +316,9 @@ export function CollectionSection({
             </dl>
           )}
         </div>
-        {groups.ornaments.length > 0 ? (
+        {smallOrnaments.length > 0 ? (
           <div className="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-            {groups.ornaments.map((product, index) => {
+            {smallOrnaments.map((product, index) => {
               const displayName = newYearDisplayName(product);
               const meaning = ornamentMeaningForSlug(product.slug);
               return (
