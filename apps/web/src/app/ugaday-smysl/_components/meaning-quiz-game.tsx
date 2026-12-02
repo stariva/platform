@@ -7,7 +7,7 @@ import {
   SparklesIcon,
 } from "lucide-react";
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TrackedLink } from "@/components/stariva/tracked-link";
 import { Button } from "@/components/ui/button";
 import { reachGoal } from "@/lib/analytics";
@@ -156,6 +156,11 @@ function QuestionCard({
   const answered = selectedId !== null;
   const correctAnswered = selectedId === question.targetId;
   const completed = index + (answered ? 1 : 0);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    headingRef.current?.focus({ preventScroll: true });
+  }, []);
 
   return (
     <div className="mx-auto w-full max-w-3xl rounded-3xl border border-espresso/8 bg-white/90 p-5 shadow-[0_24px_60px_-32px_rgba(127,45,38,0.35)] backdrop-blur sm:p-7">
@@ -191,7 +196,11 @@ function QuestionCard({
               priority={index === 0}
             />
           </div>
-          <h2 className="font-serif text-[22px] leading-tight text-espresso sm:col-start-2 sm:text-3xl">
+          <h2
+            ref={headingRef}
+            tabIndex={-1}
+            className="font-serif text-[22px] leading-tight text-espresso outline-none sm:col-start-2 sm:text-3xl"
+          >
             Что символизирует {lowerFirst(target.name)}?
           </h2>
           <div className="col-span-2 mt-1 grid gap-2.5 sm:col-span-1 sm:col-start-2 sm:mt-0">
@@ -218,7 +227,11 @@ function QuestionCard({
         </div>
       ) : (
         <div className="mt-7">
-          <h2 className="mx-auto max-w-2xl text-center font-serif text-2xl leading-tight text-espresso sm:text-3xl">
+          <h2
+            ref={headingRef}
+            tabIndex={-1}
+            className="mx-auto max-w-2xl text-center font-serif text-2xl leading-tight text-espresso outline-none sm:text-3xl"
+          >
             Какой образ — {lowerFirst(withoutFinalPunctuation(target.meaning))}?
           </h2>
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -293,6 +306,11 @@ function ResultCard({
   onRestart: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    headingRef.current?.focus({ preventScroll: true });
+  }, []);
   const score = correctIds.length;
   const sevenIds = correctIds.slice(0, 7);
   const emptySlots = Math.max(0, 7 - sevenIds.length);
@@ -300,7 +318,7 @@ function ResultCard({
   const configuratorHref =
     sevenIds.length > 0
       ? `${NEW_YEAR_PATH}?ornaments=${sevenIds.map((id) => ornamentSlug(id)).join(",")}#configurator`
-      : `${NEW_YEAR_PATH}#configurator`;
+      : `${NEW_YEAR_PATH}#ornaments`;
 
   const share = async () => {
     const url = `${window.location.origin}${MEANING_QUIZ_PATH}`;
@@ -335,7 +353,11 @@ function ResultCard({
           </span>
         </span>
       </div>
-      <h2 className="mt-3 font-serif text-3xl text-espresso sm:text-4xl">
+      <h2
+        ref={headingRef}
+        tabIndex={-1}
+        className="mt-3 font-serif text-3xl text-espresso outline-none sm:text-4xl"
+      >
         Ты разгадал {score} из {MEANING_QUIZ_SIZE}
       </h2>
       <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-taupe">
@@ -515,6 +537,7 @@ export function MeaningQuizGame() {
       {phase === "start" && <StartCard onStart={start} />}
       {phase === "question" && question && (
         <QuestionCard
+          key={index}
           question={question}
           index={index}
           total={questions.length}
