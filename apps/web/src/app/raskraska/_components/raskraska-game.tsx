@@ -1,0 +1,386 @@
+"use client";
+
+import {
+  CheckIcon,
+  DownloadIcon,
+  PaintbrushIcon,
+  RotateCcwIcon,
+  SparklesIcon,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { reachGoal } from "@/lib/analytics";
+import {
+  BRAND_MILK,
+  BRAND_RED,
+  RASKRASKA_PAPER,
+  type RaskraskaFigure,
+  raskraskaFigures,
+  raskraskaOrnament,
+  raskraskaPalette,
+} from "@/lib/raskraska";
+import { cn } from "@/lib/utils";
+
+/**
+ * Онлайн-раскраска: заливка зон производственного контура. Вся работа —
+ * с живым DOM инлайнового SVG: заливки зон — это fill атрибуты путей,
+ * пресет «фирменный узор» возвращает исходные цвета, сохранённые
+ * при подготовке, PNG собирается растеризацией сериализованного SVG.
+ */
+
+interface PreparedFigure {
+  /** Живой узел пустой раскраски — вставляется на сцену целиком. */
+  node: SVGSVGElement;
+  /** Исходные заливки путей в порядке документа — для фирменного узора. */
+  originalFills: string[];
+  /** Ширина и высота viewBox — для пропорций экспорта. */
+  vbWidth: number;
+  vbHeight: number;
+}
+
+const SHAPE_SELECTOR = "path";
+
+function inheritedFill(el: Element): string | null {
+  let node: Element | null = el;
+  while (node && node.tagName !== "svg") {
+    const fill = node.getAttribute("fill");
+    if (fill) return fill;
+    node = node.parentElement;
+  }
+  return null;
+}
+
+/** Готовит контур к раскрашиванию: снимает фирменные заливки в бумагу,
+ * запоминает их для пресета и добавляет тонкие контурные линии. */
+export function prepareFigure(svgText: string): PreparedFigure {
+  const doc = new DOMParser().parseFromString(svgText, "image/svg+xml");
+  const svg = doc.querySelector("svg");
+  if (!svg) throw new Error("в файле нет svg");
+
+  const vb = (svg.getAttribute("viewBox") ?? "")
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number);
+  const vbWidth = vb.length === 4 ? (vb[2] ?? 100) : 100;
+  const vbHeight = vb.length === 4 ? (vb[3] ?? 100) : 100;
+
+  const shapes = [...doc.querySelectorAll(SHAPE_SELECTOR)];
+  const originalFills = shapes.map(
+    (shape) => inheritedFill(shape) ?? BRAND_RED,
+  );
+
+  // Заливка спускается с групп на сами пути: дальше каждая зона красится
+  // независимо, и групповые fill не мешают
+  for (const shape of shapes) shape.setAttribute("fill", RASKRASKA_PAPER);
+  for (const group of doc.querySelectorAll("g")) group.removeAttribute("fill");
+  svg.removeAttribute("fill");
+
+  // Контурные линии наследуются от корня; толщина — как в PDF-паке
+  const strokeWidth = Math.max(vbWidth, vbHeight) / 400;
+  svg.setAttribute("stroke", "rgba(68, 54, 40, 0.45)");
+  svg.setAttribute("stroke-width", strokeWidth.toFixed(3));
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("width", "100%");
+  svg.removeAttribute("height");
+
+  return {
+    node: svg as unknown as SVGSVGElement,
+    originalFills,
+    vbWidth,
+    vbHeight,
+  };
+}
+
+function usePreparedFigure(figure: RaskraskaFigure) {
+  const [prepared, setPrepared] = useState<PreparedFigure | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setPrepared(null);
+    setFailed(false);
+    fetch(figure.svg)
+      .then((res) => {
+        if (!res.ok) throw new Error(`svg ${res.status}`);
+        return res.text();
+      })
+      .then((text) => {
+        if (!cancelled) setPrepared(prepareFigure(text));
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [figure]);
+
+  return { prepared, failed };
+}
+
+export function RaskraskaGame() {
+  const [figureId, setFigureId] = useState<string>(raskraskaFigures[0].id);
+  const figure = useMemo(
+    () =>
+      raskraskaFigures.find((item) => item.id === figureId) ??
+      raskraskaFigures[0],
+    [figureId],
+  );
+  const { prepared, failed } = usePreparedFigure(figure);
+  const [color, setColor] = useState<string>(BRAND_RED);
+  const [paintedCount, setPaintedCount] = useState(0);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const paintedOnceRef = useRef(false);
+
+  const shapes = useCallback(
+    () => [...(stageRef.current?.querySelectorAll(SHAPE_SELECTOR) ?? [])],
+    [],
+  );
+
+  // Выбранный цвет читаем в постоянном слушателе через ref — иначе его
+  // пришлось бы перевешивать при каждой смене цвета
+  const colorRef = useRef(color);
+  useEffect(() => {
+    colorRef.current = color;
+  }, [color]);
+  const figureIdRef = useRef(figure.id);
+  useEffect(() => {
+    figureIdRef.current = figure.id;
+  }, [figure.id]);
+
+  // Вставка подготовленного контура на сцену. Узел живой: закрашенные
+  // зоны — его атрибуты, поэтому повторный прогон эффекта работу не стирает
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    if (prepared) {
+      if (prepared.node.parentElement !== stage) {
+        stage.replaceChildren(prepared.node);
+      }
+    } else {
+      stage.replaceChildren();
+    }
+  }, [prepared]);
+
+  // Закрашивание — делегированным слушателем на сцене, без JSX-обработчиков:
+  // пути появляются вставкой узла, а не рендером React
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const paint = (event: MouseEvent) => {
+      const target = (event.target as Element | null)?.closest?.(
+        SHAPE_SELECTOR,
+      );
+      if (!(target instanceof Element) || !stage.contains(target)) return;
+      target.setAttribute("fill", colorRef.current);
+      setPaintedCount((count) => count + 1);
+      if (!paintedOnceRef.current) {
+        paintedOnceRef.current = true;
+        reachGoal("raskraska_paint", { figure: figureIdRef.current });
+      }
+    };
+    stage.addEventListener("click", paint);
+    return () => stage.removeEventListener("click", paint);
+  }, []);
+
+  const applyPreset = useCallback(() => {
+    if (!prepared) return;
+    shapes().forEach((shape, index) => {
+      shape.setAttribute(
+        "fill",
+        prepared.originalFills[index] ?? RASKRASKA_PAPER,
+      );
+    });
+    reachGoal("raskraska_preset", { figure: figure.id });
+  }, [prepared, shapes, figure.id]);
+
+  const reset = useCallback(() => {
+    for (const shape of shapes()) shape.setAttribute("fill", RASKRASKA_PAPER);
+    reachGoal("raskraska_reset", { figure: figure.id });
+  }, [shapes, figure.id]);
+
+  const downloadPng = useCallback(() => {
+    const svgEl = stageRef.current?.querySelector("svg");
+    if (!svgEl || !prepared) return;
+    const clone = svgEl.cloneNode(true) as Element;
+    const width = 1600;
+    const height = Math.round((width * prepared.vbHeight) / prepared.vbWidth);
+    clone.setAttribute("width", String(width));
+    clone.setAttribute("height", String(height));
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    const markup = new XMLSerializer().serializeToString(clone);
+    const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
+    const image = new window.Image();
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.fillStyle = RASKRASKA_PAPER;
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(image, 0, 0, width, height);
+      const link = document.createElement("a");
+      link.download = `raskraska-${figure.id}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+      reachGoal("raskraska_download", { figure: figure.id });
+    };
+    image.src = url;
+  }, [prepared, figure.id]);
+
+  const ornament = raskraskaOrnament(figure.id);
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-[260px_1fr]">
+      {/* Выбор фигурки */}
+      <div className="order-2 lg:order-1">
+        <p className="ny-eyebrow">18 фигурок</p>
+        <div className="mt-4 grid max-h-[520px] grid-cols-4 gap-2 overflow-y-auto pr-1 sm:grid-cols-6 lg:grid-cols-3">
+          {raskraskaFigures.map((item) => {
+            const meta = raskraskaOrnament(item.id);
+            const active = item.id === figure.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setFigureId(item.id);
+                  setPaintedCount(0);
+                }}
+                aria-pressed={active}
+                title={meta.name}
+                className={cn(
+                  "relative aspect-square overflow-hidden rounded-xl border bg-white p-1.5 transition-all",
+                  active
+                    ? "border-(--ny-accent) ring-2 ring-(--ny-accent)/30"
+                    : "border-espresso/10 hover:border-(--ny-accent)/40",
+                )}
+              >
+                {/* biome-ignore lint/performance/noImgElement: векторный контур из public, оптимизация next/image не нужна */}
+                <img
+                  src={item.svg}
+                  alt={meta.name}
+                  className="h-full w-full object-contain"
+                  loading="lazy"
+                />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Сцена раскраски */}
+      <div className="order-1 lg:order-2">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-2xl text-espresso sm:text-3xl">
+              {ornament.name}
+            </h2>
+            <p className="mt-1 text-sm text-taupe">{ornament.meaning}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={applyPreset}
+              disabled={!prepared}
+              className="rounded-full bg-(--ny-accent) text-white hover:bg-(--ny-deep)"
+            >
+              <SparklesIcon className="size-4" />
+              Фирменный узор
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={reset}
+              disabled={!prepared}
+              className="rounded-full border-espresso/15"
+            >
+              <RotateCcwIcon className="size-4" />
+              Заново
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={downloadPng}
+              disabled={!prepared}
+              className="rounded-full border-espresso/15"
+            >
+              <DownloadIcon className="size-4" />
+              Скачать PNG
+            </Button>
+          </div>
+        </div>
+
+        {/* Палитра */}
+        <fieldset className="mt-4 flex flex-wrap items-center gap-2">
+          <legend className="sr-only">Палитра</legend>
+          <PaintbrushIcon className="size-4 text-taupe" aria-hidden />
+          {raskraskaPalette.map((item) => {
+            const active = color === item.color;
+            return (
+              <button
+                key={item.color}
+                type="button"
+                title={item.name}
+                aria-label={item.name}
+                aria-pressed={active}
+                onClick={() => setColor(item.color)}
+                className={cn(
+                  "relative size-8 rounded-full border transition-transform",
+                  active
+                    ? "scale-110 border-espresso ring-2 ring-espresso/25"
+                    : "border-espresso/15 hover:scale-105",
+                )}
+                style={{ backgroundColor: item.color }}
+              >
+                {active && (
+                  <CheckIcon
+                    className={cn(
+                      "absolute inset-0 m-auto size-4",
+                      item.color === RASKRASKA_PAPER ||
+                        item.color === BRAND_MILK
+                        ? "text-espresso"
+                        : "text-white",
+                    )}
+                  />
+                )}
+              </button>
+            );
+          })}
+        </fieldset>
+
+        {/* Холст */}
+        <div className="mt-4 overflow-hidden rounded-3xl border border-espresso/8 bg-white shadow-[0_18px_50px_-30px_rgba(22,21,19,0.35)]">
+          {failed && (
+            <p className="p-10 text-center text-sm text-taupe">
+              Не загрузился контур — проверьте соединение и обновите страницу.
+            </p>
+          )}
+          {!failed && !prepared && (
+            <div className="aspect-[4/5] animate-pulse p-10 sm:aspect-square">
+              <div className="h-full w-full rounded-2xl bg-(--ny-paper)" />
+            </div>
+          )}
+          <div
+            ref={stageRef}
+            className={cn(
+              "cursor-crosshair p-4 sm:p-8 [&_svg]:mx-auto [&_svg]:max-h-[68vh] [&_svg]:w-auto [&_svg]:max-w-full",
+              !prepared && "hidden",
+            )}
+          />
+        </div>
+        <p className="mt-3 text-center text-[13px] text-taupe">
+          Выберите цвет и кликайте по зонам фигурки. «Фирменный узор» красит
+          так, как в мастерской, —{" "}
+          {figure.series === "skazka" ? "красный с молочным" : "синий с белым"}.
+          {paintedCount > 0 && " Хорошо получается!"}
+        </p>
+      </div>
+    </div>
+  );
+}
