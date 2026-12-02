@@ -10,7 +10,19 @@ import {
 } from "@/lib/auth/sign-in-shared";
 import { useFormToken } from "@/lib/auth/use-form-token";
 import { MiniAppShell } from "./miniapp-ui";
-import { telegramHaptic } from "./telegram";
+import {
+  embeddedFrameHeaders,
+  isEmbeddedFrame,
+  openExternal,
+  telegramHaptic,
+} from "./telegram";
+
+/** Тот же экран на сайте: туда ведём, если фрейм не сохранил вход. */
+function sitePath(callbackPath: string) {
+  return callbackPath === "/miniapp"
+    ? "/account/workshops"
+    : callbackPath.replace(/^\/miniapp\//, "/account/");
+}
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const inputClass =
@@ -29,6 +41,8 @@ export function MiniAppLogin({ callbackPath }: { callbackPath: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [resendIn, setResendIn] = useState(0);
+  // Браузер не сохранил cookie во фрейме (блокирует сторонние cookie)
+  const [cookieBlocked, setCookieBlocked] = useState(false);
   const ids = useId();
   const address = email.trim().toLowerCase();
 
@@ -85,7 +99,19 @@ export function MiniAppLogin({ callbackPath }: { callbackPath: string }) {
     const { error: authError } = await signIn.emailOtp({
       email: address,
       otp: value,
+      fetchOptions: { headers: embeddedFrameHeaders() },
     });
+    if (!authError && isEmbeddedFrame()) {
+      const { data } = await authClient.getSession({
+        fetchOptions: { headers: embeddedFrameHeaders() },
+      });
+      if (!data) {
+        setBusy(false);
+        setCookieBlocked(true);
+        telegramHaptic("error");
+        return;
+      }
+    }
     setBusy(false);
     if (!authError) {
       telegramHaptic("success");
@@ -122,7 +148,27 @@ export function MiniAppLogin({ callbackPath }: { callbackPath: string }) {
           Пароль не нужен: пришлём короткий код.
         </p>
         <div className="mt-7 rounded-[1.8rem] bg-white p-5 shadow-sm ring-1 ring-espresso/8">
-          {step === "email" ? (
+          {cookieBlocked ? (
+            <div className="space-y-4">
+              <p className="text-sm leading-relaxed text-taupe">
+                Код верный, но этот браузер не даёт сохранить вход во встроенном
+                окне Telegram. Откройте мастер-класс в приложении Telegram на
+                телефоне или прямо на сайте.
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  openExternal(
+                    new URL(sitePath(callbackPath), window.location.origin)
+                      .href,
+                  )
+                }
+                className="min-h-14 w-full rounded-2xl bg-terracotta text-base font-semibold text-parchment"
+              >
+                Открыть на сайте
+              </button>
+            </div>
+          ) : step === "email" ? (
             <form onSubmit={submitEmail} noValidate className="space-y-4">
               <div>
                 <label

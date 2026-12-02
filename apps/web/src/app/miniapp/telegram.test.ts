@@ -109,3 +109,29 @@ test("initializeTelegramMiniApp сообщает экрану, что bridge г�
   expect(readyEvents).toBe(1);
   expect(darkToggles).toEqual([true]);
 });
+
+test("цвет шапки задаётся только с Telegram 6.9: раньше hex бросает", () => {
+  installWindow();
+  Object.defineProperty(globalThis, "document", {
+    value: { documentElement: { classList: { toggle: () => {} } } },
+    configurable: true,
+  });
+  const calls: string[] = [];
+  window.Telegram = {
+    WebApp: {
+      initData: "",
+      isVersionAtLeast: (version) => version === "6.1",
+      setHeaderColor: () => calls.push("header"),
+      setBackgroundColor: () => calls.push("background"),
+    },
+  };
+  let readyEvents = 0;
+  window.addEventListener("stariva:telegram-ready", () => {
+    readyEvents += 1;
+  });
+
+  initializeTelegramMiniApp();
+
+  expect(calls).toEqual(["background"]);
+  expect(readyEvents).toBe(1);
+});

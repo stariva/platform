@@ -508,6 +508,8 @@ function LessonController({
   // ── Тап по главе снаружи плеера ─────────────────────────────────
   useEffect(() => {
     if (!seekRequest || !ready) return;
+    // Зритель вернулся к главе — автопереход к следующему уроку отменяем
+    setCountdown(null);
     store
       .seek(seekRequest.time)
       .then(() => store.play().catch(() => {}))
@@ -521,8 +523,12 @@ function LessonController({
     durationRef.current = duration;
     // Видео идёт дальше места, с которого продолжили, — источник рабочий
     if (currentTime > resumeRef.current.position + 10) retriesRef.current = 0;
-    // Троттлинг сохранения: не чаще раза в 10 секунд
-    if (Math.abs(currentTime - lastSavedRef.current) >= 10) {
+    // Троттлинг сохранения: не чаще раза в 10 секунд. Пройденный урок не
+    // пишем: сервер по позиции снял бы с него отметку «пройден»
+    if (
+      !completedRef.current &&
+      Math.abs(currentTime - lastSavedRef.current) >= 10
+    ) {
       lastSavedRef.current = currentTime;
       saveProgress(currentTime, duration);
     }

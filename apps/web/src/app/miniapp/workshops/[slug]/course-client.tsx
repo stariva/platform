@@ -32,7 +32,8 @@ type State =
   | {
       status: "ready";
       course: MobileCourse;
-      details: LessonDetails;
+      /** null — курс куплен, но уроки ещё не опубликованы (предзаказ). */
+      details: LessonDetails | null;
       resumeLessonId: string | null;
     };
 
@@ -59,7 +60,13 @@ export function MiniAppCourse({ slug }: { slug: string }) {
           courses.resume?.slug === slug ? courses.resume.lessonId : null;
         const firstLessonId = resumeLessonId ?? course.firstLessonId;
         if (!firstLessonId) {
-          if (active) setState({ status: "empty" });
+          if (active)
+            setState({
+              status: "ready",
+              course,
+              details: null,
+              resumeLessonId: null,
+            });
           return;
         }
         const details = await webApi.account.lessonDetails({
@@ -129,10 +136,10 @@ export function MiniAppCourse({ slug }: { slug: string }) {
   }
 
   const { course, details, resumeLessonId } = state;
-  const fallbackLessonId =
-    course.firstLessonId ?? details.lessons[0]?.id ?? null;
+  const lessons = details?.lessons ?? [];
+  const fallbackLessonId = course.firstLessonId ?? lessons[0]?.id ?? null;
   const incompleteLessonId =
-    details.lessons.find((lesson) => !lesson.completed)?.id ?? null;
+    lessons.find((lesson) => !lesson.completed)?.id ?? null;
   const continueLessonId =
     resumeLessonId ?? incompleteLessonId ?? fallbackLessonId;
   const actionLabel = resumeLessonId
@@ -175,13 +182,17 @@ export function MiniAppCourse({ slug }: { slug: string }) {
         <h1 className="mt-3 font-serif text-[2.7rem] leading-[.95]">
           {course.title}
         </h1>
-        <p className="mt-4 text-sm text-taupe">
-          Прогресс: {course.completedLessons} из {course.lessonCount} уроков ·{" "}
-          {percent}%
-        </p>
-        <div className="mt-3">
-          <ProgressLine value={percent} />
-        </div>
+        {course.lessonCount > 0 ? (
+          <>
+            <p className="mt-4 text-sm text-taupe">
+              Прогресс: {course.completedLessons} из {course.lessonCount} уроков
+              · {percent}%
+            </p>
+            <div className="mt-3">
+              <ProgressLine value={percent} />
+            </div>
+          </>
+        ) : null}
         {continueLessonId ? (
           <Link
             href={`/miniapp/workshops/${slug}/${continueLessonId}`}
@@ -198,7 +209,12 @@ export function MiniAppCourse({ slug }: { slug: string }) {
             Уроки курса
           </h2>
           <div className="mt-4 space-y-2">
-            {details.lessons.map((lesson, index) => {
+            {lessons.length === 0 ? (
+              <p className="rounded-2xl bg-white px-4 py-4 text-sm leading-relaxed text-taupe ring-1 ring-espresso/8">
+                Курс оплачен. Уроки появятся здесь, как только начнётся курс.
+              </p>
+            ) : null}
+            {lessons.map((lesson, index) => {
               const active = lesson.id === continueLessonId;
               return (
                 <Link

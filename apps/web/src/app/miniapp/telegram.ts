@@ -1,5 +1,7 @@
 "use client";
 
+import { EMBEDDED_FRAME_HEADER } from "@/lib/auth/embedded-frame";
+
 /** Минимальная типизация официального Telegram WebApp API, которое использует миниапп. */
 export interface TelegramWebApp {
   initData: string;
@@ -52,8 +54,11 @@ export function initializeTelegramMiniApp() {
   app.expand?.();
   if (app.isVersionAtLeast?.("7.7")) app.disableVerticalSwipes?.();
   const dark = app.colorScheme === "dark";
-  if (app.isVersionAtLeast?.("6.1")) {
+  // До 6.9 setHeaderColor принимает только ключ цвета темы, а на hex бросает
+  if (app.isVersionAtLeast?.("6.9")) {
     app.setHeaderColor?.(dark ? "#211d19" : "#faf7f2");
+  }
+  if (app.isVersionAtLeast?.("6.1")) {
     app.setBackgroundColor?.(dark ? "#211d19" : "#faf7f2");
   }
   document.documentElement.classList.toggle("telegram-dark", dark);
@@ -103,4 +108,19 @@ export function bindTelegramBack(callback: () => void): () => void {
     window.removeEventListener(TELEGRAM_READY_EVENT, bind);
     if (bound) unbind();
   };
+}
+
+/** Страница открыта во фрейме (Telegram Web), а не верхним окном. */
+export function isEmbeddedFrame(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+/** Заголовки запроса к /api/auth: во фрейме сервер выдаст разделённую cookie. */
+export function embeddedFrameHeaders(): Record<string, string> {
+  return isEmbeddedFrame() ? { [EMBEDDED_FRAME_HEADER]: "1" } : {};
 }
