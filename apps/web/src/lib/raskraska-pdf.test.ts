@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { PDFDocument } from "@cantoo/pdf-lib";
 import { raskraskaFigures } from "./raskraska";
 import { buildRaskraskaPdf, lineArtSvg } from "./raskraska-pdf";
 
@@ -52,17 +53,19 @@ test("lineArtSvg разбирает все производственные ко
   }
 });
 
-test("buildRaskraskaPdf собирает обложку и страницу на фигурку", async () => {
+test("buildRaskraskaPdf собирает обложку и страницу на каждую фигурку", async () => {
   const publicDir = path.join(import.meta.dirname, "..", "..", "public");
   const font = readFileSync(
     path.join(import.meta.dirname, "fonts", "CormorantGaramond-Medium.ttf"),
   );
-  const bell = readFileSync(
-    path.join(publicDir, "images/new-year/bell.svg"),
-    "utf8",
-  );
-  const pdf = await buildRaskraskaPdf([{ id: "bell", svgText: bell }], font);
+  const figures = raskraskaFigures.map((figure) => ({
+    id: figure.id,
+    svgText: readFileSync(path.join(publicDir, figure.svg), "utf8"),
+  }));
+  const pdf = await buildRaskraskaPdf(figures, font);
   assert.ok(pdf.length > 10_000, "pdf подозрительно мал");
   // %PDF-заголовок
   assert.equal(new TextDecoder().decode(pdf.slice(0, 5)), "%PDF-");
+  const parsed = await PDFDocument.load(pdf);
+  assert.equal(parsed.getPageCount(), raskraskaFigures.length + 1);
 });

@@ -701,3 +701,14 @@
   --input: rgba(250, 247, 242, 0.18);
   --ring: var(--near-black);
 }
+
+.raskraska-stage [data-raskraska-zone] {
+  cursor: pointer;
+}
+.raskraska-stage [data-raskraska-zone]:focus {
+  outline: none;
+}
+.raskraska-stage [data-raskraska-zone]:focus-visible {
+  stroke: rgba(22, 21, 19, 0.92);
+  filter: drop-shadow(0 0 3px rgba(22, 21, 19, 0.55));
+}

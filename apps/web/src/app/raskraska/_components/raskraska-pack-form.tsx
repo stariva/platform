@@ -126,7 +126,7 @@ export function RaskraskaPackForm() {
             control={form.control}
             name="email"
             render={({ field }) => (
-              <FormItem className="w-full flex-1">
+              <FormItem className="w-full flex-1" data-analytics-private>
                 <FormLabel className="sr-only">Ваш email</FormLabel>
                 <FormControl>
                   <Input

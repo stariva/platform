@@ -19,6 +19,7 @@ import {
   raskraskaOrnament,
   raskraskaPalette,
 } from "@/lib/raskraska";
+import { inheritedFill, splitDisconnectedZones } from "@/lib/raskraska-zones";
 import { cn } from "@/lib/utils";
 
 /**
@@ -39,17 +40,6 @@ interface PreparedFigure {
 }
 
 const SHAPE_SELECTOR = "path";
-
-function inheritedFill(el: Element): string | null {
-  let node: Element | null = el;
-  while (node && node.tagName !== "svg") {
-    const fill = node.getAttribute("fill");
-    if (fill) return fill;
-    node = node.parentElement;
-  }
-  return null;
-}
-
 /** Готовит контур к раскрашиванию: снимает фирменные заливки в бумагу,
  * запоминает их для пресета и добавляет тонкие контурные линии. */
 export function prepareFigure(svgText: string): PreparedFigure {
@@ -64,6 +54,10 @@ export function prepareFigure(svgText: string): PreparedFigure {
   const vbWidth = vb.length === 4 ? (vb[2] ?? 100) : 100;
   const vbHeight = vb.length === 4 ? (vb[3] ?? 100) : 100;
 
+  for (const shape of [...doc.querySelectorAll(SHAPE_SELECTOR)]) {
+    splitDisconnectedZones(shape);
+  }
+
   const shapes = [...doc.querySelectorAll(SHAPE_SELECTOR)];
   const originalFills = shapes.map(
     (shape) => inheritedFill(shape) ?? BRAND_RED,
@@ -71,7 +65,14 @@ export function prepareFigure(svgText: string): PreparedFigure {
 
   // Заливка спускается с групп на сами пути: дальше каждая зона красится
   // независимо, и групповые fill не мешают
-  for (const shape of shapes) shape.setAttribute("fill", RASKRASKA_PAPER);
+  shapes.forEach((shape, index) => {
+    shape.setAttribute("fill", RASKRASKA_PAPER);
+    shape.setAttribute("data-raskraska-zone", String(index + 1));
+    shape.setAttribute("role", "button");
+    shape.setAttribute("aria-label", `Закрасить зону ${index + 1}`);
+    shape.setAttribute("tabindex", "0");
+    shape.setAttribute("focusable", "true");
+  });
   for (const group of doc.querySelectorAll("g")) group.removeAttribute("fill");
   svg.removeAttribute("fill");
 
@@ -163,16 +164,21 @@ export function RaskraskaGame() {
     }
   }, [prepared]);
 
-  // Закрашивание — делегированным слушателем на сцене, без JSX-обработчиков:
-  // пути появляются вставкой узла, а не рендером React
+  // Закрашивание — делегированными слушателями на сцене, без JSX-обработчиков:
+  // пути появляются вставкой узла, а не рендером React. Мышь и клавиатура
+  // идут через одну операцию, чтобы не разойтись в поведении.
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    const paint = (event: MouseEvent) => {
+    const zoneFromEvent = (event: Event) => {
       const target = (event.target as Element | null)?.closest?.(
         SHAPE_SELECTOR,
       );
-      if (!(target instanceof Element) || !stage.contains(target)) return;
+      return target instanceof Element && stage.contains(target)
+        ? target
+        : null;
+    };
+    const paintZone = (target: Element) => {
       target.setAttribute("fill", colorRef.current);
       setPaintedCount((count) => count + 1);
       if (!paintedOnceRef.current) {
@@ -180,8 +186,24 @@ export function RaskraskaGame() {
         reachGoal("raskraska_paint", { figure: figureIdRef.current });
       }
     };
-    stage.addEventListener("click", paint);
-    return () => stage.removeEventListener("click", paint);
+    const paintByPointer = (event: MouseEvent) => {
+      const target = zoneFromEvent(event);
+      if (target) paintZone(target);
+    };
+    const paintByKeyboard = (event: KeyboardEvent) => {
+      const space = event.key === " " || event.code === "Space";
+      if (event.key !== "Enter" && !space) return;
+      const target = zoneFromEvent(event);
+      if (!target) return;
+      event.preventDefault();
+      paintZone(target);
+    };
+    stage.addEventListener("click", paintByPointer);
+    stage.addEventListener("keydown", paintByKeyboard);
+    return () => {
+      stage.removeEventListener("click", paintByPointer);
+      stage.removeEventListener("keydown", paintByKeyboard);
+    };
   }, []);
 
   const applyPreset = useCallback(() => {
@@ -369,14 +391,15 @@ export function RaskraskaGame() {
           <div
             ref={stageRef}
             className={cn(
-              "cursor-crosshair p-4 sm:p-8 [&_svg]:mx-auto [&_svg]:max-h-[68vh] [&_svg]:w-auto [&_svg]:max-w-full",
+              "raskraska-stage cursor-crosshair p-4 sm:p-8 [&_svg]:mx-auto [&_svg]:max-h-[68vh] [&_svg]:w-auto [&_svg]:max-w-full",
               !prepared && "hidden",
             )}
           />
         </div>
         <p className="mt-3 text-center text-[13px] text-taupe">
-          Выберите цвет и кликайте по зонам фигурки. «Фирменный узор» красит
-          так, как в мастерской, —{" "}
+          Выберите цвет и кликайте по зонам фигурки или переходите к ним
+          клавишей Tab и закрашивайте Enter либо пробелом. «Фирменный узор»
+          красит так, как в мастерской, —{" "}
           {figure.series === "skazka" ? "красный с молочным" : "синий с белым"}.
           {paintedCount > 0 && " Хорошо получается!"}
         </p>
