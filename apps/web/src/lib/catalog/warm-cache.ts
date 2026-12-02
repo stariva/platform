@@ -29,6 +29,7 @@ const WARM_PATHS = [
   "/gnomy",
   "/obereg-2027",
   "/komu-obereg",
+  "/ugaday-smysl",
 ];
 
 const STARTUP_GRACE_MS = 3_000;
