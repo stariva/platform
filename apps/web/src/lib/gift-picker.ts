@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { type Ornament, ornamentSets, ornaments } from "./new-year";
+import {
+  MIN_NEW_YEAR_ORNAMENT_QUANTITY,
+  type Ornament,
+  ornamentSets,
+  ornaments,
+} from "./new-year";
 
 /**
  * Подбор подарка «Кому какой оберег»: три вопроса — кому дарите, что
@@ -266,6 +271,13 @@ export interface GiftPickResult extends GiftAnswers {
   setSlug?: string;
   /** Персональная семёрка — альтернатива набору и запасной вариант. */
   sevenIds: Ornament["id"][];
+  /**
+   * Доступных фигурок хватает на минимальный заказ. Иначе подборка
+   * неполная: конфигуратор попросит дополнить её до семи.
+   */
+  sevenComplete: boolean;
+  /** Состав совпадает с исходной семёркой — её пояснение `blurb` верно. */
+  sevenExact: boolean;
 }
 
 /**
@@ -295,11 +307,16 @@ export function resolveGiftPick(
     (!options?.purchasableSetSlugs || options.purchasableSetSlugs.has(wanted))
       ? wanted
       : undefined;
+  const baseIds = giftSevenIds(answers.recipient, answers.wish);
   return {
     ...answers,
     kind: setSlug ? "set" : "seven",
     setSlug,
     sevenIds,
+    sevenComplete: sevenIds.length >= MIN_NEW_YEAR_ORNAMENT_QUANTITY,
+    sevenExact:
+      sevenIds.length === baseIds.length &&
+      sevenIds.every((id, index) => id === baseIds[index]),
   };
 }
 

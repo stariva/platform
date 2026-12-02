@@ -32,6 +32,7 @@ import {
   resolveGiftPick,
 } from "@/lib/gift-picker";
 import {
+  MIN_NEW_YEAR_ORNAMENT_QUANTITY,
   NEW_YEAR_PATH,
   type Ornament,
   ornamentImage,
@@ -274,7 +275,7 @@ export function GiftPicker({
     : undefined;
 
   const sevenTotal = useMemo(() => {
-    if (!result) return undefined;
+    if (!result?.sevenComplete) return undefined;
     let total = 0;
     let count = 0;
     for (const id of result.sevenIds) {
@@ -294,6 +295,24 @@ export function GiftPicker({
     const slugs = result.sevenIds.map((id) => ornamentSlug(id)).join(",");
     return `${NEW_YEAR_PATH}?ornaments=${slugs}#configurator`;
   }, [result]);
+
+  const sevenCount = result?.sevenIds.length ?? 0;
+  const missingCount = Math.max(0, MIN_NEW_YEAR_ORNAMENT_QUANTITY - sevenCount);
+  const sevenCountLabel = `${sevenCount} ${pluralFigurines(sevenCount)}`;
+  const missingCountLabel = `${missingCount} ${pluralFigurines(missingCount)}`;
+
+  // Пояснение относится к тому, что показано: у набора — его смысл,
+  // у семёрки — фиксированный текст, только если состав не менялся.
+  const resultBlurb = (() => {
+    if (!result) return undefined;
+    if (result.kind === "set" && setProduct && setComposition) {
+      return setComposition.meaning;
+    }
+    if (result.sevenExact) {
+      return giftSevenBlurb(result.recipient, result.wish);
+    }
+    return "Подобрали образы из тех, что сейчас можно заказать, — смысл каждой фигурки подписан на карточке.";
+  })();
 
   const stepLabels = useMemo(() => {
     const labels: string[] = [];
@@ -341,10 +360,12 @@ export function GiftPicker({
     } catch {
       // sessionStorage недоступен — результат останется в состоянии вкладки
     }
+    // Своя подборка живёт в sessionStorage: `?k=` в адресе — признак чужой
+    // ссылки, с ним обновление страницы показало бы её как чужую.
     const url = new URL(window.location.href);
-    url.searchParams.set("k", giftAnswersParam(next as GiftAnswers));
+    url.searchParams.delete("k");
     url.searchParams.delete("kto");
-    processedSharedParamRef.current = url.searchParams.get("k");
+    processedSharedParamRef.current = null;
     window.history.replaceState(null, "", url);
     scrollToResult();
   };
@@ -490,7 +511,7 @@ export function GiftPicker({
               {giftPickTitle(result)}
             </h2>
             <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-taupe">
-              {giftSevenBlurb(result.recipient, result.wish)}
+              {resultBlurb}
             </p>
           </div>
 
@@ -519,10 +540,7 @@ export function GiftPicker({
                     <h3 className="mt-2 font-serif text-2xl text-espresso">
                       «{setComposition.name}»
                     </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-taupe">
-                      {setComposition.meaning}
-                    </p>
-                    <p className="mt-3 text-[13px] leading-snug text-espresso/80">
+                    <p className="mt-2 text-[13px] leading-snug text-espresso/80">
                       Внутри — {setComposition.count}{" "}
                       {pluralFigurines(setComposition.count)}:{" "}
                       {setComposition.ids
@@ -561,8 +579,9 @@ export function GiftPicker({
               </div>
               <div className="mx-auto mt-6 max-w-xl rounded-2xl border border-espresso/8 bg-white/90 p-5 text-center">
                 <p className="text-sm leading-relaxed text-taupe">
-                  Хотите личный состав? Мы подобрали и семёрку по вашим ответам
-                  — её можно собрать по отдельным фигуркам
+                  {result.sevenComplete
+                    ? "Хотите личный состав? Мы подобрали и семёрку по вашим ответам — её можно собрать по отдельным фигуркам"
+                    : `Хотите личный состав? Из подборки по вашим ответам сейчас доступно ${sevenCountLabel} — в конфигураторе добавьте ещё ${missingCountLabel} на выбор до минимального заказа`}
                   {sevenTotal !== undefined && (
                     <>
                       {" "}
@@ -585,7 +604,9 @@ export function GiftPicker({
                     goalParams={{ ...result, alternative: true }}
                     beforeLeave
                   >
-                    Собрать эту семёрку
+                    {result.sevenComplete
+                      ? "Собрать эту семёрку"
+                      : "Дополнить до семи"}
                   </TrackedLink>
                 </Button>
               </div>
@@ -607,20 +628,30 @@ export function GiftPicker({
                 ))}
               </div>
               <div className="mx-auto mt-8 max-w-xl rounded-3xl border border-espresso/8 bg-white/90 p-6 text-center shadow-[0_24px_60px_-32px_rgba(127,45,38,0.35)] sm:p-8">
-                <p className="text-sm leading-relaxed text-taupe">
-                  Семь фигурок {sharedView ? "этой подборки" : "вашей подборки"}
-                  {sevenTotal !== undefined && (
-                    <>
-                      {" "}
-                      —{" "}
-                      <span className="font-medium text-espresso">
-                        {formatPrice(sevenTotal)}
-                      </span>
-                    </>
-                  )}
-                  . Они ровно входят в подарочный футляр-шкатулку, без пустых
-                  ячеек. Футляр добавляется по желанию на следующем шаге.
-                </p>
+                {result.sevenComplete ? (
+                  <p className="text-sm leading-relaxed text-taupe">
+                    Семь фигурок{" "}
+                    {sharedView ? "этой подборки" : "вашей подборки"}
+                    {sevenTotal !== undefined && (
+                      <>
+                        {" "}
+                        —{" "}
+                        <span className="font-medium text-espresso">
+                          {formatPrice(sevenTotal)}
+                        </span>
+                      </>
+                    )}
+                    . Они ровно входят в подарочный футляр-шкатулку, без пустых
+                    ячеек. Футляр добавляется по желанию на следующем шаге.
+                  </p>
+                ) : (
+                  <p className="text-sm leading-relaxed text-taupe">
+                    Сейчас к заказу доступно только {sevenCountLabel} из этой
+                    подборки, а минимальный заказ — семь. Дополните состав в
+                    конфигураторе ещё {missingCountLabel} на выбор или выберите
+                    готовый набор коллекции.
+                  </p>
+                )}
                 <Button
                   asChild
                   size="lg"
@@ -632,7 +663,9 @@ export function GiftPicker({
                     goalParams={{ ...result }}
                     beforeLeave
                   >
-                    Собрать этот набор
+                    {result.sevenComplete
+                      ? "Собрать этот набор"
+                      : "Дополнить до семи"}
                   </TrackedLink>
                 </Button>
                 <p className="mt-4 text-[13px] leading-snug text-taupe">

@@ -13,8 +13,6 @@ import {
   GIFT_PICKER_PATH,
   GIFT_RECIPIENTS,
   GIFT_WISHES,
-  giftPickTitle,
-  parseGiftAnswersParam,
 } from "@/lib/gift-picker";
 import {
   NEW_YEAR_PATH,
@@ -44,67 +42,49 @@ const GIFT_TITLE = "Кому какой оберег: подбор нового�
 const GIFT_DESCRIPTION =
   "Три вопроса — кому дарите, что пожелать и какой бюджет — и готовая рекомендация: набор оберегов «Русская сказка», «Зимний уют» или персональная семёрка фигурок со смыслом. Небьющиеся, изготовим за 2–4 дня.";
 
-type GiftSearchParams = Record<string, string | string[] | undefined>;
-
-function firstSearchParam(value: string | string[] | undefined) {
-  return Array.isArray(value) ? value[0] : value;
-}
-
 const giftOgImageUrl = `${SITE_URL}/api/og/komu-obereg`;
+const GIFT_OG_TITLE =
+  "Кому какой оберег — подбор подарка за три вопроса — Stariva";
 
-export async function generateMetadata({
-  searchParams,
-}: {
-  searchParams: Promise<GiftSearchParams>;
-}): Promise<Metadata> {
-  const params = await searchParams;
-  const shared = parseGiftAnswersParam(firstSearchParam(params.k) ?? null);
-  const title = shared ? giftPickTitle(shared) : GIFT_TITLE;
-  const description = shared
-    ? `Подборка оберега ${title.toLowerCase()}: соберите такой же подарок или ответьте на три вопроса сами.`
-    : GIFT_DESCRIPTION;
-  const ogTitle = shared
-    ? `${title} — оберег в подарок от Stariva`
-    : "Кому какой оберег — подбор подарка за три вопроса — Stariva";
-
-  return {
-    title,
-    description,
-    keywords: [
-      "что подарить на новый год",
-      "оберег в подарок",
-      "подарок маме на новый год",
-      "подарок коллеге на новый год",
-      "подарок семье на новый год",
-      "оберег на достаток",
-      "оберег для дома",
-      "небьющиеся ёлочные игрушки",
-      "набор оберегов",
-      "Stariva",
+// Метаданные статические: чтение searchParams здесь сделало бы страницу
+// динамической и выключило ISR. Чужая подборка по `?k=` разбирается на клиенте.
+export const metadata: Metadata = {
+  title: GIFT_TITLE,
+  description: GIFT_DESCRIPTION,
+  keywords: [
+    "что подарить на новый год",
+    "оберег в подарок",
+    "подарок маме на новый год",
+    "подарок коллеге на новый год",
+    "подарок семье на новый год",
+    "оберег на достаток",
+    "оберег для дома",
+    "небьющиеся ёлочные игрушки",
+    "набор оберегов",
+    "Stariva",
+  ],
+  alternates: { canonical: `${SITE_URL}${GIFT_PICKER_PATH}` },
+  openGraph: {
+    ...SITE_OPEN_GRAPH,
+    title: GIFT_OG_TITLE,
+    description: GIFT_DESCRIPTION,
+    url: `${SITE_URL}${GIFT_PICKER_PATH}`,
+    images: [
+      {
+        url: giftOgImageUrl,
+        width: 1200,
+        height: 630,
+        alt: "Подбор подарка-оберега за три вопроса",
+      },
     ],
-    alternates: { canonical: `${SITE_URL}${GIFT_PICKER_PATH}` },
-    openGraph: {
-      ...SITE_OPEN_GRAPH,
-      title: ogTitle,
-      description,
-      url: `${SITE_URL}${GIFT_PICKER_PATH}`,
-      images: [
-        {
-          url: giftOgImageUrl,
-          width: 1200,
-          height: 630,
-          alt: "Подбор подарка-оберега за три вопроса",
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: ogTitle,
-      description,
-      images: [giftOgImageUrl],
-    },
-  };
-}
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: GIFT_OG_TITLE,
+    description: GIFT_DESCRIPTION,
+    images: [giftOgImageUrl],
+  },
+};
 
 const GIFT_FAQ = [
   {

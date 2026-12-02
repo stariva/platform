@@ -92,6 +92,32 @@ test("missing recommended set degrades to the personal seven", () => {
   expect(result.sevenIds).toHaveLength(7);
 });
 
+test("pick flags whether the seven is complete and unchanged", () => {
+  const answers: GiftAnswers = {
+    recipient: "mame",
+    wish: "dostatok",
+    budget: "skromnyy",
+  };
+  const exact = resolveGiftPick(answers);
+  expect(exact.sevenComplete).toBe(true);
+  expect(exact.sevenExact).toBe(true);
+
+  const replaced = resolveGiftPick(answers, {
+    availableIds: new Set(
+      ornaments.map((item) => item.id).filter((id) => id !== "petukh"),
+    ),
+  });
+  expect(replaced.sevenComplete).toBe(true);
+  expect(replaced.sevenExact).toBe(false);
+
+  const partial = resolveGiftPick(answers, {
+    availableIds: new Set(["koza", "petukh", "belka"]),
+  });
+  expect(partial.sevenIds).toHaveLength(3);
+  expect(partial.sevenComplete).toBe(false);
+  expect(partial.sevenExact).toBe(false);
+});
+
 test("torzhestvennyy budget picks the neutral set for a colleague", () => {
   expect(recommendedSetSlug("kollege", "dom", "torzhestvennyy")).toBe(
     "novogodniy-nabor-zimniy-les",
