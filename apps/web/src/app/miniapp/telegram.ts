@@ -1,6 +1,6 @@
 "use client";
 
-import { EMBEDDED_FRAME_HEADER } from "@/lib/auth/embedded-frame";
+export { isEmbeddedFrame } from "@/lib/auth/embedded-frame";
 
 /** Минимальная типизация официального Telegram WebApp API, которое использует миниапп. */
 export interface TelegramWebApp {
@@ -108,19 +108,4 @@ export function bindTelegramBack(callback: () => void): () => void {
     window.removeEventListener(TELEGRAM_READY_EVENT, bind);
     if (bound) unbind();
   };
-}
-
-/** Страница открыта во фрейме (Telegram Web), а не верхним окном. */
-export function isEmbeddedFrame(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.self !== window.top;
-  } catch {
-    return true;
-  }
-}
-
-/** Заголовки запроса к /api/auth: во фрейме сервер выдаст разделённую cookie. */
-export function embeddedFrameHeaders(): Record<string, string> {
-  return isEmbeddedFrame() ? { [EMBEDDED_FRAME_HEADER]: "1" } : {};
 }

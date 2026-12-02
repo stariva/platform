@@ -15,7 +15,7 @@ import {
   ProgressLine as Progress,
   TopBar,
 } from "./miniapp-ui";
-import { embeddedFrameHeaders, openExternal, telegramHaptic } from "./telegram";
+import { openExternal, telegramHaptic } from "./telegram";
 
 function coverUrl(cover: string) {
   return /^https?:\/\//.test(cover)
@@ -69,9 +69,7 @@ export function MiniAppHome({
     if (signingOut) return;
     setSigningOut(true);
     telegramHaptic("light");
-    const failed = await signOut({
-      fetchOptions: { headers: embeddedFrameHeaders() },
-    }).then(
+    const failed = await signOut().then(
       () => false,
       () => true,
     );

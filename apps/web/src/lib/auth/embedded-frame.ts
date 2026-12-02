@@ -11,6 +11,41 @@
 /** Заголовок запроса к /api/auth из фрейма чужого сайта. */
 export const EMBEDDED_FRAME_HEADER = "x-stariva-embedded";
 
+/**
+ * Запрос пришёл из фрейма: явный заголовок от наших клиентов или навигация
+ * документа во фрейме (`Sec-Fetch-Dest: iframe`).
+ */
+export function isEmbeddedRequest(headers: Headers): boolean {
+  return (
+    headers.get(EMBEDDED_FRAME_HEADER) === "1" ||
+    headers.get("sec-fetch-dest") === "iframe"
+  );
+}
+
+/**
+ * Параметры чтения сессии вне /api/auth. Во фрейме продлевать сессию там
+ * нельзя: обычную cookie браузер отбросит, а срок в базе уже сдвинется, и
+ * /api/auth/get-session потом не выдаст разделённую cookie с новым сроком.
+ */
+export function sessionQuery(headers: Headers) {
+  return isEmbeddedRequest(headers) ? { disableRefresh: true } : undefined;
+}
+
+/** Страница открыта во фрейме (Telegram Web), а не верхним окном. */
+export function isEmbeddedFrame(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+/** Заголовки запросов из браузера: во фрейме сервер выдаст разделённую cookie. */
+export function embeddedFrameHeaders(): Record<string, string> {
+  return isEmbeddedFrame() ? { [EMBEDDED_FRAME_HEADER]: "1" } : {};
+}
+
 const AUTH_COOKIE_NAME = /^(?:__Secure-|__Host-)?better-auth\./;
 const REPLACED_ATTRIBUTE = /^(?:samesite|secure|partitioned)\s*(?:=|$)/i;
 
@@ -36,7 +71,7 @@ export function withEmbeddedFrameCookies(
   request: Request,
   response: Response,
 ): Response {
-  if (request.headers.get(EMBEDDED_FRAME_HEADER) !== "1") return response;
+  if (!isEmbeddedRequest(request.headers)) return response;
   const cookies = response.headers.getSetCookie();
   if (!cookies.some(isAuthCookie)) return response;
   const headers = new Headers(response.headers);

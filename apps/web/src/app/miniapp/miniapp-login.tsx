@@ -10,17 +10,12 @@ import {
 } from "@/lib/auth/sign-in-shared";
 import { useFormToken } from "@/lib/auth/use-form-token";
 import { MiniAppShell } from "./miniapp-ui";
-import {
-  embeddedFrameHeaders,
-  isEmbeddedFrame,
-  openExternal,
-  telegramHaptic,
-} from "./telegram";
+import { isEmbeddedFrame, openExternal, telegramHaptic } from "./telegram";
 
 /** Тот же экран на сайте: туда ведём, если фрейм не сохранил вход. */
 function sitePath(callbackPath: string) {
   return callbackPath === "/miniapp"
-    ? "/account/workshops"
+    ? "/account"
     : callbackPath.replace(/^\/miniapp\//, "/account/");
 }
 
@@ -99,12 +94,9 @@ export function MiniAppLogin({ callbackPath }: { callbackPath: string }) {
     const { error: authError } = await signIn.emailOtp({
       email: address,
       otp: value,
-      fetchOptions: { headers: embeddedFrameHeaders() },
     });
     if (!authError && isEmbeddedFrame()) {
-      const { data } = await authClient.getSession({
-        fetchOptions: { headers: embeddedFrameHeaders() },
-      });
+      const { data } = await authClient.getSession();
       if (!data) {
         setBusy(false);
         setCookieBlocked(true);

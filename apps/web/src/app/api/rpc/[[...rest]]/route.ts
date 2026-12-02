@@ -28,6 +28,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { setPasswordService } from "@/lib/account/password-service";
 import { issueFormToken } from "@/lib/auth/antispam";
+import { sessionQuery } from "@/lib/auth/embedded-frame";
 import { auth } from "@/lib/auth/server";
 import { runCampaignSweep } from "@/lib/campaigns/sweep";
 import {
@@ -192,7 +193,11 @@ async function handleRequest(request: Request) {
       createWebORPCContext({
         headers: request.headers,
         services,
-        getSession: () => auth.api.getSession({ headers: request.headers }),
+        getSession: () =>
+          auth.api.getSession({
+            headers: request.headers,
+            query: sessionQuery(request.headers),
+          }),
       }),
   });
   return matched ? response : new Response("Not found", { status: 404 });
