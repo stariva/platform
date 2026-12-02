@@ -333,6 +333,7 @@ test("instant made-to-order items need only a seasonal product with a price", as
       name: "Цветочный шар",
       price: 49000,
       newYearSubcategory: "ornaments",
+      newYearFigurines: 1,
       options: { size: "Как на фото", color: "Как на фото", measurements: [] },
     },
   ]);
@@ -361,6 +362,56 @@ test("instant made-to-order requires at least seven physical figurines", async (
   assert.ok(error instanceof NewYearMinimumOrderError);
   assert.equal(error.minimum, 7);
   assert.equal(error.quantity, 6);
+});
+
+test("the large 2027 ornament is a standalone exception to the batch minimum", async () => {
+  const obereg = newYearShar({
+    id: "new-year-obereg-2027",
+    slug: "novogodnee-ukrashenie-2027",
+    name: "Оберег 2027. Год Красной Козы",
+    price: 990,
+  });
+  catalog = { products: [obereg], status: "available" };
+
+  const items = await resolveInstantMadeToOrderItems([
+    { productSlug: "novogodnee-ukrashenie-2027", quantity: 1 },
+  ]);
+
+  assert.equal(items.length, 1);
+  assert.equal(items[0]?.newYearFigurines, undefined);
+});
+
+test("the large 2027 ornament does not close the minimum of small figurines", async () => {
+  const obereg = newYearShar({
+    id: "new-year-obereg-2027",
+    slug: "novogodnee-ukrashenie-2027",
+    name: "Оберег 2027. Год Красной Козы",
+  });
+  catalog = { products: [newYearShar(), obereg], status: "available" };
+
+  const error = await resolveInstantMadeToOrderItems([
+    { productSlug: "novogodnee-ukrashenie-2027", quantity: 1 },
+    { productSlug: "novogodnee-ukrashenie-shar", quantity: 6 },
+  ]).catch((e: unknown) => e);
+
+  assert.ok(error instanceof NewYearMinimumOrderError);
+  assert.equal(error.quantity, 6);
+});
+
+test("the large 2027 ornament is limited to three pieces per order", async () => {
+  const obereg = newYearShar({
+    id: "new-year-obereg-2027",
+    slug: "novogodnee-ukrashenie-2027",
+    name: "Оберег 2027. Год Красной Козы",
+  });
+  catalog = { products: [obereg], status: "available" };
+
+  const error = await resolveInstantMadeToOrderItems([
+    { productSlug: "novogodnee-ukrashenie-2027", quantity: 4 },
+  ]).catch((e: unknown) => e);
+
+  assert.ok(error instanceof CatalogItemsUnavailableError);
+  assert.deepEqual(error.productSlugs, ["novogodnee-ukrashenie-2027"]);
 });
 
 test("instant made-to-order counts ornaments across lines and still allows fixed sets alone", async () => {

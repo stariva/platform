@@ -32,7 +32,7 @@ import { reachGoal, trackCreatedOrder } from "@/lib/analytics";
 import { cartLineKey, useCart } from "@/lib/cart/cart-context";
 import { useCartValidation } from "@/lib/cart/use-cart-validation";
 import { saveCheckoutLead } from "@/lib/checkout/lead";
-import { newYearSecondBoxDiscountKopecks } from "@/lib/commerce/new-year-second-box-offer";
+import { newYearAutomaticDiscounts } from "@/lib/commerce/new-year-automatic-offers";
 import { rememberOrderPhone } from "@/lib/commerce/order-phone";
 import {
   pickupPointAddressLine,
@@ -315,7 +315,7 @@ export default function InstantMadeToOrderCheckoutPage() {
   }
 
   const automaticDiscount = useMemo(
-    () => newYearSecondBoxDiscountKopecks(items),
+    () => newYearAutomaticDiscounts(items).totalKopecks,
     [items],
   );
   const promoDiscount =

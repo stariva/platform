@@ -12,7 +12,8 @@
     "check": "biome check .",
     "start": "bun --env-file=../../.env run next start",
     "typecheck": "next typegen && tsc --noEmit",
-    "seed:advent": "bun --env-file=../../.env src/scripts/seed-advent-promos.ts"
+    "seed:advent": "bun --env-file=../../.env src/scripts/seed-advent-promos.ts",
+    "seed:obereg-2027": "bun --env-file=../../.env src/scripts/seed-obereg-2027.ts"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.98",

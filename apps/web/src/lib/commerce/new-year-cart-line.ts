@@ -16,12 +16,7 @@ export function newYearCartLine(
   product: NewYearConfiguratorProduct,
 ): Omit<CartItem, "quantity"> {
   const subcategory = newYearSubcategoryFor(product);
-  const figurines =
-    subcategory === "ornaments"
-      ? 1
-      : subcategory === "ornament_sets"
-        ? newYearFigurinesPerItem(product.slug)
-        : 0;
+  const figurines = newYearFigurinesPerItem(product.slug, subcategory);
   const contents =
     subcategory === "ornament_sets"
       ? newYearSetContents(product.slug)

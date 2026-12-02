@@ -39,7 +39,7 @@ import {
 import { priceKitBundleLines, resolveKitOrderGift } from "./elka-kit-bundle";
 import { hasPurchasedElkaWorkshop } from "./elka-kit-offer";
 import { FALLBACK_DELIVERY_PRICE_KOPECKS } from "./made-to-order-flow";
-import { newYearSecondBoxDiscountKopecks } from "./new-year-second-box-offer";
+import { newYearAutomaticDiscounts } from "./new-year-automatic-offers";
 import {
   notifyCustomer,
   notifyMadeToOrderRequested,
@@ -460,7 +460,7 @@ export const checkoutServices: CheckoutServices = {
         (sum, item) => sum + item.price * item.quantity,
         0,
       );
-      const automaticDiscount = newYearSecondBoxDiscountKopecks(items);
+      const automaticDiscount = newYearAutomaticDiscounts(items).totalKopecks;
       const evaluation = await validateStoredPromoCode(
         input.code,
         productsKopecks - automaticDiscount,
