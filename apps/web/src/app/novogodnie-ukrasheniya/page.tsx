@@ -93,6 +93,11 @@ export default async function NewYearPage() {
         tabIndex={-1}
         className="ny-page bg-parchment pt-15 text-espresso lg:pt-17"
       >
+        {/* Маркер деградированного билд-артефакта: по нему самопрогрев
+            ISR-кэша (lib/catalog/warm-cache.ts) видит, что страницу надо
+            перегенерировать. В рантайме рендер без базы бросает ошибку,
+            поэтому маркер возможен только в запечённой при сборке версии. */}
+        {unavailable && <span hidden data-catalog-unavailable="" />}
         <HeroSection
           setPrice={minSetPriceLabel(groups)}
           ornamentPrice={ornamentPriceLabel(groups)}
