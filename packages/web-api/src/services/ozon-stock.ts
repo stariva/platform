@@ -1,5 +1,5 @@
 import { logger } from "@stariva/config";
-import { and, db, eq, inArray, isNotNull, lt } from "@stariva/db";
+import { and, db, eq, inArray, isNotNull, lt, withDbRetry } from "@stariva/db";
 import { products } from "@stariva/db/schema";
 import { z } from "zod";
 import type { OzonStockPullResult, OzonStockPushResult } from "../contract";
@@ -106,14 +106,14 @@ export async function pushStockToOzon(
 ): Promise<OzonStockPushResult> {
   const visibilityOnly = options.visibilityOnly === true;
   while (true) {
-    const rows = await stockQuery(slugs);
+    const rows = await withDbRetry(() => stockQuery(slugs));
     const outcome = await pushStockSnapshotToOzon(rows, visibilityOnly).then(
       (result) => ({ result }),
       (error: unknown) => ({ error }),
     );
     // Проверяем именно отправленный снимок: параллельное сохранение могло
     // отправить новый остаток раньше нашего запроса. В таком случае повторяем.
-    const latest = await stockQuery(slugs);
+    const latest = await withDbRetry(() => stockQuery(slugs));
     if (
       rows.length === latest.length &&
       rows.every((row) =>
@@ -252,16 +252,18 @@ const RECENT_EDIT_MS = 5 * 60_000;
  * мастер возвращает в остаток сам.
  */
 export async function pullStockFromOzon(): Promise<OzonStockPullResult> {
-  const rows = await db
-    .select({
-      id: products.id,
-      slug: products.slug,
-      category: products.category,
-      ozonSku: products.ozonSku,
-      stockAvailable: products.stockAvailable,
-    })
-    .from(products)
-    .where(and(eq(products.sellOnOzon, true), isNotNull(products.ozonSku)));
+  const rows = await withDbRetry(() =>
+    db
+      .select({
+        id: products.id,
+        slug: products.slug,
+        category: products.category,
+        ozonSku: products.ozonSku,
+        stockAvailable: products.stockAvailable,
+      })
+      .from(products)
+      .where(and(eq(products.sellOnOzon, true), isNotNull(products.ozonSku))),
+  );
   const result: OzonStockPullResult = {
     configured: true,
     checked: rows.length,
@@ -295,6 +297,7 @@ export async function pullStockFromOzon(): Promise<OzonStockPullResult> {
     // Нет строки склада в ответе — остаток неизвестен, не обнуляем наугад
     const ozonFree = free.get(row.ozonSku as number);
     if (ozonFree === undefined || ozonFree >= row.stockAvailable) continue;
+    // При потере ответа UPDATE мог уже примениться, а повтор вернул бы 0 строк.
     const updated = await db
       .update(products)
       .set({ stockAvailable: ozonFree })
