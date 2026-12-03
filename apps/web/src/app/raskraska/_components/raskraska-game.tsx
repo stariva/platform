@@ -256,10 +256,14 @@ export function RaskraskaGame() {
 
   return (
     <div className="grid gap-8 lg:grid-cols-[260px_1fr]">
-      {/* Выбор фигурки */}
-      <div className="order-2 lg:order-1">
-        <p className="ny-eyebrow">18 фигурок</p>
-        <div className="mt-4 grid max-h-[520px] grid-cols-4 gap-2 overflow-y-auto pr-1 sm:grid-cols-6 lg:grid-cols-3">
+      {/* Выбор фигурки: на телефоне идёт первым и показывает всю коллекцию
+          без вложенного скролла — иначе часть образов просто не находят. */}
+      <div className="order-1">
+        <p className="ny-eyebrow">{raskraskaFigures.length} фигурок</p>
+        <p className="mt-1 text-xs leading-snug text-taupe">
+          Сначала красная сказка, затем синий зимний лес
+        </p>
+        <div className="mt-4 grid grid-cols-6 gap-1 sm:grid-cols-8 sm:gap-2 lg:max-h-[620px] lg:grid-cols-3 lg:overflow-y-auto lg:pr-1">
           {raskraskaFigures.map((item) => {
             const meta = raskraskaOrnament(item.id);
             const active = item.id === figure.id;
@@ -274,7 +278,7 @@ export function RaskraskaGame() {
                 aria-pressed={active}
                 title={meta.name}
                 className={cn(
-                  "relative aspect-square overflow-hidden rounded-xl border bg-white p-1.5 transition-all",
+                  "relative aspect-square min-h-11 overflow-hidden rounded-xl border bg-white p-1 transition-all sm:p-1.5",
                   active
                     ? "border-(--ny-accent) ring-2 ring-(--ny-accent)/30"
                     : "border-espresso/10 hover:border-(--ny-accent)/40",
@@ -294,7 +298,7 @@ export function RaskraskaGame() {
       </div>
 
       {/* Сцена раскраски */}
-      <div className="order-1 lg:order-2">
+      <div className="order-2">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="font-serif text-2xl text-espresso sm:text-3xl">
@@ -302,13 +306,13 @@ export function RaskraskaGame() {
             </h2>
             <p className="mt-1 text-sm text-taupe">{ornament.meaning}</p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
             <Button
               type="button"
               size="sm"
               onClick={applyPreset}
               disabled={!prepared}
-              className="rounded-full bg-(--ny-accent) text-white hover:bg-(--ny-deep)"
+              className="col-span-2 min-h-11 w-full rounded-full bg-(--ny-accent) text-white hover:bg-(--ny-deep) sm:col-span-1 sm:w-auto"
             >
               <SparklesIcon className="size-4" />
               Фирменный узор
@@ -319,7 +323,7 @@ export function RaskraskaGame() {
               variant="outline"
               onClick={reset}
               disabled={!prepared}
-              className="rounded-full border-espresso/15"
+              className="min-h-11 w-full rounded-full border-espresso/15 sm:w-auto"
             >
               <RotateCcwIcon className="size-4" />
               Заново
@@ -330,7 +334,7 @@ export function RaskraskaGame() {
               variant="outline"
               onClick={downloadPng}
               disabled={!prepared}
-              className="rounded-full border-espresso/15"
+              className="min-h-11 w-full rounded-full border-espresso/15 sm:w-auto"
             >
               <DownloadIcon className="size-4" />
               Скачать PNG
@@ -339,9 +343,12 @@ export function RaskraskaGame() {
         </div>
 
         {/* Палитра */}
-        <fieldset className="mt-4 flex flex-wrap items-center gap-2">
+        <fieldset className="mt-4 grid grid-cols-6 justify-items-center gap-1 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
           <legend className="sr-only">Палитра</legend>
-          <PaintbrushIcon className="size-4 text-taupe" aria-hidden />
+          <PaintbrushIcon
+            className="hidden size-4 text-taupe sm:block"
+            aria-hidden
+          />
           {raskraskaPalette.map((item) => {
             const active = color === item.color;
             return (
@@ -353,9 +360,9 @@ export function RaskraskaGame() {
                 aria-pressed={active}
                 onClick={() => setColor(item.color)}
                 className={cn(
-                  "relative size-8 rounded-full border transition-transform",
+                  "relative size-11 rounded-full border transition-transform sm:size-9",
                   active
-                    ? "scale-110 border-espresso ring-2 ring-espresso/25"
+                    ? "scale-105 border-espresso ring-2 ring-espresso/25"
                     : "border-espresso/15 hover:scale-105",
                 )}
                 style={{ backgroundColor: item.color }}
@@ -377,7 +384,7 @@ export function RaskraskaGame() {
         </fieldset>
 
         {/* Холст */}
-        <div className="mt-4 overflow-hidden rounded-3xl border border-espresso/8 bg-white shadow-[0_18px_50px_-30px_rgba(22,21,19,0.35)]">
+        <div className="mt-4 overflow-hidden rounded-2xl border border-espresso/8 bg-white shadow-[0_18px_50px_-30px_rgba(22,21,19,0.35)] sm:rounded-3xl">
           {failed && (
             <p className="p-10 text-center text-sm text-taupe">
               Не загрузился контур — проверьте соединение и обновите страницу.
@@ -391,15 +398,19 @@ export function RaskraskaGame() {
           <div
             ref={stageRef}
             className={cn(
-              "raskraska-stage cursor-crosshair p-4 sm:p-8 [&_svg]:mx-auto [&_svg]:max-h-[68vh] [&_svg]:w-auto [&_svg]:max-w-full",
+              "raskraska-stage cursor-crosshair touch-manipulation select-none p-2 sm:p-6 lg:p-8 [&_svg]:mx-auto [&_svg]:max-h-[58vh] [&_svg]:w-auto [&_svg]:max-w-full lg:[&_svg]:max-h-[68vh]",
               !prepared && "hidden",
             )}
           />
         </div>
-        <p className="mt-3 text-center text-[13px] text-taupe">
-          Выберите цвет и кликайте по зонам фигурки или переходите к ним
-          клавишей Tab и закрашивайте Enter либо пробелом. «Фирменный узор»
-          красит так, как в мастерской, —{" "}
+        <p className="mt-3 text-center text-[13px] leading-snug text-taupe">
+          Выберите цвет и кликайте по зонам фигурки.
+          <span className="hidden sm:inline">
+            {" "}
+            На клавиатуре переходите к ним клавишей Tab и закрашивайте Enter
+            либо пробелом.
+          </span>{" "}
+          «Фирменный узор» красит так, как в мастерской, —{" "}
           {figure.series === "skazka" ? "красный с молочным" : "синий с белым"}.
           {paintedCount > 0 && " Хорошо получается!"}
         </p>
