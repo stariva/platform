@@ -895,12 +895,14 @@ export function CatchGame() {
       const elapsed = elapsedMs;
       // Шаг — реальное время между кадрами (не больше секунды): движение
       // корзины и эффекты остаются плавными даже после подвисшего кадра.
-      const stepMs = Math.min(1_000, Math.max(0, elapsed - lastElapsedMs));
+      const roundStepMs = Math.max(0, elapsed - lastElapsedMs);
+      const stepMs = Math.min(1_000, roundStepMs);
       const dt = stepMs / 1000;
       lastElapsedMs = elapsed;
 
+      // Эффекты истекают по полному времени раунда, без ограничения шага.
       for (const key of BONUS_KEYS) {
-        bonusLeft[key] = Math.max(0, bonusLeft[key] - stepMs);
+        bonusLeft[key] = Math.max(0, bonusLeft[key] - roundStepMs);
       }
       // «Мороз» замедляет только падение: таймер и новые фигурки идут своим ходом.
       timeScale +=
