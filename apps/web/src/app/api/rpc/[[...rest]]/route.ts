@@ -35,6 +35,7 @@ import {
   recordCartEventService,
   validateCart,
 } from "@/lib/cart/server-services";
+import { catchGameServices } from "@/lib/catch-game/server";
 import { checkoutServices } from "@/lib/commerce/checkout-services";
 import { sweepMadeToOrderDeliveries } from "@/lib/commerce/made-to-order-shipment";
 import { notifyStaffAlert } from "@/lib/commerce/order-notifications";
@@ -131,6 +132,7 @@ const services: WebServices = {
     validate: validateCart,
     recordEvent: recordCartEventService,
   },
+  catchGame: catchGameServices,
   customOrders: createCustomOrderServices({
     notificationConfigured,
     saveRequest,

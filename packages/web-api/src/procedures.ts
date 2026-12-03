@@ -54,6 +54,9 @@ export const forms = os.forms.use(timingMiddleware);
 /** Корзина и её журнал: без входа; вошедшего покупателя процедуры узнают сами. */
 export const cart = os.cart.use(timingMiddleware);
 
+/** Публичный турнир ловилки: игрока подтверждает токен браузера в теле запроса. */
+export const catchGame = os.catchGame.use(timingMiddleware);
+
 /** Гостевой заказ: без входа, покупателя подтверждает телефон из заказа. */
 export const orders = os.orders.use(timingMiddleware);
 

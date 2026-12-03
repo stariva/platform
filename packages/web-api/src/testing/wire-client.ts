@@ -57,6 +57,13 @@ const idleServices: WebServices = {
     validate: async () => ({ status: "unavailable" }),
     recordEvent: async () => {},
   },
+  catchGame: {
+    leaderboard: async () => ({ entries: [], totalPlayers: 0 }),
+    register: async () => "nickname_taken",
+    me: async () => null,
+    startRound: async () => null,
+    finishRound: async () => "invalid_round",
+  },
   account: {
     setPassword: async () => ({ status: "unauthorized" }),
   },

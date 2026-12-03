@@ -2,6 +2,7 @@ export * from "./contract";
 export { type WebErrorCode, webErrorStatus, webErrorStatusMap } from "./errors";
 export {
   type AccountServices,
+  type CatchGameServices,
   type CheckoutRejection,
   type CheckoutServices,
   type CustomOrderServices,

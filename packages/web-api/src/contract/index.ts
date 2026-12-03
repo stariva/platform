@@ -2,6 +2,7 @@ import type { ClientContext, RouterContractClient } from "@orpc/contract";
 import { accountContract } from "./account";
 import { adminContract } from "./admin";
 import { cartContract } from "./cart";
+import { catchGameContract } from "./catch-game";
 import { checkoutContract } from "./checkout";
 import { formsContract } from "./forms";
 import { jobsContract } from "./jobs";
@@ -42,6 +43,24 @@ export {
   type OzonStockPushResult,
 } from "./admin";
 export { CatalogUnavailableError } from "./cart";
+export {
+  CATCH_GAME_DURATION_MS,
+  CATCH_GAME_LEADERBOARD_LIMIT,
+  CATCH_GAME_ROUND_EXPIRES_MS,
+  type CatchGameFinishRoundInput,
+  type CatchGameLeaderboard,
+  type CatchGameLeaderboardEntry,
+  CatchGameNicknameTakenError,
+  type CatchGamePlayer,
+  CatchGamePlayerNotFoundError,
+  CatchGameRoundInvalidError,
+  CatchGameUnavailableError,
+  catchGameLeaderboardEntrySchema,
+  catchGameLeaderboardSchema,
+  catchGameNicknameSchema,
+  catchGamePlayerSchema,
+  catchGamePlayerTokenSchema,
+} from "./catch-game";
 export {
   CheckoutCheckFailedError,
   type CheckoutQuote,
@@ -163,6 +182,7 @@ export const webContract = {
   admin: adminContract,
   account: accountContract,
   cart: cartContract,
+  catchGame: catchGameContract,
   forms: formsContract,
   orders: ordersContract,
   workshops: workshopsContract,
