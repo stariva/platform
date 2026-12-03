@@ -23,6 +23,22 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Пререндер каталога теперь падает без базы — поднимаем отдельную
+    # одноразовую базу с миграциями (не боевую).
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      POSTGRES_URL: postgres://postgres:password@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v5
 
@@ -32,6 +48,9 @@ jobs:
       - name: Copy env
         shell: bash
         run: cp .env.example .env
+
+      - name: Migrate
+        run: bun run db:migrate
 
       - name: Build
         run: bun run build
