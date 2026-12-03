@@ -297,21 +297,20 @@ export async function pullStockFromOzon(): Promise<OzonStockPullResult> {
     // Нет строки склада в ответе — остаток неизвестен, не обнуляем наугад
     const ozonFree = free.get(row.ozonSku as number);
     if (ozonFree === undefined || ozonFree >= row.stockAvailable) continue;
-    const updated = await withDbRetry(() =>
-      db
-        .update(products)
-        .set({ stockAvailable: ozonFree })
-        .where(
-          and(
-            eq(products.id, row.id),
-            eq(products.sellOnOzon, true),
-            // Остаток успели поменять — следующий прогон сверит заново
-            eq(products.stockAvailable, row.stockAvailable),
-            lt(products.updatedAt, cutoff),
-          ),
-        )
-        .returning({ id: products.id }),
-    );
+    // При потере ответа UPDATE мог уже примениться, а повтор вернул бы 0 строк.
+    const updated = await db
+      .update(products)
+      .set({ stockAvailable: ozonFree })
+      .where(
+        and(
+          eq(products.id, row.id),
+          eq(products.sellOnOzon, true),
+          // Остаток успели поменять — следующий прогон сверит заново
+          eq(products.stockAvailable, row.stockAvailable),
+          lt(products.updatedAt, cutoff),
+        ),
+      )
+      .returning({ id: products.id });
     if (updated.length === 0) continue;
     result.lowered.push({
       slug: row.slug,

@@ -17,6 +17,7 @@ let rows = [product];
 const updateFilters: string[] = [];
 let updateSets: { stockAvailable: number }[] = [];
 let updateMatches = true;
+let failNextUpdate: Error | null = null;
 let filters: string[] = [];
 let failNextSelect: Error | null = null;
 mock.module("@stariva/db", () => ({
@@ -33,6 +34,13 @@ mock.module("@stariva/db", () => ({
           returning: async () => {
             updateSets.push(values);
             updateFilters.push(new PgDialect().sqlToQuery(condition).sql);
+            if (failNextUpdate) {
+              const error = failNextUpdate;
+              failNextUpdate = null;
+              // The write took effect, so a replay would match no rows.
+              updateMatches = false;
+              throw error;
+            }
             return updateMatches ? [{ id: "p1" }] : [];
           },
         }),
@@ -234,6 +242,19 @@ assert.deepEqual(updateSets, []);
 warehouseStocks = [{ sku: 123, warehouse_id: 1, free_stock: 0 }];
 updateMatches = false;
 assert.deepEqual((await pullStockFromOzon()).lowered, []);
+assert.deepEqual(updateSets, [{ stockAvailable: 0 }]);
+
+// A lost UPDATE response must fail the pull without replaying the write.
+updateSets = [];
+updateMatches = true;
+const lostUpdateResponse = Object.assign(new Error("read ECONNRESET"), {
+  code: "ECONNRESET",
+});
+failNextUpdate = lostUpdateResponse;
+await assert.rejects(
+  pullStockFromOzon(),
+  (error) => error === lostUpdateResponse,
+);
 assert.deepEqual(updateSets, [{ stockAvailable: 0 }]);
 rows = [product];
 
