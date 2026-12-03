@@ -421,6 +421,14 @@ test("analytics jobs pass the cause of a failure to Hatchet", async () => {
   const [, , goals] = await safe(api.metrikaGoals());
   expect(goals?.code).toBe("ANALYTICS_FAILED");
 
+  yandexError = new Error("Failed query: update metrika_offline_uploads", {
+    cause: new Error("deadlock detected"),
+  });
+  const [, , nested] = await safe(api.metrikaGoals());
+  expect(nested?.message).toBe(
+    "deadlock detected; Failed query: update metrika_offline_uploads",
+  );
+
   yandexError = null;
   expect(await api.directReport({ report: "stats" })).toEqual({
     rows: 3,

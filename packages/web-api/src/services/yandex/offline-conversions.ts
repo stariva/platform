@@ -11,6 +11,7 @@ import {
   notInArray,
   or,
   sql,
+  withDbRetry,
 } from "@stariva/db";
 import {
   metrikaGoals,
@@ -115,61 +116,68 @@ export async function collectOfflineConversions(
   const inPeriod = (at: Date | null): at is Date =>
     at !== null && at >= from && at < to;
 
-  const already = db
-    .select({
-      orderKind: metrikaOfflineUploads.orderKind,
-      orderId: metrikaOfflineUploads.orderId,
-      goal: metrikaOfflineUploads.goal,
-    })
-    .from(metrikaOfflineUploads)
-    .where(gte(metrikaOfflineUploads.conversionAt, from));
+  const already = () =>
+    db
+      .select({
+        orderKind: metrikaOfflineUploads.orderKind,
+        orderId: metrikaOfflineUploads.orderId,
+        goal: metrikaOfflineUploads.goal,
+      })
+      .from(metrikaOfflineUploads)
+      .where(gte(metrikaOfflineUploads.conversionAt, from));
 
-  const workshopRows = await db
-    .select({
-      id: orders.id,
-      amount: orders.amount,
-      paidAt: orders.paidAt,
-      bundleSlug: orders.bundleSlug,
-      clientId: sql<string>`${orders.visitor}->>'ymClientId'`,
-    })
-    .from(orders)
-    .where(
-      and(
-        sql`${orders.status} = 'paid'`,
-        // Бесплатный доступ к уроку из оплаченного набора — не покупка
-        gt(orders.amount, 0),
-        gte(orders.paidAt, from),
-        lt(orders.paidAt, to),
-        isNotNull(sql`${orders.visitor}->>'ymClientId'`),
-      ),
-    );
-
-  const productRows = await db
-    .select({
-      id: productOrders.id,
-      status: productOrders.status,
-      requestedAt: productOrders.requestedAt,
-      amountTotal: productOrders.amountTotal,
-      createdAt: productOrders.createdAt,
-      paidAt: productOrders.paidAt,
-      clientId: sql<string>`${productOrders.visitor}->>'ymClientId'`,
-    })
-    .from(productOrders)
-    .where(
-      and(
-        or(
-          and(
-            gte(productOrders.createdAt, from),
-            lt(productOrders.createdAt, to),
-          ),
-          and(gte(productOrders.paidAt, from), lt(productOrders.paidAt, to)),
+  const workshopRows = await withDbRetry(() =>
+    db
+      .select({
+        id: orders.id,
+        amount: orders.amount,
+        paidAt: orders.paidAt,
+        bundleSlug: orders.bundleSlug,
+        clientId: sql<string>`${orders.visitor}->>'ymClientId'`,
+      })
+      .from(orders)
+      .where(
+        and(
+          sql`${orders.status} = 'paid'`,
+          // Бесплатный доступ к уроку из оплаченного набора — не покупка
+          gt(orders.amount, 0),
+          gte(orders.paidAt, from),
+          lt(orders.paidAt, to),
+          isNotNull(sql`${orders.visitor}->>'ymClientId'`),
         ),
-        isNotNull(sql`${productOrders.visitor}->>'ymClientId'`),
       ),
-    );
+  );
+
+  const productRows = await withDbRetry(() =>
+    db
+      .select({
+        id: productOrders.id,
+        status: productOrders.status,
+        requestedAt: productOrders.requestedAt,
+        amountTotal: productOrders.amountTotal,
+        createdAt: productOrders.createdAt,
+        paidAt: productOrders.paidAt,
+        clientId: sql<string>`${productOrders.visitor}->>'ymClientId'`,
+      })
+      .from(productOrders)
+      .where(
+        and(
+          or(
+            and(
+              gte(productOrders.createdAt, from),
+              lt(productOrders.createdAt, to),
+            ),
+            and(gte(productOrders.paidAt, from), lt(productOrders.paidAt, to)),
+          ),
+          isNotNull(sql`${productOrders.visitor}->>'ymClientId'`),
+        ),
+      ),
+  );
 
   const uploaded = new Set(
-    (await already).map((row) => `${row.orderKind}:${row.orderId}:${row.goal}`),
+    (await withDbRetry(already)).map(
+      (row) => `${row.orderKind}:${row.orderId}:${row.goal}`,
+    ),
   );
   const fresh: OfflineConversion[] = [];
 
@@ -275,13 +283,15 @@ async function browserGoalHits(
   const result = new Map<string, BrowserGoalHit[]>();
   if (!clientIds.length) return result;
 
-  const goalRows = await db
-    .select({
-      id: metrikaGoals.id,
-      name: metrikaGoals.name,
-      data: metrikaGoals.data,
-    })
-    .from(metrikaGoals);
+  const goalRows = await withDbRetry(() =>
+    db
+      .select({
+        id: metrikaGoals.id,
+        name: metrikaGoals.name,
+        data: metrikaGoals.data,
+      })
+      .from(metrikaGoals),
+  );
   const goalNameById = new Map<number, string>();
   for (const row of goalRows) {
     const goal = goalIdentifier(row);
@@ -289,24 +299,26 @@ async function browserGoalHits(
   }
   if (!goalNameById.size) return result;
 
-  const rows = await db
-    .select({
-      watchId: metrikaHits.watchId,
-      clientId: metrikaHits.clientId,
-      goalIds: metrikaHits.goalIds,
-      at: metrikaHits.at,
-      data: metrikaHits.data,
-    })
-    .from(metrikaHits)
-    .where(
-      and(
-        inArray(metrikaHits.clientId, clientIds),
-        isNotNull(metrikaHits.goalIds),
-        gte(metrikaHits.at, since),
-        // Хиты, уже погасившие конверсию в прошлых прогонах, второй раз не считаются
-        sql`not exists (select 1 from ${metrikaOfflineUploads} where ${metrikaOfflineUploads.browserHitId} = ${metrikaHits.watchId})`,
+  const rows = await withDbRetry(() =>
+    db
+      .select({
+        watchId: metrikaHits.watchId,
+        clientId: metrikaHits.clientId,
+        goalIds: metrikaHits.goalIds,
+        at: metrikaHits.at,
+        data: metrikaHits.data,
+      })
+      .from(metrikaHits)
+      .where(
+        and(
+          inArray(metrikaHits.clientId, clientIds),
+          isNotNull(metrikaHits.goalIds),
+          gte(metrikaHits.at, since),
+          // Хиты, уже погасившие конверсию в прошлых прогонах, второй раз не считаются
+          sql`not exists (select 1 from ${metrikaOfflineUploads} where ${metrikaOfflineUploads.browserHitId} = ${metrikaHits.watchId})`,
+        ),
       ),
-    );
+  );
 
   for (const row of rows) {
     if (!row.clientId || !row.goalIds) continue;
@@ -516,38 +528,44 @@ async function uploadingStatus(uploadingId: number): Promise<string> {
  * старше периода привязки. Возвращает число строк, вернувшихся в очередь.
  */
 async function reconcileUploads(now: Date): Promise<number> {
-  const pending = await db
-    .selectDistinct({ uploadingId: metrikaOfflineUploads.uploadingId })
-    .from(metrikaOfflineUploads)
-    .where(
-      and(
-        isNotNull(metrikaOfflineUploads.uploadingId),
-        or(
-          isNull(metrikaOfflineUploads.status),
-          notInArray(metrikaOfflineUploads.status, DONE_STATUSES),
-        ),
-        gte(
-          metrikaOfflineUploads.uploadedAt,
-          new Date(now.getTime() - LOOKBACK_MS),
+  const pending = await withDbRetry(() =>
+    db
+      .selectDistinct({ uploadingId: metrikaOfflineUploads.uploadingId })
+      .from(metrikaOfflineUploads)
+      .where(
+        and(
+          isNotNull(metrikaOfflineUploads.uploadingId),
+          or(
+            isNull(metrikaOfflineUploads.status),
+            notInArray(metrikaOfflineUploads.status, DONE_STATUSES),
+          ),
+          gte(
+            metrikaOfflineUploads.uploadedAt,
+            new Date(now.getTime() - LOOKBACK_MS),
+          ),
         ),
       ),
-    );
+  );
 
   let requeued = 0;
   for (const { uploadingId } of pending) {
     if (uploadingId === null) continue;
     const status = await uploadingStatus(uploadingId);
     if (status === "LINKAGE_FAILURE") {
-      const removed = await db
-        .delete(metrikaOfflineUploads)
-        .where(eq(metrikaOfflineUploads.uploadingId, uploadingId))
-        .returning({ id: metrikaOfflineUploads.id });
+      const removed = await withDbRetry(() =>
+        db
+          .delete(metrikaOfflineUploads)
+          .where(eq(metrikaOfflineUploads.uploadingId, uploadingId))
+          .returning({ id: metrikaOfflineUploads.id }),
+      );
       requeued += removed.length;
     } else {
-      await db
-        .update(metrikaOfflineUploads)
-        .set({ status })
-        .where(eq(metrikaOfflineUploads.uploadingId, uploadingId));
+      await withDbRetry(() =>
+        db
+          .update(metrikaOfflineUploads)
+          .set({ status })
+          .where(eq(metrikaOfflineUploads.uploadingId, uploadingId)),
+      );
     }
   }
   return requeued;
@@ -594,21 +612,23 @@ export async function uploadOfflineConversions(
   // Погашенные браузером конверсии фиксируются вместе с хитом: при сдвиге
   // периода новые заказы не перетянут на себя уже использованные хиты
   if (matches.size) {
-    await db
-      .insert(metrikaOfflineUploads)
-      .values(
-        [...matches].map(([conversion, hit]) => ({
-          orderKind: conversion.orderKind,
-          orderId: conversion.orderId,
-          goal: conversion.goal,
-          clientId: conversion.clientId,
-          conversionAt: conversion.conversionAt,
-          price: conversion.priceRub,
-          status: BROWSER_STATUS,
-          browserHitId: hit.watchId ?? null,
-        })),
-      )
-      .onConflictDoNothing();
+    await withDbRetry(() =>
+      db
+        .insert(metrikaOfflineUploads)
+        .values(
+          [...matches].map(([conversion, hit]) => ({
+            orderKind: conversion.orderKind,
+            orderId: conversion.orderId,
+            goal: conversion.goal,
+            clientId: conversion.clientId,
+            conversionAt: conversion.conversionAt,
+            price: conversion.priceRub,
+            status: BROWSER_STATUS,
+            browserHitId: hit.watchId ?? null,
+          })),
+        )
+        .onConflictDoNothing(),
+    );
   }
   const deduped = fresh.filter((conversion) => !matches.has(conversion));
   const summary = {
@@ -618,25 +638,27 @@ export async function uploadOfflineConversions(
   };
   if (!deduped.length) return { ...summary, uploaded: 0 };
 
-  const claimed = await db
-    .insert(metrikaOfflineUploads)
-    .values(
-      deduped.map((conversion) => ({
-        orderKind: conversion.orderKind,
-        orderId: conversion.orderId,
-        goal: conversion.goal,
-        clientId: conversion.clientId,
-        conversionAt: conversion.conversionAt,
-        price: conversion.priceRub,
-      })),
-    )
-    .onConflictDoNothing()
-    .returning({
-      id: metrikaOfflineUploads.id,
-      orderKind: metrikaOfflineUploads.orderKind,
-      orderId: metrikaOfflineUploads.orderId,
-      goal: metrikaOfflineUploads.goal,
-    });
+  const claimed = await withDbRetry(() =>
+    db
+      .insert(metrikaOfflineUploads)
+      .values(
+        deduped.map((conversion) => ({
+          orderKind: conversion.orderKind,
+          orderId: conversion.orderId,
+          goal: conversion.goal,
+          clientId: conversion.clientId,
+          conversionAt: conversion.conversionAt,
+          price: conversion.priceRub,
+        })),
+      )
+      .onConflictDoNothing()
+      .returning({
+        id: metrikaOfflineUploads.id,
+        orderKind: metrikaOfflineUploads.orderKind,
+        orderId: metrikaOfflineUploads.orderId,
+        goal: metrikaOfflineUploads.goal,
+      }),
+  );
   // Параллельный прогон уже забрал эти строки
   if (!claimed.length) return { ...summary, uploaded: 0 };
   const claimedKeys = new Set(claimed.map(conversionKey));
@@ -650,16 +672,20 @@ export async function uploadOfflineConversions(
     uploadingId = await uploadConversionsCsv(conversionsCsv(batch));
   } catch (error) {
     if (isRejectedRequest(error)) {
-      await db
-        .delete(metrikaOfflineUploads)
-        .where(inArray(metrikaOfflineUploads.id, claimedIds));
+      await withDbRetry(() =>
+        db
+          .delete(metrikaOfflineUploads)
+          .where(inArray(metrikaOfflineUploads.id, claimedIds)),
+      );
     }
     throw error;
   }
-  await db
-    .update(metrikaOfflineUploads)
-    .set({ uploadingId })
-    .where(inArray(metrikaOfflineUploads.id, claimedIds));
+  await withDbRetry(() =>
+    db
+      .update(metrikaOfflineUploads)
+      .set({ uploadingId })
+      .where(inArray(metrikaOfflineUploads.id, claimedIds)),
+  );
 
   return { ...summary, uploaded: batch.length, uploadingId };
 }

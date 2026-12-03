@@ -149,8 +149,20 @@ function analyticsRange(
  * Эндпоинты вызывает только свой воркер — детали отдавать безопасно.
  */
 function failureDetails(error: unknown): { message: string; cause: unknown } {
-  const message = error instanceof Error ? error.message : String(error);
-  return { message: message.slice(0, 500), cause: error };
+  // DrizzleQueryError пишет только SQL в message, а первопричину кладёт в cause.
+  // Сначала отдаём самый глубокий cause — без него в Hatchet виден просто Failed query.
+  const messages: string[] = [];
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+  while (current != null && !seen.has(current) && messages.length < 5) {
+    seen.add(current);
+    messages.push(current instanceof Error ? current.message : String(current));
+    current = current instanceof Error ? current.cause : undefined;
+  }
+  return {
+    message: messages.reverse().join("; ").slice(0, 500),
+    cause: error,
+  };
 }
 
 const metrikaGoals = jobs.analytics.metrikaGoals.handler(async ({ errors }) => {
