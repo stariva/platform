@@ -41,14 +41,10 @@ export const getProductsResult = cache(async (): Promise<ProductsResult> => {
     return { products, status: "available" };
   } catch (error) {
     logger.warn("catalog.products.unavailable", { error: String(error) });
-    // Во время сборки образа базы нет в принципе — там рендерим деградированную
-    // страницу, чтобы билд не падал. Первый же запрос после выкатки запустит
-    // ревалидацию и заменит её настоящей.
-    if (process.env.NEXT_PHASE === "phase-production-build") {
-      return { products: [], status: "unavailable" };
-    }
-    // В рантайме бросаем: деградированный рендер не должен попасть в ISR-кэш.
-    // Динамические потребители (корзина и др.) ловят CatalogUnavailableError.
+    // Во время production-сборки deploy workflow пробрасывает боевую базу в
+    // Docker build, поэтому деградированных ISR-артефактов не должно быть ни
+    // там, ни в рантайме. При любой ошибке бросаем: на сборке это ломает билд,
+    // а в рантайме ISR продолжит раздавать последний успешный вариант.
     throw new CatalogUnavailableError(error);
   }
 });

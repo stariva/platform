@@ -240,13 +240,6 @@ export default async function OberegPage() {
         tabIndex={-1}
         className="ny-page bg-parchment pt-15 text-espresso lg:pt-17"
       >
-        {/* Маркер деградированного билд-артефакта: по нему самопрогрев
-            ISR-кэша (lib/catalog/warm-cache.ts) видит, что страницу надо
-            перегенерировать. В рантайме рендер без базы бросает ошибку,
-            поэтому маркер возможен только в запечённой при сборке версии. */}
-        {result.status === "unavailable" && (
-          <span hidden data-catalog-unavailable="" />
-        )}
         {/* ── Первый экран: игра сразу, без скролла ─────────────────── */}
         <section
           className="ob-hero relative overflow-hidden"

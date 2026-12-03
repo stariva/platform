@@ -174,13 +174,6 @@ export default async function TreeGamePage() {
         tabIndex={-1}
         className="ny-page bg-[#0a140e] text-espresso"
       >
-        {/* Маркер деградированного билд-артефакта: по нему самопрогрев
-            ISR-кэша (lib/catalog/warm-cache.ts) видит, что страницу надо
-            перегенерировать. В рантайме рендер без базы бросает ошибку,
-            поэтому маркер возможен только в запечённой при сборке версии. */}
-        {result.status === "unavailable" && (
-          <span hidden data-catalog-unavailable="" />
-        )}
         {/* ── Игра: ночная лесная сцена во весь экран ──────────────── */}
         <section
           aria-label="Игра «Наряди свою ёлку»"
