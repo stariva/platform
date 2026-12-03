@@ -46,6 +46,11 @@
   margin-inline: auto;
   padding: 64px 24px;
 }
+/* У раскраски первый экран интерактивный: на телефоне экономим вертикаль,
+   чтобы до холста не нужно было долго листать. */
+.raskraska-page .ny-section {
+  padding: 44px 16px;
+}
 .ny-hero {
   display: grid;
   align-items: center;
@@ -132,6 +137,7 @@
   }
   .ny-hero-art { border-radius: 24px; }
   .ny-section { padding: 88px 48px; }
+  .raskraska-page .ny-section { padding: 88px 48px; }
   .ny-set-art { min-height: 460px; }
 }
 

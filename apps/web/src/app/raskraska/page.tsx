@@ -8,7 +8,7 @@ import { BreadcrumbJsonLd, FAQJsonLd } from "@/components/stariva/json-ld";
 import { TrackedLink } from "@/components/stariva/tracked-link";
 import { Button } from "@/components/ui/button";
 import { NEW_YEAR_PATH } from "@/lib/new-year";
-import { RASKRASKA_PATH } from "@/lib/raskraska";
+import { RASKRASKA_FIGURE_COUNT, RASKRASKA_PATH } from "@/lib/raskraska";
 import { SITE_OPEN_GRAPH, SITE_URL } from "@/lib/site-url";
 import { RaskraskaGame } from "./_components/raskraska-game";
 import { RaskraskaPackForm } from "./_components/raskraska-pack-form";
@@ -18,8 +18,7 @@ import { RaskraskaPackForm } from "./_components/raskraska-pack-form";
 export const revalidate = 300;
 
 const RASKRASKA_TITLE = "Раскраска «Русская сказка» — онлайн и для печати";
-const RASKRASKA_DESCRIPTION =
-  "Раскрасьте настоящие контуры ёлочных фигурок: онлайн — в фирменный красно-молочный узор или свой, а для печати заберите PDF-пак всех 18 раскрасок. Бесплатно, для детей и взрослых.";
+const RASKRASKA_DESCRIPTION = `Раскрасьте настоящие контуры ёлочных фигурок: онлайн — в фирменный красно-молочный узор или свой, а для печати заберите PDF-пак всех ${RASKRASKA_FIGURE_COUNT} раскрасок. Бесплатно, для детей и взрослых.`;
 const RASKRASKA_OG_IMAGE = `${SITE_URL}/images/new-year/og-russkaya-skazka.jpg`;
 
 export const metadata: Metadata = {
@@ -73,8 +72,7 @@ const RASKRASKA_FAQ = [
   },
   {
     question: "Что в PDF-паке и как его получить?",
-    answer:
-      "В паке 18 страниц А4 — все фигурки с контурами коллекции: колокольчик, самовар, наличник, варежка, Дед Мороз, снеговик, лисичка и другие. Оставьте email — и кнопка скачивания откроется сразу, ждать письмо не нужно.",
+    answer: `В паке ${RASKRASKA_FIGURE_COUNT} страниц А4 — все фигурки с контурами коллекции: колокольчик, самовар, наличник, варежка, Дед Мороз, снеговик, лисичка и другие. Оставьте email — и кнопка скачивания откроется сразу, ждать письмо не нужно.`,
   },
   {
     question: "Можно ли использовать раскраски в детском саду или кружке?",
@@ -92,7 +90,7 @@ const GAME_STEPS = [
   {
     num: "01",
     title: "Выберите фигурку",
-    text: "18 образов коллекции: нарядные фигурки русской сказки и синий зимний лес. У каждой — свой смысл.",
+    text: `${RASKRASKA_FIGURE_COUNT} образов коллекции: нарядные фигурки русской сказки и синий зимний лес. У каждой — свой смысл.`,
   },
   {
     num: "02",
@@ -121,7 +119,7 @@ export default function RaskraskaPage() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="ny-page bg-parchment pt-15 text-espresso lg:pt-17"
+        className="ny-page raskraska-page bg-parchment pt-15 text-espresso lg:pt-17"
       >
         {/* ── Первый экран: игра сразу, без скролла ─────────────────── */}
         <section className="ny-section" aria-labelledby="raskraska-title">
@@ -132,7 +130,7 @@ export default function RaskraskaPage() {
               </p>
               <h1
                 id="raskraska-title"
-                className="font-serif text-[40px] leading-[1.02] tracking-[-0.03em] text-espresso sm:text-6xl"
+                className="font-serif text-[34px] leading-[1.04] tracking-[-0.03em] text-espresso sm:text-6xl"
               >
                 Раскрасьте{" "}
                 <span className="italic text-(--ny-accent)">
@@ -142,7 +140,8 @@ export default function RaskraskaPage() {
               <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-taupe sm:text-lg">
                 Это настоящие контуры фигурок — по ним в мастерской печатают
                 небьющиеся украшения. Красьте онлайн в фирменный узор или свой,
-                а для печати заберите пак всех 18 раскрасок.
+                а для печати заберите пак всех {RASKRASKA_FIGURE_COUNT}{" "}
+                раскрасок.
               </p>
             </div>
             <div className="mt-10 sm:mt-12">
@@ -166,7 +165,7 @@ export default function RaskraskaPage() {
           <div className="mx-auto max-w-3xl text-center">
             <p className="ny-eyebrow">Для печати · бесплатно</p>
             <h2 id="pack-title" className="ny-heading">
-              Пак «раскрась всю коллекцию» — 18 страниц А4
+              Пак «раскрась всю коллекцию» — {RASKRASKA_FIGURE_COUNT} страниц А4
             </h2>
             <p className="mx-auto mt-4 max-w-xl leading-relaxed text-taupe">
               Все фигурки одним PDF: разложены по страницам, с именем и смыслом
@@ -250,7 +249,7 @@ export default function RaskraskaPage() {
               <ul className="mt-6 grid gap-3 text-sm leading-relaxed text-taupe">
                 <li>
                   <span className="font-medium text-espresso">
-                    18 контуров в одном PDF
+                    {RASKRASKA_FIGURE_COUNT} контуров в одном PDF
                   </span>{" "}
                   — хватит на весь класс, каждому свой образ.
                 </li>

@@ -39,21 +39,27 @@ const ny = (id: string) => `/images/new-year/${id}.svg`;
 const wf = (id: string) => `/winter_forest/${id}.svg`;
 
 /**
- * Все фигурки с векторными контурами: 8 образов народной сказки
- * и 10 — зимнего леса. Остальные образы коллекции (шар, матрёшка,
- * лошадка, балалайка, петух, коза, козлик, кокошник) пока существуют
- * только в фотографиях — без производственного контура раскраску из них
- * не собрать.
+ * Все фигурки коллекции с векторными контурами: 16 образов народной сказки
+ * и 10 — зимнего леса. Порядок повторяет каталог, чтобы ребёнок мог найти
+ * фигурку со своей живой ёлки.
  */
 export const raskraskaFigures = [
-  figure("bell", ny("bell"), "skazka"),
-  figure("bublik", ny("bublik"), "skazka"),
+  figure("shar", ny("shar"), "skazka"),
+  figure("matryoshka", ny("matryoshka"), "skazka"),
+  figure("loshadka", ny("loshadka"), "skazka"),
   figure("house", ny("house"), "skazka"),
   figure("samovar", ny("samovar"), "skazka"),
+  figure("window", ny("window"), "skazka"),
+  figure("balalaika", ny("balalaika"), "skazka"),
+  figure("petukh", ny("petukh"), "skazka"),
+  figure("bublik", ny("bublik"), "skazka"),
+  figure("koza", ny("koza"), "skazka"),
+  figure("kozlik", ny("kozlik"), "skazka"),
+  figure("kokoshnik", ny("kokoshnik"), "skazka"),
   figure("snowflake", ny("snowflake"), "skazka"),
+  figure("bell", ny("bell"), "skazka"),
   figure("star", ny("star"), "skazka"),
   figure("varezhka", ny("varezhka"), "skazka"),
-  figure("window", ny("window"), "skazka"),
   figure("ptitsa", wf("bird_qidi_plus5"), "les"),
   figure("ded-moroz", wf("ded_moroz_qidi_plus5"), "les"),
   figure("olen", wf("deer_ornament_qidi_plus5"), "les"),
@@ -67,6 +73,7 @@ export const raskraskaFigures = [
 ] as const satisfies readonly RaskraskaFigure[];
 
 export type RaskraskaFigureId = (typeof raskraskaFigures)[number]["id"];
+export const RASKRASKA_FIGURE_COUNT = raskraskaFigures.length;
 
 export function raskraskaFigure(id: string): RaskraskaFigure | undefined {
   return raskraskaFigures.find((item) => item.id === id);

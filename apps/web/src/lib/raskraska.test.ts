@@ -10,9 +10,9 @@ import {
   raskraskaPalette,
 } from "./raskraska";
 
-test("в паке 18 фигурок — все образы с производственными контурами", () => {
-  assert.equal(raskraskaFigures.length, 18);
-  assert.equal(new Set(raskraskaFigures.map((f) => f.id)).size, 18);
+test("в паке 26 фигурок — все образы коллекции с контурами", () => {
+  assert.equal(raskraskaFigures.length, 26);
+  assert.equal(new Set(raskraskaFigures.map((f) => f.id)).size, 26);
 });
 
 test("каждая фигурка — образ каталога с именем и смыслом", () => {

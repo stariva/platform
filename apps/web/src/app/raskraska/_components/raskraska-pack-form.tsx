@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { reachGoal } from "@/lib/analytics";
+import { RASKRASKA_FIGURE_COUNT } from "@/lib/raskraska";
 import { formErrorMessage, isServerError, webApi } from "@/lib/web-api";
 
 /**
@@ -92,7 +93,8 @@ export function RaskraskaPackForm() {
           <MailCheckIcon className="size-6 text-(--ny-accent)" />
         </span>
         <p className="text-espresso">
-          Готово! Пак раскрасок ваш — все 18 контуров одним файлом.
+          Готово! Пак раскрасок ваш — все {RASKRASKA_FIGURE_COUNT} контуров
+          одним файлом.
         </p>
         <Button
           asChild
@@ -134,7 +136,7 @@ export function RaskraskaPackForm() {
                     placeholder="Ваш email"
                     autoComplete="email"
                     disabled={submitting}
-                    className="rounded-full border-espresso/15 bg-white text-espresso placeholder:text-taupe focus-visible:border-(--ny-accent)"
+                    className="min-h-12 rounded-full border-espresso/15 bg-white text-espresso placeholder:text-taupe focus-visible:border-(--ny-accent)"
                     {...field}
                   />
                 </FormControl>
@@ -145,7 +147,7 @@ export function RaskraskaPackForm() {
           <Button
             type="submit"
             disabled={submitting}
-            className="min-h-11 rounded-full bg-(--ny-accent) px-6 text-white hover:bg-(--ny-deep)"
+            className="min-h-12 w-full rounded-full bg-(--ny-accent) px-6 text-white hover:bg-(--ny-deep) sm:w-auto"
           >
             {submitting ? "Отправляем…" : "Получить пак"}
           </Button>

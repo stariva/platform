@@ -1,6 +1,6 @@
 import fontkit from "@cantoo/fontkit";
 import { PDFDocument, type PDFFont, rgb } from "@cantoo/pdf-lib";
-import { raskraskaOrnament } from "./raskraska";
+import { RASKRASKA_FIGURE_COUNT, raskraskaOrnament } from "./raskraska";
 
 /**
  * PDF-пак «Раскрась всю коллекцию» — лид-магнит игры-раскраски.
@@ -86,7 +86,7 @@ function wrap(text: string, font: PDFFont, size: number, width: number) {
 }
 
 const COVER_TITLE = "Раскрась всю коллекцию";
-const COVER_SUBTITLE = "Русская сказка · 18 фигурок";
+const COVER_SUBTITLE = `Русская сказка · ${RASKRASKA_FIGURE_COUNT} фигурок`;
 const COVER_LINES = [
   "Контуры настоящие: по этим самым профилям в мастерской Stariva",
   "печатают небьющиеся ёлочные украшения. Раскрасьте их фломастерами,",
