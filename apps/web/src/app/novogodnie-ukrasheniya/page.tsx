@@ -15,6 +15,7 @@ import { ExamplesSection } from "./_components/examples-section";
 import { FaqSection } from "./_components/faq-section";
 import { HeroSection } from "./_components/hero-section";
 import { minSetPriceLabel, ornamentPriceLabel } from "./_components/pricing";
+import { RaskraskaSection } from "./_components/raskraska-section";
 import { StorySection } from "./_components/story-section";
 import { VideoSection } from "./_components/video-section";
 
@@ -104,6 +105,7 @@ export default async function NewYearPage() {
         <BusinessSection />
         <VideoSection />
         <StorySection />
+        <RaskraskaSection />
         <FaqSection />
         <DeliverySection />
       </main>

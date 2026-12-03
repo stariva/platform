@@ -5,6 +5,7 @@ import {
   NEW_YEAR_IMAGE,
   NEW_YEAR_PATH,
 } from "@/lib/new-year";
+import { RASKRASKA_PATH } from "@/lib/raskraska";
 
 export function NewYearTeaser() {
   return (
@@ -46,17 +47,31 @@ export function NewYearTeaser() {
           </span>
         </div>
       </Link>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-espresso/10 bg-white px-5 py-4">
-        <p className="text-sm text-espresso/78">
-          Кофейня, отель или салон? Фигурки не бьются и подходят для гостевой
-          ёлки.
-        </p>
-        <Link
-          href={NEW_YEAR_BUSINESS_PATH}
-          className="inline-flex min-h-11 items-center text-sm font-medium text-espresso underline underline-offset-4"
-        >
-          Раздел для бизнеса →
-        </Link>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-espresso/10 bg-white px-5 py-4">
+          <p className="text-sm text-espresso/78">
+            Детям и воспитателям: бесплатная раскраска с настоящими контурами
+            фигурок — онлайн и PDF для печати.
+          </p>
+          <Link
+            href={RASKRASKA_PATH}
+            className="inline-flex min-h-11 items-center text-sm font-medium text-espresso underline underline-offset-4"
+          >
+            Раскрасить «Русскую сказку» →
+          </Link>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-espresso/10 bg-white px-5 py-4">
+          <p className="text-sm text-espresso/78">
+            Кофейня, отель или салон? Фигурки не бьются и подходят для гостевой
+            ёлки.
+          </p>
+          <Link
+            href={NEW_YEAR_BUSINESS_PATH}
+            className="inline-flex min-h-11 items-center text-sm font-medium text-espresso underline underline-offset-4"
+          >
+            Раздел для бизнеса →
+          </Link>
+        </div>
       </div>
     </section>
   );
