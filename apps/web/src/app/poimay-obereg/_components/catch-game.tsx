@@ -807,13 +807,13 @@ export function CatchGame() {
         );
         bannerQueue.push(view.banner);
         burst(x, height * 0.8, view.color, 10);
+      }
+      const milestone = COMBO_MILESTONES[combo];
+      if (milestone) bannerQueue.push(milestone);
+      if (bonus) {
         arpeggio([660, 880, 1320]);
-      } else {
-        const milestone = COMBO_MILESTONES[combo];
-        if (milestone) {
-          bannerQueue.push(milestone);
-          arpeggio([523, 659, 784, 1047]);
-        }
+      } else if (milestone) {
+        arpeggio([523, 659, 784, 1047]);
       }
 
       object.el.style.transition =
@@ -947,13 +947,16 @@ export function CatchGame() {
         );
         const objectHalf =
           ((object.el.offsetWidth * object.spawn.scale) / 2) * Math.SQRT2 + 2;
-        let x = (xPct / 100) * width + object.pull;
+        const baseX = (xPct / 100) * width;
+        let x = Math.min(
+          width - objectHalf,
+          Math.max(objectHalf, baseX + object.pull),
+        );
         if (bonusLeft.bell > 0 && Math.abs(basketX - x) <= magnetReach) {
-          const pull = (basketX - x) * Math.min(1, dt * MAGNET_PULL_PER_SECOND);
-          object.pull += pull;
-          x += pull;
+          x += (basketX - x) * Math.min(1, dt * MAGNET_PULL_PER_SECOND);
+          x = Math.min(width - objectHalf, Math.max(objectHalf, x));
+          object.pull = x - baseX;
         }
-        x = Math.min(width - objectHalf, Math.max(objectHalf, x));
         const y = ((-11 + object.spawn.speedPctPerSecond * age) / 100) * height;
         const rotation =
           object.spawn.spinDirection * age * 34 * object.spawn.scale;
