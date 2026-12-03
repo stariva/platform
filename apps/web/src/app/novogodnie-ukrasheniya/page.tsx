@@ -7,6 +7,7 @@ import { NEW_YEAR_FAQ } from "@/lib/catalog/product-faq";
 import { getProductsResult } from "@/lib/catalog/service";
 import { groupNewYearProducts, NEW_YEAR_PATH } from "@/lib/new-year";
 import { SITE_OPEN_GRAPH, SITE_URL } from "@/lib/site-url";
+import { BusinessSection } from "./_components/business-section";
 import { CollectionSection } from "./_components/collection-section";
 import { NEW_YEAR_DESCRIPTION, NEW_YEAR_OG_IMAGE } from "./_components/data";
 import { DeliverySection } from "./_components/delivery-section";
@@ -100,6 +101,7 @@ export default async function NewYearPage() {
         <AdventTeaser />
         <CollectionSection groups={groups} unavailable={unavailable} />
         <ExamplesSection />
+        <BusinessSection />
         <VideoSection />
         <StorySection />
         <FaqSection />

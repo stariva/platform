@@ -1,6 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
-import { NEW_YEAR_IMAGE, NEW_YEAR_PATH } from "@/lib/new-year";
+import {
+  NEW_YEAR_BUSINESS_PATH,
+  NEW_YEAR_IMAGE,
+  NEW_YEAR_PATH,
+} from "@/lib/new-year";
 
 export function NewYearTeaser() {
   return (
@@ -42,6 +46,18 @@ export function NewYearTeaser() {
           </span>
         </div>
       </Link>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-espresso/10 bg-white px-5 py-4">
+        <p className="text-sm text-espresso/78">
+          Кофейня, отель или салон? Фигурки не бьются и подходят для гостевой
+          ёлки.
+        </p>
+        <Link
+          href={NEW_YEAR_BUSINESS_PATH}
+          className="inline-flex min-h-11 items-center text-sm font-medium text-espresso underline underline-offset-4"
+        >
+          Раздел для бизнеса →
+        </Link>
+      </div>
     </section>
   );
 }

@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { signOut, useSession } from "@/lib/auth/client";
 import { IN_STOCK_HREF, IN_STOCK_SHIP_DAYS } from "@/lib/in-stock";
+import { NEW_YEAR_BUSINESS_PATH } from "@/lib/new-year";
 import { catalogSections } from "@/lib/products";
 import { CartTrigger } from "./cart-trigger";
 
@@ -28,6 +29,11 @@ interface NavLink {
 const catalogNav = catalogSections;
 
 const b2bLinks: NavLink[] = [
+  {
+    label: "Новогодние украшения",
+    href: NEW_YEAR_BUSINESS_PATH,
+    desc: "Небьющиеся фигурки для ёлки и фотозоны",
+  },
   {
     label: "Кафе и рестораны",
     href: "/b2b",

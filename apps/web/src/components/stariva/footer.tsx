@@ -2,6 +2,7 @@ import type { ComponentType, SVGProps } from "react";
 import { COMMUNITY_LINKS } from "@/lib/community";
 import { CONTACTS } from "@/lib/contacts";
 import { SELLER } from "@/lib/legal";
+import { NEW_YEAR_BUSINESS_PATH, NEW_YEAR_PATH } from "@/lib/new-year";
 import { CommunityLinks } from "./community-invite";
 import { CookieSettingsLink } from "./cookie-banner";
 import {
@@ -26,6 +27,7 @@ type ExternalLink = {
 };
 
 const catalog = [
+  { label: "Новогодние украшения", href: NEW_YEAR_PATH },
   { label: "Платья макраме", href: "/catalog/clothes" },
   { label: "Абажуры в технике макраме", href: "/abazhury" },
   { label: "Сумки макраме", href: "/catalog/bags" },
@@ -36,6 +38,7 @@ const info = [
   { label: "Образы для фотосессий", href: "/photoshoots" },
   { label: "Уход за изделиями", href: "/blog" },
   { label: "Для кафе и ресторанов", href: "/b2b" },
+  { label: "Новогодняя ёлка для бизнеса", href: NEW_YEAR_BUSINESS_PATH },
   { label: "Дизайнерам интерьера", href: "/designers" },
   { label: "Партнёрам", href: "/partners" },
   { label: "Отзывы", href: "/reviews" },

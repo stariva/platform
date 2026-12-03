@@ -11,6 +11,7 @@ import { Reviews } from "@/components/stariva/reviews";
 import { BULK_DISCOUNT, MAX_ORDER_ITEMS } from "@/lib/b2b/order";
 import { ORDER_STEPS } from "@/lib/b2b/terms";
 import { CONTACTS } from "@/lib/contacts";
+import { NEW_YEAR_BUSINESS_PATH } from "@/lib/new-year";
 import { SITE_URL as BASE_URL, SITE_OPEN_GRAPH } from "@/lib/site-url";
 import { B2BFormat } from "./_components/b2b-format";
 import { B2BOrder } from "./_components/b2b-order";
@@ -414,6 +415,10 @@ export default function B2BPage() {
                 { href: "/abazhury", label: "Абажуры" },
                 { href: "/catalog", label: "Каталог" },
                 { href: "/resort", label: "Для баз отдыха" },
+                {
+                  href: NEW_YEAR_BUSINESS_PATH,
+                  label: "Новогодняя ёлка для бизнеса",
+                },
                 {
                   href: "/blog/makrame-dlya-kafe-i-restoranov-kommercheskiy-dekor",
                   label: "Статья о декоре для кафе",
