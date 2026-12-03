@@ -28,6 +28,15 @@ export const CATCH_GAME_ORNAMENT_IDS = [
   "mishka",
 ] as const satisfies readonly Ornament["id"][];
 
+/** Особые фигурки: ловятся как обычные, но на время меняют правила падения. */
+export type CatchGameBonus = "frost" | "star" | "bell";
+
+export const CATCH_GAME_BONUS_ORNAMENT_IDS = {
+  frost: "snowflake",
+  star: "star",
+  bell: "bell",
+} as const satisfies Record<CatchGameBonus, Ornament["id"]>;
+
 export interface CatchGameSpawn {
   index: number;
   atMs: number;
@@ -36,6 +45,7 @@ export interface CatchGameSpawn {
   driftPctPerSecond: number;
   ornamentId: Ornament["id"];
   golden: boolean;
+  bonus: CatchGameBonus | null;
   spinDirection: -1 | 1;
   scale: number;
 }
@@ -52,9 +62,35 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
+/** Фигурка рождается над сценой и долетает чуть ниже пола, где отскакивает. */
+const ENTRY_PCT = -11;
+const FLOOR_PCT = 102;
+const SCALE_MIN = 0.86;
+const SCALE_RANGE = 0.3;
+
+/** В каждом окне раунда раскладка прячет одну особую фигурку. */
+const BONUS_WINDOWS = [
+  { bonus: "frost", from: 0.14, to: 0.26 },
+  { bonus: "star", from: 0.34, to: 0.46 },
+  { bonus: "bell", from: 0.5, to: 0.62 },
+  { bonus: "frost", from: 0.72, to: 0.82 },
+  { bonus: "star", from: 0.84, to: 0.92 },
+] as const;
+
+const smoothstep = (value: number) => value * value * (3 - 2 * value);
+
 /**
- * Раскладка падений раунда. Скорость и темп растут мягко: первые секунды
- * понятны даже дошкольнику, а концовка остаётся азартной для турнира.
+ * Скорость падения в %/с: от 29 в начале раунда до 56 в конце, а мелкие
+ * фигурки обгоняют крупных — в один момент скорости тоже разные.
+ */
+export function catchGameFallSpeed(progress: number, scale: number): number {
+  const ramp = smoothstep(Math.min(1, Math.max(0, progress)));
+  return (29 + 27 * ramp) * (1.08 - 0.16 * ((scale - SCALE_MIN) / SCALE_RANGE));
+}
+
+/**
+ * Раскладка падений раунда. Разгон заметный: первые секунды фигурки падают
+ * неспешно и редко, к финалу летят почти вдвое быстрее и чаще.
  */
 export function catchGameSpawns(
   seed: number,
@@ -65,29 +101,40 @@ export function catchGameSpawns(
   let atMs = 450;
   let index = 0;
 
-  // Самая медленная фигурка (34%/с) проходит от −11% до зоны захвата (79%)
-  // за ~2,65 с — последняя должна успеть долететь до финиша.
-  while (atMs < durationMs - 2_900) {
+  while (atMs < durationMs) {
+    const spawnAt = Math.round(atMs);
     const progress = atMs / durationMs;
+    const ramp = smoothstep(Math.min(1, progress));
     const ornamentId =
       CATCH_GAME_ORNAMENT_IDS.at(
         Math.floor(random() * CATCH_GAME_ORNAMENT_IDS.length),
       ) ?? "shar";
+    const scale = SCALE_MIN + random() * SCALE_RANGE;
+    const speedPctPerSecond =
+      catchGameFallSpeed(progress, scale) * (0.96 + random() * 0.08);
+
+    // Последняя фигурка должна успеть долететь до пола до финального свистка.
+    if (
+      spawnAt + ((FLOOR_PCT - ENTRY_PCT) / speedPctPerSecond) * 1000 >
+      durationMs
+    ) {
+      break;
+    }
 
     spawns.push({
       index,
-      atMs: Math.round(atMs),
+      atMs: spawnAt,
       xPct: 7 + random() * 86,
-      speedPctPerSecond: 34 + progress * 15 + random() * 7,
-      driftPctPerSecond: (random() - 0.5) * (9 + progress * 8),
+      speedPctPerSecond,
+      driftPctPerSecond: (random() - 0.5) * (9 + ramp * 8),
       ornamentId,
       golden: false,
+      bonus: null,
       spinDirection: random() < 0.5 ? -1 : 1,
-      scale: 0.9 + random() * 0.2,
+      scale,
     });
 
-    const interval = 930 - progress * 390 + random() * 110;
-    atMs += interval;
+    atMs += 980 - 470 * ramp + random() * 110;
     index += 1;
   }
 
@@ -99,6 +146,19 @@ export function catchGameSpawns(
     if (spawn) {
       spawn.golden = true;
       spawn.ornamentId = "koza";
+    }
+  }
+
+  for (const window of BONUS_WINDOWS) {
+    const candidates = spawns.filter((spawn) => {
+      if (spawn.golden || spawn.bonus) return false;
+      const progress = spawn.atMs / durationMs;
+      return progress >= window.from && progress < window.to;
+    });
+    const spawn = candidates[Math.floor(random() * candidates.length)];
+    if (spawn) {
+      spawn.bonus = window.bonus;
+      spawn.ornamentId = CATCH_GAME_BONUS_ORNAMENT_IDS[window.bonus];
     }
   }
 

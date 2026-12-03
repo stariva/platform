@@ -1,3 +1,9 @@
+import {
+  BellIcon,
+  type LucideIcon,
+  SnowflakeIcon,
+  StarIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -21,7 +27,7 @@ import { CatchGame } from "./_components/catch-game";
 export const revalidate = 3600;
 
 const CATCH_DESCRIPTION =
-  "Новогодняя турнирная ловилка для детей и взрослых: фигурки-обереги падают из шкатулки, а вы ловите их корзиной одним пальцем. Промах не страшен — игрушка весело отскакивает, потому что не бьётся. Введите ник, поймайте золотую козу и попадите в турнирную таблицу.";
+  "Новогодняя турнирная ловилка для детей и взрослых: фигурки-обереги падают всё быстрее, а вы ловите их корзиной одним пальцем. Промах не страшен — игрушка весело отскакивает, потому что не бьётся. Введите ник, поймайте золотую козу и попадите в турнирную таблицу.";
 const CATCH_OG_IMAGE = `${SITE_URL}/images/new-year/og-russkaya-skazka.jpg`;
 
 export const metadata: Metadata = {
@@ -74,10 +80,36 @@ const GAME_STEPS = [
   },
   {
     num: "03",
-    title: "Попадите в таблицу",
-    text: "Раунд длится 45 секунд. Лучший результат ника сохраняется в турнире: чем выше счёт, тем выше место.",
+    title: "Успейте за финальный рывок",
+    text: "Раунд длится 45 секунд и постепенно разгоняется: первые секунды фигурки падают неспешно, к финалу летят почти вдвое быстрее. Лучший результат ника сохраняется в турнире.",
   },
 ] as const;
+
+const CATCH_BONUSES: readonly {
+  title: string;
+  text: string;
+  Icon: LucideIcon;
+  iconClassName: string;
+}[] = [
+  {
+    title: "Снежинка — «Мороз»",
+    text: "На 4 секунды всё падает вдвое медленнее — успевайте ловить.",
+    Icon: SnowflakeIcon,
+    iconClassName: "bg-[#2f8bb5]",
+  },
+  {
+    title: "Звезда — «Шире»",
+    text: "Корзина становится шире на 7 секунд.",
+    Icon: StarIcon,
+    iconClassName: "bg-[#d9a441]",
+  },
+  {
+    title: "Колокольчик — «Магнит»",
+    text: "5 секунд фигурки рядом с корзиной сами тянутся к ней.",
+    Icon: BellIcon,
+    iconClassName: "bg-[#3f9d6b]",
+  },
+];
 
 const CATCH_FAQ = [
   {
@@ -94,6 +126,21 @@ const CATCH_FAQ = [
     question: "Как считаются очки?",
     answer:
       "Обычная пойманная фигурка даёт 1 очко, золотая коза — 3 очка. Промах не отнимает очки и не заканчивает раунд: фигурка просто весело отскакивает. Раунд длится 45 секунд.",
+  },
+  {
+    question: "Как считается серия без промаха?",
+    answer:
+      "Серия — это фигурки, пойманные подряд. Если одна отскочила от пола, серия начинается заново. Очки серия не добавляет, но помогает в таблице: при равном счёте и равном числе пойманных фигурок выше тот, у кого серия длиннее.",
+  },
+  {
+    question: "Что дают снежинка, звезда и колокольчик?",
+    answer:
+      "Это особые фигурки: они светятся кольцом. Снежинка на 4 секунды замедляет падение, звезда на 7 секунд расширяет корзину, а колокольчик 5 секунд притягивает к ней соседние фигурки. Пойманная особая фигурка тоже даёт 1 очко.",
+  },
+  {
+    question: "Правда, что к концу раунда становится быстрее?",
+    answer:
+      "Да. Первые секунды фигурки падают неспешно и редко, чтобы ребёнок освоился, а к финалу летят почти вдвое быстрее и чаще. Последние десять секунд — финальный рывок, таймер в этот момент пульсирует.",
   },
   {
     question: "Как работает турнирная таблица?",
@@ -168,6 +215,33 @@ export default function CatchGamePage() {
               Ничья разрешается честно: сначала смотрим на счёт, затем на
               количество пойманных фигурок и самую длинную серию без промаха.
             </p>
+
+            <div className="mt-10 rounded-3xl border border-espresso/8 bg-white p-6 sm:p-8">
+              <h3 className="font-serif text-2xl text-espresso">
+                Особые фигурки
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-taupe">
+                Три образа из коллекции ловятся как обычные, но на несколько
+                секунд меняют раунд.
+              </p>
+              <ul className="mt-6 grid gap-5 sm:grid-cols-3">
+                {CATCH_BONUSES.map((bonus) => (
+                  <li key={bonus.title} className="flex gap-3">
+                    <span
+                      className={`grid size-11 shrink-0 place-items-center rounded-2xl text-white ${bonus.iconClassName}`}
+                    >
+                      <bonus.Icon className="size-5" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <p className="font-medium text-espresso">{bonus.title}</p>
+                      <p className="mt-1 text-sm leading-relaxed text-taupe">
+                        {bonus.text}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </section>
 
