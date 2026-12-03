@@ -41,14 +41,18 @@ export const getProductsResult = cache(async (): Promise<ProductsResult> => {
     return { products, status: "available" };
   } catch (error) {
     logger.warn("catalog.products.unavailable", { error: String(error) });
-    // Во время сборки образа базы нет в принципе — там рендерим деградированную
-    // страницу, чтобы билд не падал. Первый же запрос после выкатки запустит
-    // ревалидацию и заменит её настоящей.
-    if (process.env.NEXT_PHASE === "phase-production-build") {
+    // Compile-only CI не поднимает Postgres и не публикует результат сборки;
+    // только там разрешён явный обход через CATALOG_ALLOW_BUILD_WITHOUT_DB.
+    // Deploy workflow такой обход не ставит: release image обязан собраться с
+    // боевой базой или упасть, но не запечатать деградированный каталог в ISR.
+    if (
+      process.env.NEXT_PHASE === "phase-production-build" &&
+      process.env.CATALOG_ALLOW_BUILD_WITHOUT_DB === "true"
+    ) {
       return { products: [], status: "unavailable" };
     }
-    // В рантайме бросаем: деградированный рендер не должен попасть в ISR-кэш.
-    // Динамические потребители (корзина и др.) ловят CatalogUnavailableError.
+    // В рантайме бросаем: ISR продолжит раздавать последний успешный вариант,
+    // а деградированный рендер не попадёт в кэш.
     throw new CatalogUnavailableError(error);
   }
 });

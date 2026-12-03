@@ -27,7 +27,12 @@ ENV NEXT_PUBLIC_ROBOKASSA_ENABLED=true
 # клиент со старой страницей после выкатки перезагрузится целиком.
 ARG DEPLOYMENT_ID=dev
 ENV NEXT_DEPLOYMENT_ID=$DEPLOYMENT_ID
-RUN bun run build --filter=@stariva/web
+# POSTGRES_URL нужен только на время static prerender. BuildKit secret не
+# попадает ни в слои образа, ни в cache metadata; без него сборка обязана упасть,
+# а не запечатать «Каталог временно недоступен» в ISR-страницы.
+RUN --mount=type=secret,id=postgres_url \
+    test -s /run/secrets/postgres_url && \
+    POSTGRES_URL="$(cat /run/secrets/postgres_url)" bun run build --filter=@stariva/web
 
 # 3. Minimal runtime image, just the Next.js standalone output
 FROM base AS runner

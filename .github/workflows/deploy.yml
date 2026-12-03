@@ -21,6 +21,9 @@ jobs:
     secrets: inherit
 
   build-and-push:
+    # Статический prerender читает каталог из боевой базы, поэтому сначала
+    # ждём миграции: иначе сборка нового кода может идти по старой схеме.
+    needs: migrate
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -36,7 +39,82 @@ jobs:
         with:
           ref: ${{ steps.sha.outputs.sha }}
 
+      - uses: azure/setup-kubectl@v4
+
+      - name: Configure kubeconfig
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+        run: |
+          mkdir -p ~/.kube
+          # KUBE_CONFIG may be either the raw kubeconfig YAML or its base64 encoding
+          if echo "$KUBE_CONFIG" | base64 -d > ~/.kube/config 2>/dev/null && grep -q "apiVersion" ~/.kube/config; then
+            echo "KUBE_CONFIG decoded from base64"
+          else
+            echo "$KUBE_CONFIG" > ~/.kube/config
+            echo "KUBE_CONFIG used as raw YAML"
+          fi
+          chmod 600 ~/.kube/config
+
+      - name: Port-forward Postgres for prerender
+        run: |
+          # Postgres живёт только внутри k3s. Как и в migrate.yml, берём пароль
+          # из секрета кластера и пробрасываем сервис на loopback runner'а —
+          # новых секретов в GitHub не нужно, а после job туннель умирает.
+          kctl() {
+            local err attempt
+            err="$(mktemp)"
+            for attempt in 1 2 3 4 5; do
+              if kubectl "$@" 2>"$err"; then
+                rm -f "$err"
+                return 0
+              fi
+              if [ "$attempt" -lt 5 ] && grep -qiE 'request canceled|connection lost|connection refused|no such host|i/o timeout|reset by peer|EOF|timeout=|Unable to connect' "$err"; then
+                sleep 15
+                continue
+              fi
+              cat "$err" >&2
+              rm -f "$err"
+              return 1
+            done
+          }
+          password="$(kctl get secret postgres-credentials -n stariva -o jsonpath='{.data.DB_PASSWORD}' | base64 -d)"
+          if [ -z "$password" ]; then
+            echo "::error::В секрете stariva/postgres-credentials нет DB_PASSWORD"
+            exit 1
+          fi
+          echo "::add-mask::$password"
+          encoded="$(jq -rn --arg p "$password" '$p | @uri')"
+          echo "::add-mask::$encoded"
+          postgres_url="postgresql://stariva:${encoded}@127.0.0.1:5432/stariva"
+          echo "::add-mask::$postgres_url"
+          echo "POSTGRES_URL=$postgres_url" >> "$GITHUB_ENV"
+
+          kubectl port-forward -n postgres svc/postgres 5432:5432 >> port-forward.log 2>&1 &
+          echo "PORT_FORWARD_PID=$!" >> "$GITHUB_ENV"
+
+          ready=""
+          for _ in $(seq 1 30); do
+            # Здесь достаточно TCP-пробы: боевое подключение всё равно делает сам
+            # next build, и при мёртвом upstream туннеле сборка обязана упасть.
+            if (echo > /dev/tcp/127.0.0.1/5432) 2>/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ -z "$ready" ]; then
+            echo "::error::port-forward на postgres/svc/postgres не поднялся"
+            cat port-forward.log
+            exit 1
+          fi
+
+      # docker-container builder по умолчанию живёт в собственной сети. network=host
+      # и у builder'а, и у RUN-слоёв нужен, чтобы 127.0.0.1:5432 внутри next build
+      # указывал на port-forward runner'а.
       - uses: docker/setup-buildx-action@v3
+        with:
+          driver-opts: network=host
+          buildkitd-flags: --allow-insecure-entitlement network.host
 
       - uses: docker/login-action@v3
         with:
@@ -49,13 +127,28 @@ jobs:
           context: .
           file: ./apps/web/Dockerfile
           push: true
+          network: host
+          allow: network.host
           tags: |
             ghcr.io/${{ github.repository }}:latest
             ghcr.io/${{ github.repository }}:${{ steps.sha.outputs.sha }}
           build-args: |
             DEPLOYMENT_ID=${{ steps.sha.outputs.sha }}
+          # Пароль нельзя передавать build-arg'ом: build args попадают в cache
+          # metadata. secret-envs передаёт в BuildKit только имя runner-переменной;
+          # само значение доступно лишь на время RUN и не сохраняется ни в слоях
+          # образа, ни в экспортируемом кэше.
+          secret-envs: |
+            postgres_url=POSTGRES_URL
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Stop Postgres port-forward
+        if: always()
+        run: |
+          if [ -n "${PORT_FORWARD_PID:-}" ]; then
+            kill "$PORT_FORWARD_PID" 2>/dev/null || true
+          fi
 
   deploy:
     needs: [build-and-push, migrate]

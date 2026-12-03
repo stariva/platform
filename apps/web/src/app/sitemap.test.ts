@@ -9,19 +9,26 @@ import sitemap from "./sitemap";
 
 // Тесты бегут без базы: в рантайме каталог бросает CatalogUnavailableError,
 // чтобы деградация не попадала в ISR-кэш. Статические записи sitemap от базы
-// не зависят — проверяем их в режиме сборки, где сбой базы деградирует мягко.
-// Переменную ставим точечно на время вызова: bun исполняет все файлы в одном
-// процессе, и глобальная мутация env протекает в чужие тесты.
+// не зависят — проверяем их в compile-only режиме сборки с явным разрешением
+// обхода базы. Переменные ставим точечно на время вызова: bun исполняет все
+// файлы в одном процессе, и глобальная мутация env протекает в чужие тесты.
 async function sitemapAsBuild() {
-  const saved = process.env.NEXT_PHASE;
+  const savedPhase = process.env.NEXT_PHASE;
+  const savedAllow = process.env.CATALOG_ALLOW_BUILD_WITHOUT_DB;
   process.env.NEXT_PHASE = "phase-production-build";
+  process.env.CATALOG_ALLOW_BUILD_WITHOUT_DB = "true";
   try {
     return await sitemap();
   } finally {
-    if (saved === undefined) {
+    if (savedPhase === undefined) {
       delete process.env.NEXT_PHASE;
     } else {
-      process.env.NEXT_PHASE = saved;
+      process.env.NEXT_PHASE = savedPhase;
+    }
+    if (savedAllow === undefined) {
+      delete process.env.CATALOG_ALLOW_BUILD_WITHOUT_DB;
+    } else {
+      process.env.CATALOG_ALLOW_BUILD_WITHOUT_DB = savedAllow;
     }
   }
 }
