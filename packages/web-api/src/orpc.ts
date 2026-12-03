@@ -7,6 +7,9 @@ import {
   type CartEventInput,
   type CartValidateInput,
   type CartValidationLine,
+  type CatchGameFinishRoundInput,
+  type CatchGameLeaderboard,
+  type CatchGamePlayer,
   type CheckoutLeadInput,
   type CheckoutQuote,
   type CreatedOrder,
@@ -33,6 +36,40 @@ import {
   webContract,
 } from "./contract";
 import type { WorkshopStorageSweepResult } from "./services/workshop-storage/sweep";
+
+/** Публичный турнир ловилки: хранение игроков и серверных раундов живёт в витрине. */
+export interface CatchGameServices {
+  leaderboard: (input: { limit: number }) => Promise<CatchGameLeaderboard>;
+  register: (input: { nickname: string }) => Promise<
+    | {
+        playerToken: string;
+        player: CatchGamePlayer;
+        leaderboard: CatchGameLeaderboard;
+      }
+    | "nickname_taken"
+  >;
+  me: (input: { playerToken: string }) => Promise<{
+    player: CatchGamePlayer;
+    leaderboard: CatchGameLeaderboard;
+  } | null>;
+  startRound: (input: { playerToken: string }) => Promise<{
+    roundId: string;
+    seed: number;
+    durationMs: number;
+    startedAt: string;
+    expiresAt: string;
+  } | null>;
+  finishRound: (input: CatchGameFinishRoundInput) => Promise<
+    | {
+        player: CatchGamePlayer;
+        rank: number;
+        newBest: boolean;
+        leaderboard: CatchGameLeaderboard;
+      }
+    | "player_not_found"
+    | "invalid_round"
+  >;
+}
 
 /**
  * Логика, которая пока живёт в витрине и тянет за собой её модули (письма,
@@ -66,6 +103,7 @@ export interface WebServices {
   subscribeToNewsletter: (email: string, source?: string) => Promise<void>;
   customOrders: CustomOrderServices;
   cart: CartServices;
+  catchGame: CatchGameServices;
   account: AccountServices;
   workshops: WorkshopPurchaseServices;
   workshopFiles: WorkshopFileServices;

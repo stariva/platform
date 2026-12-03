@@ -320,6 +320,291 @@
   }
 }
 
+/* ── Игра «Поймай, они не бьются!» ─────────────────────────────────────
+   Тёплый вечерний сценарий: шкатулка сверху, снег, корзина и падающие
+   фигурки. Игровые объекты двигаются через transform без layout-thrash. */
+.cg-root {
+  background:
+    radial-gradient(ellipse 58% 34% at 50% 0%, rgba(165, 33, 39, 0.34), transparent 72%),
+    radial-gradient(ellipse 70% 34% at 12% 96%, rgba(217, 201, 168, 0.12), transparent 70%),
+    linear-gradient(180deg, #251116 0%, #170d12 52%, #0d090c 100%);
+}
+.cg-scene {
+  touch-action: pan-y;
+}
+.cg-scene-playing {
+  touch-action: none;
+  cursor: none;
+}
+.cg-overlay-scroll {
+  scrollbar-width: none;
+}
+.cg-overlay-scroll::-webkit-scrollbar {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .cg-scene {
+    min-height: calc(100vh - 68px);
+  }
+}
+@supports (height: 100svh) {
+  .cg-scene {
+    min-height: calc(100svh - 60px);
+  }
+  @media (min-width: 1024px) {
+    .cg-scene {
+      min-height: calc(100svh - 68px);
+    }
+  }
+}
+@keyframes cg-snow-fall {
+  0% {
+    top: -4%;
+    transform: translateX(0);
+  }
+  100% {
+    top: 104%;
+    transform: translateX(var(--cg-drift, 10px));
+  }
+}
+.cg-snowflake {
+  position: absolute;
+  top: -3%;
+  border-radius: 9999px;
+  background: #fff7ed;
+  animation: cg-snow-fall linear infinite;
+  pointer-events: none;
+  will-change: top, transform;
+}
+.cg-branch {
+  position: absolute;
+  top: -22px;
+  height: 96px;
+  width: 42vw;
+  min-width: 280px;
+  opacity: 0.62;
+  background:
+    radial-gradient(ellipse 100% 58% at 50% 8%, rgba(30, 69, 47, 0.95), rgba(20, 48, 34, 0.38) 58%, transparent 72%);
+  filter: blur(0.2px);
+  border-radius: 0 0 50% 50%;
+  pointer-events: none;
+}
+.cg-branch::before,
+.cg-branch::after {
+  content: "";
+  position: absolute;
+  inset: 20px 8% auto;
+  height: 18px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, transparent, rgba(15, 43, 29, 0.9), transparent);
+  transform: rotate(-3deg);
+}
+.cg-branch::after {
+  inset: 42px 16% auto;
+  transform: rotate(4deg);
+  opacity: 0.75;
+}
+.cg-object-layer,
+.cg-effect-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cg-falling {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: clamp(46px, 8.5vw, 74px);
+  aspect-ratio: 1;
+  will-change: transform, opacity;
+  transform: translate3d(-100px, -100px, 0);
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.32));
+}
+.cg-falling img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.cg-golden {
+  filter:
+    drop-shadow(0 0 10px rgba(255, 201, 92, 0.9))
+    drop-shadow(0 12px 16px rgba(0, 0, 0, 0.34));
+}
+.cg-golden::before {
+  content: "";
+  position: absolute;
+  inset: -13%;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255, 202, 92, 0.32), transparent 66%);
+  animation: cg-golden-pulse 1.25s ease-in-out infinite;
+}
+.cg-golden img {
+  position: relative;
+}
+@keyframes cg-golden-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+.cg-basket {
+  position: absolute;
+  left: 0;
+  bottom: 3.4%;
+  width: clamp(122px, 24vw, 194px);
+  height: clamp(62px, 11vw, 92px);
+  transform: translate3d(50vw, 0, 0) translateX(-50%);
+  will-change: transform;
+  pointer-events: none;
+  z-index: 12;
+}
+.cg-basket::before {
+  content: "";
+  position: absolute;
+  inset: 17% 2% 0;
+  border-radius: 18px 18px 30px 30px;
+  background:
+    radial-gradient(ellipse 70% 32% at 50% 0%, rgba(255, 247, 237, 0.34), transparent 70%),
+    repeating-linear-gradient(135deg, rgba(255, 247, 237, 0.14) 0 5px, transparent 5px 13px),
+    linear-gradient(180deg, #b72a31 0%, #7f1e25 68%, #55151c 100%);
+  border: 2px solid rgba(255, 231, 196, 0.68);
+  box-shadow:
+    inset 0 8px 12px rgba(255, 247, 237, 0.13),
+    inset 0 -14px 18px rgba(42, 7, 10, 0.38),
+    0 16px 32px rgba(0, 0, 0, 0.42);
+}
+.cg-basket::after {
+  content: "";
+  position: absolute;
+  inset: 4% -2% 68%;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #fff1dc, #d7a956 55%, #8b4e24);
+  border: 1px solid rgba(255, 241, 220, 0.8);
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.28);
+}
+.cg-basket-catch::before {
+  animation: cg-basket-pop 0.32s ease-out;
+}
+@keyframes cg-basket-pop {
+  0% {
+    transform: scale(1);
+  }
+  42% {
+    transform: scale(1.07, 0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.cg-score-pop,
+.cg-unbreakable {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 20;
+  pointer-events: none;
+  white-space: nowrap;
+  font-weight: 750;
+  will-change: transform, opacity;
+}
+.cg-score-pop {
+  color: #ffe2a3;
+  font-family: var(--font-serif);
+  font-size: clamp(24px, 4.5vw, 40px);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
+  animation: cg-score-rise 0.82s ease-out forwards;
+}
+@keyframes cg-score-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--cg-x), var(--cg-y), 0) translate(-50%, -50%) scale(0.7);
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--cg-x), calc(var(--cg-y) - 72px), 0) translate(-50%, -50%) scale(1.1);
+  }
+}
+.cg-unbreakable {
+  padding: 7px 11px;
+  border-radius: 9999px;
+  color: #3d1517;
+  background: rgba(255, 247, 237, 0.94);
+  border: 1px solid rgba(165, 33, 39, 0.24);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+  font-size: clamp(13px, 2.8vw, 17px);
+  animation: cg-unbreakable-pop 1.05s ease-out forwards;
+}
+@keyframes cg-unbreakable-pop {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--cg-x), var(--cg-y), 0) translate(-50%, -50%) scale(0.72) rotate(-4deg);
+  }
+  14%,
+  72% {
+    opacity: 1;
+  }
+  32% {
+    transform: translate3d(var(--cg-x), calc(var(--cg-y) - 28px), 0) translate(-50%, -50%) scale(1.04) rotate(2deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--cg-x), calc(var(--cg-y) - 52px), 0) translate(-50%, -50%) scale(0.96) rotate(2deg);
+  }
+}
+.cg-control-hint {
+  animation: cg-control-hint-fade 5s ease forwards;
+}
+@keyframes cg-control-hint-fade {
+  0%,
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes cg-countdown-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.5) rotate(-6deg);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.12) rotate(2deg);
+  }
+  100% {
+    opacity: 0.92;
+    transform: scale(1) rotate(0deg);
+  }
+}
+.cg-countdown {
+  animation: cg-countdown-pop 0.52s cubic-bezier(0.2, 0.9, 0.24, 1.2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cg-snowflake,
+  .cg-golden::before,
+  .cg-basket-catch::before,
+  .cg-countdown {
+    animation: none;
+  }
+  .cg-score-pop,
+  .cg-unbreakable {
+    animation-duration: 0.01s;
+  }
+}
+
 :root {
   /* ── Stariva · Luxury Monochrome palette ─────────────────────────
      Inspired by The Row / Loro Piana / Jil Sander.

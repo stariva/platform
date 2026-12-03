@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { ADVENT_PATH } from "@/lib/advent";
 import { blogPosts } from "@/lib/blog-data";
 import { categories, getProducts } from "@/lib/catalog/service";
+import { CATCH_GAME_PATH } from "@/lib/catch-game";
 import { BIG_TREE_PATH, TREES_PATH, WORKSHOP_PATH } from "@/lib/elka/data";
 import { GIFT_PICKER_PATH } from "@/lib/gift-picker";
 import { IN_STOCK_HREF } from "@/lib/in-stock";
@@ -55,6 +56,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: `${BASE_URL}${TREE_GAME_PATH}`,
+      changeFrequency: "weekly",
+      priority: 0.85,
+    },
+    {
+      url: `${BASE_URL}${CATCH_GAME_PATH}`,
       changeFrequency: "weekly",
       priority: 0.85,
     },

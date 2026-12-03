@@ -3,6 +3,7 @@ import Link from "next/link";
 import { NewYearCountdown } from "@/components/stariva/new-year-countdown";
 import { TrackedLink } from "@/components/stariva/tracked-link";
 import { Button } from "@/components/ui/button";
+import { CATCH_GAME_PATH } from "@/lib/catch-game";
 import { GIFT_PICKER_PATH } from "@/lib/gift-picker";
 import { MEANING_QUIZ_PATH } from "@/lib/meaning-quiz";
 import { NEW_YEAR_MATERIAL_COPY } from "@/lib/new-year";
@@ -103,10 +104,18 @@ export function HeroSection({
                 Не знаете, какие фигурки выбрать?
               </p>
               <TrackedLink
+                href={CATCH_GAME_PATH}
+                goal="newyear_to_catch_game"
+                beforeLeave
+                className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-(--ny-accent) underline underline-offset-4 decoration-(--ny-accent)/30 hover:decoration-(--ny-accent)"
+              >
+                Сыграть в турнирную ловилку «Поймай, они не бьются!» →
+              </TrackedLink>
+              <TrackedLink
                 href={OBEREG_PATH}
                 goal="newyear_to_obereg"
                 beforeLeave
-                className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-(--ny-accent) underline underline-offset-4 decoration-(--ny-accent)/30 hover:decoration-(--ny-accent)"
+                className="inline-flex min-h-11 items-center text-sm font-medium text-(--ny-accent) underline underline-offset-4 decoration-(--ny-accent)/30 hover:decoration-(--ny-accent)"
               >
                 Подобрать оберег {OBEREG_YEAR} года по дате рождения →
               </TrackedLink>
