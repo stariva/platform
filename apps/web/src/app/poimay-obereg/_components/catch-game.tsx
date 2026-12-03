@@ -1,5 +1,6 @@
 "use client";
 
+import { ORPCError } from "@orpc/client";
 import {
   CATCH_GAME_LEADERBOARD_LIMIT,
   type CatchGameFinishRoundInput,
@@ -348,12 +349,19 @@ export function CatchGame() {
         if (cancelled) return;
         setBoard(leaderboard);
         setPhase("register");
-      } catch {
+      } catch (error) {
         if (cancelled) return;
-        try {
-          window.localStorage.removeItem(PLAYER_TOKEN_KEY);
-        } catch {
-          // localStorage недоступен — просто начнём с формы ника
+        // Стираем токен только если сервер точно не знает игрока: при сбое сети
+        // профиль должен восстановиться после перезагрузки.
+        if (
+          error instanceof ORPCError &&
+          error.code === "CATCH_GAME_PLAYER_NOT_FOUND"
+        ) {
+          try {
+            window.localStorage.removeItem(PLAYER_TOKEN_KEY);
+          } catch {
+            // localStorage недоступен — просто начнём с формы ника
+          }
         }
         setPhase("register");
       }

@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { db } from "@stariva/db";
+import { createDatabase } from "@stariva/db/client";
 import { catchGamePlayers, catchGameRounds } from "@stariva/db/schema";
 import type { CatchGameServices } from "@stariva/web-api";
 import {
@@ -38,8 +39,11 @@ function playerShape(
   };
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  return (error as { code?: string })?.code === "23505";
+/** Neon HTTP не умеет интерактивные транзакции — раунды идут через TCP-драйвер. */
+let transactionalDb: ReturnType<typeof createDatabase> | undefined;
+function transactionDb(): ReturnType<typeof createDatabase> {
+  transactionalDb ??= createDatabase("node");
+  return transactionalDb;
 }
 
 async function leaderboard(limit = CATCH_GAME_LEADERBOARD_LIMIT) {
@@ -98,17 +102,17 @@ async function registerCatchGamePlayer(input: { nickname: string }) {
   const playerToken = randomBytes(32).toString("base64url");
   const id = randomUUID();
 
-  try {
-    await db.insert(catchGamePlayers).values({
+  const [inserted] = await db
+    .insert(catchGamePlayers)
+    .values({
       id,
       nickname,
       nicknameKey: nicknameKey(nickname),
       tokenHash: hashPlayerToken(playerToken),
-    });
-  } catch (error) {
-    if (isUniqueViolation(error)) return "nickname_taken" as const;
-    throw error;
-  }
+    })
+    .onConflictDoNothing({ target: catchGamePlayers.nicknameKey })
+    .returning({ id: catchGamePlayers.id });
+  if (!inserted) return "nickname_taken" as const;
 
   const player: CatchGamePlayer = {
     playerId: id,
@@ -140,7 +144,7 @@ async function startCatchGameRound(input: { playerToken: string }) {
   const roundId = randomUUID();
   const seed = randomBytes(4).readUInt32BE(0) % 2_147_483_647;
 
-  return db.transaction(async (tx) => {
+  return transactionDb().transaction(async (tx) => {
     const [player] = await tx
       .select()
       .from(catchGamePlayers)
@@ -191,7 +195,7 @@ function roundIsBetter(
 
 async function finishCatchGameRound(input: CatchGameFinishRoundInput) {
   const now = new Date();
-  const finished = await db.transaction(async (tx) => {
+  const finished = await transactionDb().transaction(async (tx) => {
     const [player] = await tx
       .select()
       .from(catchGamePlayers)
