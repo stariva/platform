@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { GIFT_PICKER_PATH } from "@/lib/gift-picker";
 import { MEANING_QUIZ_PATH } from "@/lib/meaning-quiz";
-import { NEW_YEAR_PATH } from "@/lib/new-year";
+import { NEW_YEAR_BUSINESS_PATH, NEW_YEAR_PATH } from "@/lib/new-year";
 import { OBEREG_PATH } from "@/lib/obereg";
 import { RASKRASKA_PATH } from "@/lib/raskraska";
 import { ELKA_KIT_PATH } from "./nabor-elka/_data";
@@ -45,6 +45,14 @@ test("лендинг новогодних украшений есть в sitemap
   const entries = await sitemapAsBuild();
   const entry = entries.find(
     (item) => new URL(item.url).pathname === NEW_YEAR_PATH,
+  );
+  expect(entry).toBeDefined();
+});
+
+test("раздел новогодних украшений для бизнеса есть в sitemap", async () => {
+  const entries = await sitemapAsBuild();
+  const entry = entries.find(
+    (item) => new URL(item.url).pathname === NEW_YEAR_BUSINESS_PATH,
   );
   expect(entry).toBeDefined();
 });
