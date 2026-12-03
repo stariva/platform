@@ -103,15 +103,12 @@ test("a database failure throws in runtime so degraded renders never enter the I
   }
 });
 
-test("during the image build a database failure degrades gracefully instead of failing the build", async () => {
+test("during the image build a database failure also throws so the deploy cannot bake a degraded catalog", async () => {
   const savedPhase = process.env.NEXT_PHASE;
   process.env.NEXT_PHASE = "phase-production-build";
   try {
     fetchProducts.mockResolvedValue(null);
-    assert.deepEqual(await getProductsResult(), {
-      products: [],
-      status: "unavailable",
-    });
+    await assert.rejects(getProductsResult(), CatalogUnavailableError);
   } finally {
     if (savedPhase === undefined) {
       delete process.env.NEXT_PHASE;
