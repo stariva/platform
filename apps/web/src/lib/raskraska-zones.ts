@@ -131,29 +131,73 @@ function groupSubpaths(
     if (rootA !== rootB) parent[rootB] = rootA;
   };
 
+  // Вложенность: подпуть внутри другого (по рамке и точке) — это либо дырка
+  // (нечётная глубина, принадлежит ближайшему внешнему контуру), либо
+  // отдельная деталь внутри дырки (чётная глубина, своя зона). Без этого
+  // внешний ободок «поглощал» узоры, лежащие в его прорезях.
+  const boxContains = (outer: PathBox, inner: PathBox) =>
+    outer.minX <= inner.minX &&
+    outer.minY <= inner.minY &&
+    outer.maxX >= inner.maxX &&
+    outer.maxY >= inner.maxY;
+  const boxArea = (box: PathBox) =>
+    (box.maxX - box.minX) * (box.maxY - box.minY);
+  const containers = subpaths.map((_, i) => {
+    const boxI = boxes[i];
+    const point = samples[i]?.[0] ??
+      (boxI
+        ? { x: (boxI.minX + boxI.maxX) / 2, y: (boxI.minY + boxI.maxY) / 2 }
+        : null);
+    if (!(boxI && point)) return [] as number[];
+    const result: number[] = [];
+    subpaths.forEach((__, j) => {
+      const boxJ = boxes[j];
+      const pathJ = paths[j];
+      if (j === i || !(boxJ && pathJ)) return;
+      if (boxArea(boxJ) <= boxArea(boxI) || !boxContains(boxJ, boxI)) return;
+      if (ctx.isPointInPath(pathJ, point.x, point.y, fillRule)) result.push(j);
+    });
+    return result;
+  });
+  const depth = containers.map((list) => list.length);
+
+  subpaths.forEach((_, i) => {
+    const d = depth[i] ?? 0;
+    if (d % 2 === 0) return;
+    // Дырка: присоединяем к ближайшему (наименьшему) контуру уровнем выше
+    let owner = -1;
+    let ownerArea = Number.POSITIVE_INFINITY;
+    for (const j of containers[i] ?? []) {
+      const boxJ = boxes[j];
+      if (!boxJ || (depth[j] ?? 0) !== d - 1) continue;
+      const area = boxArea(boxJ);
+      if (area < ownerArea) {
+        owner = j;
+        ownerArea = area;
+      }
+    }
+    if (owner >= 0) union(owner, i);
+  });
+
+  // Пересекающиеся (не вложенные) детали одного уровня — одна зона
   for (let i = 0; i < subpaths.length; i++) {
     for (let j = i + 1; j < subpaths.length; j++) {
       const boxA = boxes[i];
       const boxB = boxes[j];
       if (!(boxA && boxB && boxesOverlap(boxA, boxB))) continue;
-      const samplesA = samples[i] ?? [];
-      const samplesB = samples[j] ?? [];
+      if (depth[i] !== depth[j] || (depth[i] ?? 0) % 2 !== 0) continue;
+      if (containers[i]?.includes(j) || containers[j]?.includes(i)) continue;
       const pathA = paths[i];
       const pathB = paths[j];
       if (!(pathA && pathB)) continue;
       const touches =
-        samplesA.some((point) =>
+        (samples[i] ?? []).some((point) =>
           ctx.isPointInPath(pathB, point.x, point.y, fillRule),
         ) ||
-        samplesB.some((point) =>
+        (samples[j] ?? []).some((point) =>
           ctx.isPointInPath(pathA, point.x, point.y, fillRule),
         );
-      if (
-        touches ||
-        ((samplesA.length === 0 || samplesB.length === 0) && boxA && boxB)
-      ) {
-        union(i, j);
-      }
+      if (touches) union(i, j);
     }
   }
 
