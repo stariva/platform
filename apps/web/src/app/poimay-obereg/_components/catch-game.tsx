@@ -9,17 +9,20 @@ import {
   catchGameNicknameSchema,
 } from "@stariva/web-api/contract";
 import {
+  BellIcon,
   CheckIcon,
   Loader2Icon,
+  type LucideIcon,
   PlayIcon,
   RotateCcwIcon,
   Share2Icon,
+  SnowflakeIcon,
   SparklesIcon,
+  StarIcon,
   TrophyIcon,
   Volume2Icon,
   VolumeXIcon,
 } from "lucide-react";
-import Image from "next/image";
 import {
   type FormEvent,
   useCallback,
@@ -33,6 +36,8 @@ import { Input } from "@/components/ui/input";
 import { reachGoal } from "@/lib/analytics";
 import {
   CATCH_GAME_TITLE,
+  type CatchGameBonus,
+  type CatchGameSpawn,
   catchGameScore,
   catchGameSpawns,
 } from "@/lib/catch-game";
@@ -64,6 +69,17 @@ interface RoundInfo {
   durationMs: number;
 }
 
+interface ActiveObject {
+  el: HTMLDivElement;
+  spawn: CatchGameSpawn;
+  /** Отметка часов падения в момент появления фигурки. */
+  bornWorldMs: number;
+  /** Где фигурка была в прошлом кадре: так зона корзины не «проскакивает». */
+  prevY: number;
+  /** Смещение к корзине, накопленное «Магнитом». */
+  pull: number;
+}
+
 const EMPTY_STATS: LiveStats = {
   score: 0,
   caught: 0,
@@ -85,6 +101,60 @@ const SNOWFLAKES = Array.from({ length: 34 }, (_, index) => ({
   opacity: 0.28 + ((index * 13) % 40) / 100,
   drift: ((index % 5) - 2) * 9,
 }));
+
+const BONUS_KEYS = [
+  "frost",
+  "star",
+  "bell",
+] as const satisfies readonly CatchGameBonus[];
+
+/** Особые фигурки: сколько длится эффект и как он объявляет себя игроку. */
+const BONUS_VIEW = {
+  frost: {
+    durationMs: 4_000,
+    label: "Мороз",
+    banner: "Мороз! Фигурки летят медленнее",
+    color: "#a5e4ff",
+    Icon: SnowflakeIcon,
+  },
+  star: {
+    durationMs: 7_000,
+    label: "Шире",
+    banner: "Корзина стала шире!",
+    color: "#fff3d6",
+    Icon: StarIcon,
+  },
+  bell: {
+    durationMs: 5_000,
+    label: "Магнит",
+    banner: "Колокольчик приманивает фигурки",
+    color: "#a9ecc4",
+    Icon: BellIcon,
+  },
+} satisfies Record<
+  CatchGameBonus,
+  {
+    durationMs: number;
+    label: string;
+    banner: string;
+    color: string;
+    Icon: LucideIcon;
+  }
+>;
+
+const FROST_TIME_SCALE = 0.5;
+const WIDE_BASKET_SCALE = 1.6;
+/** «Магнит» достаёт до фигурок в такой доле ширины сцены от корзины. */
+const MAGNET_REACH = 0.34;
+const MAGNET_PULL_PER_SECOND = 4;
+const FINAL_SPRINT_MS = 10_000;
+const TIER_BANNERS = ["", "Быстрее!", "Ещё быстрее!", "Последний рывок!"];
+const COMBO_MILESTONES: Record<number, string> = {
+  5: "Серия ×5!",
+  10: "Серия ×10 — вот это да!",
+  15: "Серия ×15 — невероятно!",
+  20: "Серия ×20 — высший класс!",
+};
 
 function pluralPlayers(count: number): string {
   const mod10 = count % 10;
@@ -197,21 +267,22 @@ function TournamentTable({
   );
 }
 
+const RULES = [
+  "Ведите корзину одним пальцем или мышью — фигурка в корзине даёт 1 очко.",
+  "Золотая коза даёт 3 очка. Раунд длится 45 секунд и разгоняется: сначала медленно, потом быстрее.",
+  "Снежинка замедляет падение, звезда расширяет корзину, колокольчик приманивает фигурки.",
+  "Промах не страшен: фигурка весело отскакивает, потому что не бьётся.",
+] as const;
+
 function RulesList() {
   return (
     <ul className="grid gap-2.5 text-left text-sm leading-relaxed text-[#f3ede2]/76">
-      <li className="flex gap-2.5">
-        <span className="mt-1 size-1.5 shrink-0 rounded-full bg-[#ffd98a]" />
-        Ведите корзину одним пальцем или мышью — фигурка в корзине даёт 1 очко.
-      </li>
-      <li className="flex gap-2.5">
-        <span className="mt-1 size-1.5 shrink-0 rounded-full bg-[#ffd98a]" />
-        Золотая коза даёт 3 очка. Раунд длится 45 секунд.
-      </li>
-      <li className="flex gap-2.5">
-        <span className="mt-1 size-1.5 shrink-0 rounded-full bg-[#ffd98a]" />
-        Промах не страшен: фигурка весело отскакивает, потому что не бьётся.
-      </li>
+      {RULES.map((rule) => (
+        <li key={rule} className="flex gap-2.5">
+          <span className="mt-1 size-1.5 shrink-0 rounded-full bg-[#ffd98a]" />
+          {rule}
+        </li>
+      ))}
     </ul>
   );
 }
@@ -243,6 +314,18 @@ export function CatchGame() {
   const basketRef = useRef<HTMLDivElement>(null);
   const statsRef = useRef<LiveStats>(EMPTY_STATS);
   const pendingResultRef = useRef<CatchGameFinishRoundInput | null>(null);
+  const frostRef = useRef<HTMLDivElement>(null);
+  const bannerRef = useRef<HTMLDivElement>(null);
+  const bonusChipRef = useRef<Record<CatchGameBonus, HTMLElement | null>>({
+    frost: null,
+    star: null,
+    bell: null,
+  });
+  const bonusBarRef = useRef<Record<CatchGameBonus, HTMLElement | null>>({
+    frost: null,
+    star: null,
+    bell: null,
+  });
   const audioRef = useRef<AudioContext | null>(null);
   const mutedRef = useRef(false);
 
@@ -295,6 +378,15 @@ export function CatchGame() {
       }
     },
     [getAudioContext],
+  );
+
+  const arpeggio = useCallback(
+    (frequencies: number[], type: OscillatorType = "triangle") => {
+      frequencies.forEach((frequency, index) => {
+        window.setTimeout(() => tone(frequency, 0.1, type), index * 60);
+      });
+    },
+    [tone],
   );
 
   const submitResult = useCallback(async (input: CatchGameFinishRoundInput) => {
@@ -518,7 +610,6 @@ export function CatchGame() {
     let targetX = width / 2;
     let frame = 0;
     let finished = false;
-    let lastTime = performance.now();
     let lastTimeLeft = Number.POSITIVE_INFINITY;
     let elapsedMs = 0;
     let pausedMs = 0;
@@ -528,17 +619,35 @@ export function CatchGame() {
     const startedAt = performance.now();
     const spawns = catchGameSpawns(round.seed, round.durationMs);
     const keys = new Set<string>();
-    const active = new Map<
-      number,
-      {
-        el: HTMLDivElement;
-        spawn: (typeof spawns)[number];
-      }
-    >();
+    const active = new Map<number, ActiveObject>();
     let nextSpawn = 0;
 
+    // Эффекты особых фигурок тикают в реальном времени, пока идёт раунд.
+    const bonusLeft: Record<CatchGameBonus, number> = {
+      frost: 0,
+      star: 0,
+      bell: 0,
+    };
+    let timeScale = 1;
+    let basketScale = 1;
+    let frostShown = false;
+    let speedTier = 0;
+    const bannerQueue: string[] = [];
+    let bannerBusyUntil = 0;
+    let lastElapsedMs = 0;
+
+    // Часы падения следуют за временем раунда и отстают от него, пока действует
+    // «Мороз»: позиция фигурки не зависит от частоты кадров.
+    let realMs = 0;
+    let worldMs = 0;
+    const advanceClocks = (realToMs: number) => {
+      worldMs += Math.max(0, realToMs - realMs) * timeScale;
+      realMs = realToMs;
+      return worldMs;
+    };
+
     const clampBasket = (value: number) => {
-      const half = basket.offsetWidth / 2 + 4;
+      const half = (basket.offsetWidth * basketScale) / 2 + 4;
       return Math.min(width - half, Math.max(half, value));
     };
 
@@ -605,9 +714,45 @@ export function CatchGame() {
       basket.classList.add("cg-basket-catch");
     };
 
-    const spawnObject = (spawn: (typeof spawns)[number]) => {
+    const burst = (x: number, y: number, color: string, count: number) => {
+      for (let index = 0; index < count; index += 1) {
+        const el = document.createElement("span");
+        const angle = (index / count) * Math.PI * 2 + Math.random() * 0.6;
+        const distance = 36 + Math.random() * 34;
+        el.className = "cg-spark";
+        el.style.setProperty("--cg-x", `${x}px`);
+        el.style.setProperty("--cg-y", `${y}px`);
+        el.style.setProperty("--cg-dx", `${Math.cos(angle) * distance}px`);
+        el.style.setProperty(
+          "--cg-dy",
+          `${Math.sin(angle) * distance * 0.7 - 30}px`,
+        );
+        el.style.setProperty("--cg-color", color);
+        effectLayer.appendChild(el);
+        window.setTimeout(() => el.remove(), 750);
+      }
+    };
+
+    // Одна витрина для объявлений: пока текст не показался, следующее ждёт очереди.
+    const pumpBanner = (now: number) => {
+      if (bannerQueue.length === 0 || now < bannerBusyUntil) return;
+      const el = bannerRef.current;
+      const text = bannerQueue.shift();
+      if (!el || !text) return;
+      el.textContent = text;
+      el.classList.remove("cg-banner-run");
+      void el.offsetWidth;
+      el.classList.add("cg-banner-run");
+      bannerBusyUntil = now + 1150;
+    };
+
+    const spawnObject = (spawn: CatchGameSpawn, bornWorldMs: number) => {
       const el = document.createElement("div");
-      el.className = cn("cg-falling", spawn.golden && "cg-golden");
+      el.className = cn(
+        "cg-falling",
+        spawn.golden && "cg-golden",
+        spawn.bonus && `cg-bonus cg-bonus-${spawn.bonus}`,
+      );
       const img = document.createElement("img");
       img.src = spawn.golden
         ? "/images/new-year/koza-gold.webp"
@@ -616,16 +761,20 @@ export function CatchGame() {
       img.draggable = false;
       el.appendChild(img);
       objectLayer.appendChild(el);
-      active.set(spawn.index, { el, spawn });
+      active.set(spawn.index, {
+        el,
+        spawn,
+        bornWorldMs,
+        prevY: Number.NEGATIVE_INFINITY,
+        pull: 0,
+      });
     };
 
-    const catchObject = (
-      object: { el: HTMLDivElement; spawn: (typeof spawns)[number] },
-      x: number,
-    ) => {
+    const catchObject = (object: ActiveObject, x: number) => {
       active.delete(object.spawn.index);
       const current = statsRef.current;
       const golden = object.spawn.golden;
+      const bonus = object.spawn.bonus;
       const caught = current.caught + 1;
       const goldenCaught = current.goldenCaught + (golden ? 1 : 0);
       const combo = current.combo + 1;
@@ -641,12 +790,32 @@ export function CatchGame() {
       setStats({ ...next });
       pulseBasket();
       effect("cg-score-pop", golden ? "+3" : "+1", x, height * 0.78, 850);
-      tone(
-        golden ? 880 : 620,
-        golden ? 0.12 : 0.07,
-        golden ? "triangle" : "sine",
-      );
-      if (golden) window.setTimeout(() => tone(1175, 0.1, "triangle"), 65);
+
+      if (golden) {
+        tone(880, 0.12, "triangle");
+        window.setTimeout(() => tone(1175, 0.1, "triangle"), 65);
+        burst(x, height * 0.8, "#ffd98a", 12);
+      } else {
+        tone(620, 0.07, "sine");
+      }
+
+      if (bonus) {
+        const view = BONUS_VIEW[bonus];
+        bonusLeft[bonus] = Math.min(
+          view.durationMs * 1.5,
+          bonusLeft[bonus] + view.durationMs,
+        );
+        bannerQueue.push(view.banner);
+        burst(x, height * 0.8, view.color, 10);
+      }
+      const milestone = COMBO_MILESTONES[combo];
+      if (milestone) bannerQueue.push(milestone);
+      if (bonus) {
+        arpeggio([660, 880, 1320]);
+      } else if (milestone) {
+        arpeggio([523, 659, 784, 1047]);
+      }
+
       object.el.style.transition =
         "transform 250ms cubic-bezier(.2,.8,.3,1), opacity 240ms ease";
       object.el.style.transform = `translate3d(${basketX}px, ${height * 0.88}px, 0) translate(-50%, -50%) scale(.18)`;
@@ -654,11 +823,7 @@ export function CatchGame() {
       window.setTimeout(() => object.el.remove(), 270);
     };
 
-    const missObject = (
-      object: { el: HTMLDivElement; spawn: (typeof spawns)[number] },
-      x: number,
-      rotation: number,
-    ) => {
+    const missObject = (object: ActiveObject, x: number, rotation: number) => {
       active.delete(object.spawn.index);
       const current = statsRef.current;
       const next: LiveStats = {
@@ -728,8 +893,24 @@ export function CatchGame() {
         pauseStartedAt === null ? pausedMs : pausedMs + now - pauseStartedAt;
       elapsedMs = Math.max(0, now - startedAt - hiddenMs);
       const elapsed = elapsedMs;
-      const dt = Math.min(0.045, Math.max(0.001, (now - lastTime) / 1000));
-      lastTime = now;
+      // Шаг — реальное время между кадрами (не больше секунды): движение
+      // корзины и эффекты остаются плавными даже после подвисшего кадра.
+      const roundStepMs = Math.max(0, elapsed - lastElapsedMs);
+      const stepMs = Math.min(1_000, roundStepMs);
+      const dt = stepMs / 1000;
+      lastElapsedMs = elapsed;
+
+      // Эффекты истекают по полному времени раунда, без ограничения шага.
+      for (const key of BONUS_KEYS) {
+        bonusLeft[key] = Math.max(0, bonusLeft[key] - roundStepMs);
+      }
+      // «Мороз» замедляет только падение: таймер и новые фигурки идут своим ходом.
+      timeScale +=
+        ((bonusLeft.frost > 0 ? FROST_TIME_SCALE : 1) - timeScale) *
+        Math.min(1, dt * 9);
+      basketScale +=
+        ((bonusLeft.star > 0 ? WIDE_BASKET_SCALE : 1) - basketScale) *
+        Math.min(1, dt * 10);
 
       const left = keys.has("arrowleft") || keys.has("a") || keys.has("ф");
       const right = keys.has("arrowright") || keys.has("d") || keys.has("в");
@@ -739,22 +920,25 @@ export function CatchGame() {
       } else {
         basketX += (targetX - basketX) * Math.min(1, dt * 15);
       }
-      basket.style.transform = `translate3d(${basketX}px, 0, 0) translateX(-50%)`;
+      basket.style.transform = `translate3d(${basketX}px, 0, 0) translateX(-50%) scaleX(${basketScale})`;
 
       while (nextSpawn < spawns.length) {
         const spawn = spawns[nextSpawn];
         if (!spawn || spawn.atMs > elapsed) break;
-        spawnObject(spawn);
+        // Опоздавшая на кадр фигурка появляется в той точке пути, где ей положено быть.
+        spawnObject(spawn, advanceClocks(spawn.atMs));
         nextSpawn += 1;
       }
+      const worldNow = advanceClocks(elapsed);
 
       const catchY = height * 0.79;
       const floorY = height * 0.91;
-      const catchRadius = basket.offsetWidth * 0.46 + width * 0.012;
+      const catchRadius =
+        basket.offsetWidth * basketScale * 0.46 + width * 0.012;
+      const magnetReach = width * MAGNET_REACH;
 
       for (const object of [...active.values()]) {
-        const age = (elapsed - object.spawn.atMs) / 1000;
-        if (age < 0) continue;
+        const age = (worldNow - object.bornWorldMs) / 1000;
         const wobble = Math.sin(age * 3.2 + object.spawn.index) * 1.15;
         const xPct = Math.min(
           96,
@@ -765,25 +949,76 @@ export function CatchGame() {
         );
         const objectHalf =
           ((object.el.offsetWidth * object.spawn.scale) / 2) * Math.SQRT2 + 2;
-        const x = Math.min(
+        const baseX = (xPct / 100) * width;
+        let x = Math.min(
           width - objectHalf,
-          Math.max(objectHalf, (xPct / 100) * width),
+          Math.max(objectHalf, baseX + object.pull),
         );
+        if (bonusLeft.bell > 0 && Math.abs(basketX - x) <= magnetReach) {
+          x += (basketX - x) * Math.min(1, dt * MAGNET_PULL_PER_SECOND);
+          x = Math.min(width - objectHalf, Math.max(objectHalf, x));
+          object.pull = x - baseX;
+        }
         const y = ((-11 + object.spawn.speedPctPerSecond * age) / 100) * height;
         const rotation =
           object.spawn.spinDirection * age * 34 * object.spawn.scale;
         object.el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) rotate(${rotation}deg) scale(${object.spawn.scale})`;
 
+        // Фигурка ловится в зоне у дна — и в тот кадр, когда она пересекла
+        // линию зоны, даже если на медленном кадре успела пролететь её целиком.
         if (
           y >= catchY &&
-          y <= floorY - height * 0.025 &&
+          (object.prevY < catchY || y <= floorY - height * 0.025) &&
           Math.abs(x - basketX) <= catchRadius
         ) {
           catchObject(object, x);
         } else if (y >= floorY) {
           missObject(object, x, rotation);
         }
+        object.prevY = y;
       }
+
+      // Индикаторы эффектов обновляются напрямую: перерисовывать React каждый кадр незачем.
+      for (const key of BONUS_KEYS) {
+        const leftMs = bonusLeft[key];
+        bonusChipRef.current[key]?.classList.toggle("cg-chip-on", leftMs > 0);
+        if (leftMs > 0) {
+          bonusBarRef.current[key]?.style.setProperty(
+            "transform",
+            `scaleX(${Math.min(1, leftMs / BONUS_VIEW[key].durationMs)})`,
+          );
+        }
+      }
+      const frostOn = bonusLeft.frost > 0;
+      if (frostOn !== frostShown) {
+        frostShown = frostOn;
+        if (frostRef.current)
+          frostRef.current.style.opacity = frostOn ? "1" : "0";
+      }
+      basket.classList.toggle("cg-basket-wide", bonusLeft.star > 0);
+      basket.classList.toggle("cg-basket-magnet", bonusLeft.bell > 0);
+
+      const tier =
+        elapsed >= round.durationMs - FINAL_SPRINT_MS
+          ? 3
+          : elapsed >= round.durationMs * 0.66
+            ? 2
+            : elapsed >= round.durationMs / 3
+              ? 1
+              : 0;
+      if (tier > speedTier) {
+        speedTier = tier;
+        const banner = TIER_BANNERS[tier];
+        if (banner) bannerQueue.push(banner);
+        arpeggio(
+          tier === 3
+            ? [523, 659, 784, 1047]
+            : [440 + tier * 110, 554 + tier * 110],
+          "sine",
+        );
+      }
+      // Объявления идут по часам раунда и ждут очереди друг за другом.
+      pumpBanner(elapsed);
 
       const secondsLeft = Math.max(
         0,
@@ -808,10 +1043,14 @@ export function CatchGame() {
       window.removeEventListener("keydown", keyDown);
       window.removeEventListener("keyup", keyUp);
       document.removeEventListener("visibilitychange", visibilityChange);
+      for (const key of BONUS_KEYS) {
+        bonusChipRef.current[key]?.classList.remove("cg-chip-on");
+      }
+      if (frostRef.current) frostRef.current.style.opacity = "0";
       objectLayer.replaceChildren();
       effectLayer.replaceChildren();
     };
-  }, [phase, round, playerToken, submitResult, tone]);
+  }, [phase, round, playerToken, submitResult, tone, arpeggio]);
 
   const share = async () => {
     const final = finalStats;
@@ -837,6 +1076,7 @@ export function CatchGame() {
 
   const playing = phase === "playing" || phase === "countdown";
   const overlayVisible = phase !== "playing";
+  const urgent = phase === "playing" && timeLeft <= FINAL_SPRINT_MS / 1000;
 
   return (
     <div className="cg-root relative overflow-hidden text-[#f3ede2]">
@@ -848,7 +1088,7 @@ export function CatchGame() {
         )}
         aria-label="Игровое поле: ловите падающие фигурки корзиной"
       >
-        {/* Атмосфера: снег, ветви и шкатулка, из которой всё началось */}
+        {/* Атмосфера: снег и ветви, с которых падают фигурки */}
         <div aria-hidden="true" className="absolute inset-0">
           {SNOWFLAKES.map((flake) => (
             <span
@@ -870,31 +1110,18 @@ export function CatchGame() {
           <span className="absolute inset-x-0 bottom-0 h-[24%] bg-[radial-gradient(ellipse_80%_100%_at_50%_100%,rgba(255,247,237,0.08),transparent_70%)]" />
         </div>
 
-        <div
-          aria-hidden="true"
-          className={cn(
-            "pointer-events-none absolute left-1/2 top-15 z-1 w-20 -translate-x-1/2 rotate-[-4deg] transition-opacity duration-500 sm:w-24",
-            phase === "playing" ? "opacity-58" : "opacity-78",
-          )}
-        >
-          <Image
-            src="/images/new-year/gift-box-open-cutout.webp"
-            alt=""
-            width={610}
-            height={565}
-            sizes="(min-width: 640px) 96px, 80px"
-            priority
-            className="h-auto w-full drop-shadow-[0_18px_34px_rgba(0,0,0,0.38)]"
-          />
-        </div>
-
         {/* HUD */}
         <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex items-start justify-between gap-2 px-3 sm:px-6">
           <div className="max-w-32 truncate rounded-full border border-white/12 bg-black/52 px-3.5 py-2 text-sm backdrop-blur-md sm:max-w-44">
             {player ? player.nickname : "Гость"}
           </div>
           <div className="flex items-center gap-2">
-            <div className="rounded-full border border-white/12 bg-black/52 px-3.5 py-2 text-center backdrop-blur-md">
+            <div
+              className={cn(
+                "rounded-full border border-white/12 bg-black/52 px-3.5 py-2 text-center backdrop-blur-md",
+                urgent && "cg-urgent border-red-300/45",
+              )}
+            >
               <span className="block text-[10px] uppercase tracking-[0.16em] text-[#f3ede2]/58">
                 время
               </span>
@@ -927,10 +1154,59 @@ export function CatchGame() {
           </div>
         </div>
 
+        {/* Второй ряд HUD: серия игрока и активные эффекты особых фигурок */}
+        <div className="pointer-events-none absolute inset-x-0 top-17 z-30 flex items-start justify-between gap-2 px-3 sm:px-6">
+          {playing && stats.combo >= 2 && (
+            <div
+              key={stats.combo}
+              className="cg-combo rounded-full border border-[#ffd98a]/36 bg-black/52 px-3 py-1.5 text-xs text-[#f3ede2]/80 backdrop-blur-md"
+            >
+              серия{" "}
+              <span className="font-serif text-base leading-none text-[#ffd98a]">
+                ×{stats.combo}
+              </span>
+            </div>
+          )}
+          <div className="ml-auto flex gap-1.5">
+            {BONUS_KEYS.map((key) => {
+              const { Icon, label, color } = BONUS_VIEW[key];
+              return (
+                <div
+                  key={key}
+                  ref={(el) => {
+                    bonusChipRef.current[key] = el;
+                  }}
+                  className="cg-chip items-center gap-1.5 rounded-full border border-white/12 bg-black/52 px-2.5 pb-2.5 pt-1.5 text-[11px] font-medium text-[#fff7ed] backdrop-blur-md"
+                >
+                  <Icon
+                    className="size-3"
+                    style={{ color }}
+                    aria-hidden="true"
+                  />
+                  {label}
+                  <span className="cg-chip-track">
+                    <span
+                      ref={(el) => {
+                        bonusBarRef.current[key] = el;
+                      }}
+                      className="cg-chip-fill"
+                      style={{ background: color }}
+                    />
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div ref={frostRef} aria-hidden="true" className="cg-frost" />
         <div ref={objectLayerRef} className="cg-object-layer z-10" />
         <div ref={effectLayerRef} className="cg-effect-layer z-20" />
+        <div ref={bannerRef} aria-hidden="true" className="cg-banner" />
         {playing && (
-          <div ref={basketRef} className="cg-basket" aria-hidden="true" />
+          <div ref={basketRef} className="cg-basket" aria-hidden="true">
+            <span className="cg-basket-aura" />
+          </div>
         )}
 
         {playing && (
@@ -948,7 +1224,7 @@ export function CatchGame() {
                   className="size-4 animate-spin"
                   aria-hidden="true"
                 />
-                Открываем шкатулку…
+                Готовим игру…
               </div>
             )}
 
@@ -966,9 +1242,10 @@ export function CatchGame() {
                     они не бьются!
                   </h1>
                   <p className="mt-4 max-w-md text-base leading-relaxed text-[#f3ede2]/74">
-                    Фигурки сыплются из новогодней шкатулки. Ловите их корзиной,
-                    набирайте очки и поднимайтесь в турнирной таблице. Для игры
-                    нужен только ник — без почты и регистрации.
+                    Фигурки падают с заснеженных ветвей: сначала неспешно, потом
+                    всё быстрее. Ловите их корзиной, набирайте очки и
+                    поднимайтесь в турнирной таблице. Для игры нужен только ник
+                    — без почты и регистрации.
                   </p>
                   <div className="mt-6">
                     <label
@@ -1035,11 +1312,11 @@ export function CatchGame() {
                     {player.roundsPlayed > 0 ? (
                       <>
                         Ваш лучший результат — {player.bestScore}{" "}
-                        {statPluralScore(player.bestScore)}. Золотая коза уже
-                        ждёт где-то в шкатулке.
+                        {statPluralScore(player.bestScore)}. В этом раунде
+                        золотая коза снова прячется среди фигурок.
                       </>
                     ) : (
-                      "Это ваш первый раунд. Золотая коза уже ждёт где-то в шкатулке."
+                      "Это ваш первый раунд. Золотая коза уже прячется среди фигурок."
                     )}
                   </p>
                   {formError && (
