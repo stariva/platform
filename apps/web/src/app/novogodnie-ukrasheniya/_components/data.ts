@@ -23,12 +23,12 @@ export const NEW_YEAR_EXAMPLES = [
 
 export const NEW_YEAR_VIDEOS = {
   wide: {
-    src: "/videos/new-year/star-in-hands.mp4",
-    poster: "/videos/new-year/star-in-hands-poster.webp",
+    src: "/videos/new-year/russkaya-skazka-box-to-tree.mp4",
+    poster: "/videos/new-year/russkaya-skazka-box-to-tree-poster.webp",
     label:
-      "Красная новогодняя звезда с молочным орнаментом в руках на фоне ёлки",
-    title: "Форма и объём",
-    text: "Фигурка в руке — видно настоящий масштаб и тёплый красный оттенок в домашнем свете.",
+      "Красные новогодние фигурки с молочным орнаментом вылетают из подарочной коробки и развешиваются на ёлке в свете гирлянды",
+    title: "Из коробки — на ёлку",
+    text: "Вся коллекция за десять секунд: фигурки вылетают из футляра и занимают свои места среди еловых лап.",
   },
   vertical: [
     {
