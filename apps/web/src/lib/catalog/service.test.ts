@@ -103,9 +103,11 @@ test("a database failure throws in runtime so degraded renders never enter the I
   }
 });
 
-test("during the image build a database failure also throws so the deploy cannot bake a degraded catalog", async () => {
+test("during a production build a database failure throws by default so release cannot bake a degraded catalog", async () => {
   const savedPhase = process.env.NEXT_PHASE;
+  const savedAllow = process.env.CATALOG_ALLOW_BUILD_WITHOUT_DB;
   process.env.NEXT_PHASE = "phase-production-build";
+  delete process.env.CATALOG_ALLOW_BUILD_WITHOUT_DB;
   try {
     fetchProducts.mockResolvedValue(null);
     await assert.rejects(getProductsResult(), CatalogUnavailableError);
@@ -114,6 +116,36 @@ test("during the image build a database failure also throws so the deploy cannot
       delete process.env.NEXT_PHASE;
     } else {
       process.env.NEXT_PHASE = savedPhase;
+    }
+    if (savedAllow === undefined) {
+      delete process.env.CATALOG_ALLOW_BUILD_WITHOUT_DB;
+    } else {
+      process.env.CATALOG_ALLOW_BUILD_WITHOUT_DB = savedAllow;
+    }
+  }
+});
+
+test("compile-only builds may explicitly allow an empty catalog without a database", async () => {
+  const savedPhase = process.env.NEXT_PHASE;
+  const savedAllow = process.env.CATALOG_ALLOW_BUILD_WITHOUT_DB;
+  process.env.NEXT_PHASE = "phase-production-build";
+  process.env.CATALOG_ALLOW_BUILD_WITHOUT_DB = "true";
+  try {
+    fetchProducts.mockResolvedValue(null);
+    assert.deepEqual(await getProductsResult(), {
+      products: [],
+      status: "unavailable",
+    });
+  } finally {
+    if (savedPhase === undefined) {
+      delete process.env.NEXT_PHASE;
+    } else {
+      process.env.NEXT_PHASE = savedPhase;
+    }
+    if (savedAllow === undefined) {
+      delete process.env.CATALOG_ALLOW_BUILD_WITHOUT_DB;
+    } else {
+      process.env.CATALOG_ALLOW_BUILD_WITHOUT_DB = savedAllow;
     }
   }
 });

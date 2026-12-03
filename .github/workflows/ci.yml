@@ -35,6 +35,11 @@ jobs:
 
       - name: Build
         run: bun run build
+        env:
+          # Это compile-only проверка PR: artefact никуда не деплоится, поэтому
+          # здесь допустим пустой каталог. Release Docker build такой переменной
+          # не получает и обязан подключиться к боевой базе.
+          CATALOG_ALLOW_BUILD_WITHOUT_DB: "true"
 
   lint:
     runs-on: ubuntu-latest

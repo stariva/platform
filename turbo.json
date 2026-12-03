@@ -69,6 +69,7 @@
   },
   "globalEnv": [
     "POSTGRES_URL",
+    "CATALOG_ALLOW_BUILD_WITHOUT_DB",
     "APP_URL",
     "NEXT_PUBLIC_APP_NAME",
     "NEXT_PUBLIC_APP_SHORT_NAME",
