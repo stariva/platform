@@ -28,9 +28,19 @@ function resolveMinLevel(): LogLevel {
 
 const minLevel = resolveMinLevel();
 
-function serializeError(error: unknown): LogMeta {
+function serializeError(error: unknown, depth = 0): LogMeta {
   if (error instanceof Error) {
-    return { name: error.name, message: error.message, stack: error.stack };
+    const serialized: LogMeta = {
+      name: error.name,
+      message: error.message,
+      stack: error.stack,
+    };
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === "string") serialized.code = code;
+    if (depth < 5 && error.cause !== undefined) {
+      serialized.cause = serializeError(error.cause, depth + 1);
+    }
+    return serialized;
   }
   return { error: String(error) };
 }

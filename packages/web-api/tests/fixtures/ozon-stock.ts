@@ -2,6 +2,7 @@ import { mock } from "bun:test";
 import assert from "node:assert/strict";
 import { and, eq, inArray, isNotNull, lt, type SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
+import { withDbRetry } from "../../../db/src/retry";
 
 const product = {
   slug: "vase",
@@ -17,12 +18,14 @@ const updateFilters: string[] = [];
 let updateSets: { stockAvailable: number }[] = [];
 let updateMatches = true;
 let filters: string[] = [];
+let failNextSelect: Error | null = null;
 mock.module("@stariva/db", () => ({
   and,
   eq,
   inArray,
   isNotNull,
   lt,
+  withDbRetry,
   db: {
     update: () => ({
       set: (values: { stockAvailable: number }) => ({
@@ -38,6 +41,11 @@ mock.module("@stariva/db", () => ({
     select: () => ({
       from: () => ({
         where: async (condition: SQL) => {
+          if (failNextSelect) {
+            const error = failNextSelect;
+            failNextSelect = null;
+            throw error;
+          }
           filters.push(new PgDialect().sqlToQuery(condition).sql);
           return rows.map((row) => ({ ...row }));
         },
@@ -194,6 +202,10 @@ warehouseStocks = [
   { sku: 123, warehouse_id: 2, free_stock: 0 },
   { sku: "123", warehouse_id: 1, free_stock: 3 },
 ];
+// A zombie TCP connection must not fail the cron task: the retry uses a fresh one.
+failNextSelect = Object.assign(new Error("Failed query"), {
+  cause: Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" }),
+});
 const pulled = await pullStockFromOzon();
 assert.deepEqual(warehouseRequests, [{ sku: ["123"], limit: 1000 }]);
 assert.deepEqual(pulled, {
