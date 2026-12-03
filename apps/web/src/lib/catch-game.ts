@@ -65,7 +65,9 @@ export function catchGameSpawns(
   let atMs = 450;
   let index = 0;
 
-  while (atMs < durationMs - 350) {
+  // Самая медленная фигурка (34%/с) проходит от −11% до зоны захвата (79%)
+  // за ~2,65 с — последняя должна успеть долететь до финиша.
+  while (atMs < durationMs - 2_900) {
     const progress = atMs / durationMs;
     const ornamentId =
       CATCH_GAME_ORNAMENT_IDS.at(
