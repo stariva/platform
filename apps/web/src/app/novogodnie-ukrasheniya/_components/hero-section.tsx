@@ -86,7 +86,7 @@ export function HeroSection({
             <p className="mt-4 max-w-md text-[13px] leading-snug text-taupe">
               {deadlinePassed ? (
                 <>
-                  Изготовим за 2–4 дня, доставка Ozon. До Нового года{" "}
+                  Изготовим за 1–2 дня, доставка Ozon. До Нового года{" "}
                   <NewYearCountdown />.
                 </>
               ) : (
@@ -184,7 +184,7 @@ export function HeroSection({
         <span aria-hidden="true">✳</span>
         <span>Лёгкие и небьющиеся · с подвесами</span>
         <span aria-hidden="true">✳</span>
-        <span>Изготовим за 2–4 дня · доставка Ozon обычно около 150 ₽</span>
+        <span>Изготовим за 1–2 дня · доставка Ozon обычно около 150 ₽</span>
       </div>
     </>
   );

@@ -129,7 +129,7 @@ export function SelectOrnamentButton({
 }
 
 function stockLabel(product: NewYearConfiguratorProduct): string {
-  return purchasable(product) ? "Изготовим за 2–4 дня" : "Скоро появится";
+  return purchasable(product) ? "Изготовим за 1–2 дня" : "Скоро появится";
 }
 
 function StepLabel({
@@ -1645,7 +1645,7 @@ export function NewYearConfigurator({
               )}
             </Button>
             <p className="mt-3 text-xs leading-relaxed text-taupe">
-              Создадим ваш набор в мастерской после оплаты за 2–4 дня. Доставка
+              Создадим ваш набор в мастерской после оплаты за 1–2 дня. Доставка
               в удобный пункт выдачи Ozon обычно стоит около 150 ₽ — точная
               сумма рассчитается на следующем шаге.
             </p>

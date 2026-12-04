@@ -342,7 +342,7 @@ export function ProductForm({
               <FieldRow
                 label="Срок изготовления от, дней"
                 htmlFor="leadTimeMinDays"
-                hint="Пусто — общий срок «2–4 дня»"
+                hint="Пусто — общий срок «2–4 дня», у новогодних «1–2 дня»"
               >
                 <Input
                   id="leadTimeMinDays"

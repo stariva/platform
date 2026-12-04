@@ -34,7 +34,7 @@ function ornamentFulfillmentLabel(
 ): string {
   if (isCatalogProductBuyable(product)) return "В наличии · доставка Ozon";
   if (isNewYearProductPurchasable(product)) {
-    return "Изготовим за 2–4 дня · доставка Ozon";
+    return "Изготовим за 1–2 дня · доставка Ozon";
   }
   if (unavailable) return "Не удалось проверить цену и наличие";
   return product ? "Сейчас нет в продаже" : "Готовим к продаже";

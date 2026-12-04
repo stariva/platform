@@ -19,6 +19,12 @@ const PRINTED_SUBCATEGORIES = new Set([
   "gift_boxes",
 ]);
 
+/**
+ * Печатные сезонные изделия производятся быстрее плетёных: если в строке
+ * срок не задан, витрина обещает 1–2 дня, а не общие 2–4 из made-to-order.ts.
+ */
+const PRINTED_LEAD_TIME_DAYS = { min: 1, max: 2 };
+
 /** Строка таблицы products → модель витрины. Цены в базе — в копейках. */
 export function productRowToProduct(row: ProductRow): Product {
   const ozonSku = row.ozonSku ?? undefined;
@@ -55,7 +61,9 @@ export function productRowToProduct(row: ProductRow): Product {
     leadTimeDays:
       row.leadTimeMinDays !== null && row.leadTimeMaxDays !== null
         ? { min: row.leadTimeMinDays, max: row.leadTimeMaxDays }
-        : undefined,
+        : PRINTED_SUBCATEGORIES.has(row.subcategory)
+          ? PRINTED_LEAD_TIME_DAYS
+          : undefined,
     material: PRINTED_SUBCATEGORIES.has(row.subcategory)
       ? undefined
       : row.material || DEFAULT_MATERIAL,

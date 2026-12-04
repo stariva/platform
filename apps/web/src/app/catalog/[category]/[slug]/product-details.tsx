@@ -155,7 +155,7 @@ function productSpecs(product: Product, categorySlug: string): Spec[] {
 }
 
 /**
- * Покупка сезонного новогоднего изделия: печать за 2–4 дня и оплата на сайте,
+ * Покупка сезонного новогоднего изделия: печать за 1–2 дня и оплата на сайте,
  * без заявки мастеру, мерок и предоплаты. Отдельные фигурки уходят
  * в конфигуратор набора, наборы и футляры кладутся в корзину сразу.
  */
@@ -179,7 +179,7 @@ function NewYearPurchasePanel({
       <div className="mb-8 rounded-xl border border-espresso/8 bg-sand p-5">
         <div className="flex items-center gap-2 label-caps text-[11px] text-terracotta mb-2">
           <span className="size-1.5 rounded-full bg-terracotta" />
-          Новогодняя коллекция · изготовим за 2–4 дня
+          Новогодняя коллекция · изготовим за 1–2 дня
         </div>
         {meaning && (
           <p className="text-espresso text-[13px] font-medium leading-snug mb-2">
@@ -217,7 +217,7 @@ function NewYearPurchasePanel({
       <div className="mb-8 rounded-xl border border-espresso/8 bg-sand p-5">
         <div className="flex items-center gap-2 label-caps text-[11px] text-terracotta mb-2">
           <span className="size-1.5 rounded-full bg-terracotta" />
-          Новогодняя коллекция · изготовим за 2–4 дня
+          Новогодняя коллекция · изготовим за 1–2 дня
         </div>
         <p className="text-taupe text-[13px] leading-relaxed mb-5">
           Футляр продаётся вместе с фигурками — минимальный заказ{" "}
@@ -248,7 +248,7 @@ function NewYearPurchasePanel({
     <div className="mb-8 rounded-xl border border-espresso/8 bg-sand p-5">
       <div className="flex items-center gap-2 label-caps text-[11px] text-terracotta mb-2">
         <span className="size-1.5 rounded-full bg-terracotta" />
-        Новогодняя коллекция · изготовим за 2–4 дня
+        Новогодняя коллекция · изготовим за 1–2 дня
       </div>
       <p className="text-taupe text-[13px] leading-relaxed mb-5">
         {yearObereg

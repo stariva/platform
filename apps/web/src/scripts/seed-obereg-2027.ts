@@ -31,15 +31,15 @@ const row = {
     "Скидка 25% при добавлении к новогоднему набору, 50% — 6 декабря",
   ],
   madeToOrder: true,
-  leadTimeMinDays: 2,
-  leadTimeMaxDays: 4,
+  leadTimeMinDays: 1,
+  leadTimeMaxDays: 2,
   stockAvailable: 0,
   sellOnOzon: false,
   featured: false,
   sortOrder: -10,
   seoTitle: "Оберег 2027 — большая подвеска с Красной Козой | Stariva",
   seoDescription:
-    "Большой новогодний оберег «2027» с козочкой внутри нуля: сувенир года для ёлки, дома и подарка. Изготовим за 2–4 дня, доставка Ozon.",
+    "Большой новогодний оберег «2027» с козочкой внутри нуля: сувенир года для ёлки, дома и подарка. Изготовим за 1–2 дня, доставка Ozon.",
 };
 
 await db
