@@ -27,7 +27,9 @@ const PRINTED_SUBCATEGORIES = new Set([
 export function productRowToProduct(row: ProductRow): Product {
   const ozonSku = row.ozonSku ?? undefined;
   const seasonalSubcategory = newYearSubcategoryFor(row);
-  // Миграция 0097 не меняет старые сезонные строки в planters.
+  // Сезонные строки в legacy-подкатегории planters показываем со сроком
+  // коллекции даже до применения миграции 0097: их прежние значения в базе
+  // остались от макраме-сроков и противоречили бы лендингу.
   const legacySeasonal =
     seasonalSubcategory !== undefined && row.subcategory === "planters";
   const seasonalImage = newYearProductImage({ images: [], slug: row.slug });
