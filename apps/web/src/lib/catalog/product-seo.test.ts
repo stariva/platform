@@ -40,11 +40,28 @@ test("seasonal figurines still filed under planters get the printed tail", () =>
     slug: ornamentSlug(ornaments[0].id),
     subcategory: "planters",
   } as Product;
-  assert.match(productMetaDescription(legacy), /Небьющиеся/);
+  assert.match(
+    productMetaDescription(legacy),
+    /Небьющиеся, печатаем за 1–2 дня/,
+  );
   const planter = {
     ...product,
     slug: "kashpo",
     subcategory: "planters",
   } as Product;
   assert.match(productMetaDescription(planter), /Ручная работа/);
+});
+
+test("keeps an explicit seasonal lead time even when the lead is truncated", () => {
+  const seasonal: Product = {
+    ...product,
+    subcategory: "ornaments",
+    shortDescription: "слово ".repeat(33).trim(),
+    leadTimeDays: { min: 2, max: 4 },
+  };
+
+  const description = productMetaDescription(seasonal);
+  assert.ok(description.length <= 160);
+  assert.match(description, /печатаем за 2–4 дня/);
+  assert.doesNotMatch(description, /1–2 дня/);
 });

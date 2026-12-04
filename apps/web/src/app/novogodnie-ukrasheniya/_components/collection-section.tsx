@@ -13,6 +13,7 @@ import {
   type NewYearSharedOrnamentSpecs,
   newYearDisplayName,
   newYearProductImage,
+  newYearProductLeadTime,
   ornamentDetailForSlug,
   ornamentIdForSlug,
   ornamentMeaningForSlug,
@@ -33,8 +34,8 @@ function ornamentFulfillmentLabel(
   unavailable: boolean,
 ): string {
   if (isCatalogProductBuyable(product)) return "В наличии · доставка Ozon";
-  if (isNewYearProductPurchasable(product)) {
-    return "Изготовим за 2–4 дня · доставка Ozon";
+  if (product && isNewYearProductPurchasable(product)) {
+    return `Изготовим за ${newYearProductLeadTime(product)} · доставка Ozon`;
   }
   if (unavailable) return "Не удалось проверить цену и наличие";
   return product ? "Сейчас нет в продаже" : "Готовим к продаже";

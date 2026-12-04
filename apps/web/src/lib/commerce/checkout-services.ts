@@ -3,8 +3,7 @@ import { normalizeTelegramHandle } from "@stariva/web-api/contract";
 import { attributionFromRequest } from "@/lib/campaign-attribution";
 import { saveCheckoutLeadService } from "@/lib/cart/server-services";
 import { LEGAL_VERSION } from "@/lib/legal";
-import { MADE_TO_ORDER_DAYS } from "@/lib/made-to-order";
-import { NEW_YEAR_PARCEL } from "@/lib/new-year";
+import { NEW_YEAR_LEAD_TIME, NEW_YEAR_PARCEL } from "@/lib/new-year";
 import {
   checkBusinessDeliveryClient,
   isOzonBusinessDeliveryConfigured,
@@ -570,7 +569,7 @@ export const checkoutServices: CheckoutServices = {
         priceFallback: deliveryQuote.available
           ? deliveryQuote.fallback === true
           : false,
-        leadTime: MADE_TO_ORDER_DAYS,
+        leadTime: NEW_YEAR_LEAD_TIME,
       });
     } catch (error) {
       if (error instanceof InstantOrderTotalChangedError) {

@@ -144,7 +144,8 @@ function groupSubpaths(
     (box.maxX - box.minX) * (box.maxY - box.minY);
   const containers = subpaths.map((_, i) => {
     const boxI = boxes[i];
-    const point = samples[i]?.[0] ??
+    const point =
+      samples[i]?.[0] ??
       (boxI
         ? { x: (boxI.minX + boxI.maxX) / 2, y: (boxI.minY + boxI.maxY) / 2 }
         : null);

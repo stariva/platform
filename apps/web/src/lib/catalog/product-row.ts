@@ -1,6 +1,10 @@
 import type { ProductRow } from "@stariva/db/schema";
 import type { Product } from "@/lib/catalog/types";
-import { newYearProductImage } from "@/lib/new-year";
+import {
+  NEW_YEAR_LEAD_TIME_DAYS,
+  newYearProductImage,
+  newYearSubcategoryFor,
+} from "@/lib/new-year";
 import { toShortDescription } from "@/lib/ozon/transformers";
 import { sanitizeDescriptionHtml } from "./sanitize-html";
 
@@ -22,6 +26,12 @@ const PRINTED_SUBCATEGORIES = new Set([
 /** Строка таблицы products → модель витрины. Цены в базе — в копейках. */
 export function productRowToProduct(row: ProductRow): Product {
   const ozonSku = row.ozonSku ?? undefined;
+  const seasonalSubcategory = newYearSubcategoryFor(row);
+  // Сезонные строки в legacy-подкатегории planters показываем со сроком
+  // коллекции даже до применения миграции 0097: их прежние значения в базе
+  // остались от макраме-сроков и противоречили бы лендингу.
+  const legacySeasonal =
+    seasonalSubcategory !== undefined && row.subcategory === "planters";
   const seasonalImage = newYearProductImage({ images: [], slug: row.slug });
   const fallbackImage =
     seasonalImage === "/placeholder.jpg" ? PLACEHOLDER_IMAGE : seasonalImage;
@@ -52,10 +62,13 @@ export function productRowToProduct(row: ProductRow): Product {
     inStock: ozonSku !== undefined && row.stockAvailable > 0,
     stockAvailable: row.stockAvailable,
     madeToOrder: row.madeToOrder,
-    leadTimeDays:
-      row.leadTimeMinDays !== null && row.leadTimeMaxDays !== null
+    leadTimeDays: legacySeasonal
+      ? NEW_YEAR_LEAD_TIME_DAYS
+      : row.leadTimeMinDays !== null && row.leadTimeMaxDays !== null
         ? { min: row.leadTimeMinDays, max: row.leadTimeMaxDays }
-        : undefined,
+        : seasonalSubcategory
+          ? NEW_YEAR_LEAD_TIME_DAYS
+          : undefined,
     material: PRINTED_SUBCATEGORIES.has(row.subcategory)
       ? undefined
       : row.material || DEFAULT_MATERIAL,
