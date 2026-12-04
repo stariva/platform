@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ProductRow } from "@stariva/db/schema";
+import { YEAR_OBEREG_2027_SLUG } from "@/lib/new-year";
 import { productRowToProduct } from "./product-row";
 
 const row: ProductRow = {
@@ -129,5 +130,39 @@ test("does not show material for printed New Year subcategories", () => {
   assert.equal(
     productRowToProduct({ ...row, subcategory: "lampshades" }).material,
     "100% хлопок",
+  );
+});
+
+test("uses checkout lead time for legacy seasonal products, without changing other planters", () => {
+  const legacyRow = {
+    ...row,
+    subcategory: "planters",
+    leadTimeMinDays: 2,
+    leadTimeMaxDays: 4,
+  } as const;
+
+  for (const slug of [
+    YEAR_OBEREG_2027_SLUG,
+    "novogodnee-ukrashenie-ptitsa",
+    "novogodniy-nabor-zimniy-les",
+    "novogodnyaya-podarochnaya-korobka",
+  ]) {
+    assert.deepEqual(productRowToProduct({ ...legacyRow, slug }).leadTimeDays, {
+      min: 1,
+      max: 2,
+    });
+  }
+  assert.deepEqual(
+    productRowToProduct({ ...legacyRow, slug: "kashpo" }).leadTimeDays,
+    { min: 2, max: 4 },
+  );
+  assert.deepEqual(
+    productRowToProduct({
+      ...legacyRow,
+      slug: YEAR_OBEREG_2027_SLUG,
+      leadTimeMinDays: null,
+      leadTimeMaxDays: null,
+    }).leadTimeDays,
+    { min: 1, max: 2 },
   );
 });

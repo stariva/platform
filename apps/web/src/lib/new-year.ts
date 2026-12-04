@@ -1,6 +1,7 @@
 import { productSlugSchema } from "@stariva/validators";
 import { z } from "zod";
 import type { Product } from "./catalog/types";
+import { madeToOrderLeadTime } from "./made-to-order";
 
 /** Merchandising only: prices, photos and descriptions always come from products.
  * Publish figurines as interior / ornaments, sets as interior / ornament_sets
@@ -36,7 +37,19 @@ export const NEW_YEAR_PARCEL = {
  * уходит в заказ и письма покупателю, а витринный по строке товара —
  * в lead_time_min/max_days (1 и 2) и текстах лендингов.
  */
-export const NEW_YEAR_LEAD_TIME = "1–2 дня";
+export const NEW_YEAR_LEAD_TIME_DAYS = { min: 1, max: 2 } as const;
+export const NEW_YEAR_LEAD_TIME = madeToOrderLeadTime({
+  leadTimeDays: NEW_YEAR_LEAD_TIME_DAYS,
+});
+
+/** Срок на витрине: указанный для товара или общий для новогодней коллекции. */
+export function newYearProductLeadTime(
+  product: Pick<Product, "leadTimeDays">,
+): string {
+  return product.leadTimeDays
+    ? madeToOrderLeadTime(product)
+    : NEW_YEAR_LEAD_TIME;
+}
 
 /** Отдельные фигурки печатаются партиями: меньше этого количества заказ не принимаем. */
 export const MIN_NEW_YEAR_ORNAMENT_QUANTITY = 7;
