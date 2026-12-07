@@ -309,6 +309,14 @@ const createSchema = z.object({
   order_number: z.string().min(1),
   postings: z.array(z.object({ posting_number: z.string().min(1) })),
 });
+const postingInfoSchema = z.object({
+  postings: z.array(
+    z.object({
+      posting_number: z.string().min(1),
+      status: z.string().min(1).nullish(),
+    }),
+  ),
+});
 
 /** «1250.50» → 125050 копеек; без плавающей точки. */
 function toKopecks(amount: string): number {
@@ -595,4 +603,29 @@ export async function createParcelShipment(
     throw new ParcelNotApprovedError(parcel, error);
   }
   return parcel;
+}
+
+export interface BusinessPostingInfo {
+  postingNumber: string;
+  /** Технический статус Ozon, обычно lowercase: ready_for_pickup, delivered. */
+  status: string | null;
+}
+
+/**
+ * Свежие статусы отправлений Ozon Доставки для бизнеса. Push-уведомлений у
+ * этого API нет, поэтому витрина опрашивает его из воркера.
+ */
+export async function getBusinessPostingsInfo(
+  postingNumbers: string[],
+): Promise<BusinessPostingInfo[]> {
+  if (postingNumbers.length === 0) return [];
+  const data = await call(
+    "/v1/posting/info",
+    { posting_numbers: postingNumbers },
+    postingInfoSchema,
+  );
+  return data.postings.map((posting) => ({
+    postingNumber: posting.posting_number,
+    status: posting.status ?? null,
+  }));
 }

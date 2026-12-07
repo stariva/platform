@@ -1,6 +1,7 @@
 import { emailEventsWorkflow } from "./email-events";
 import { madeToOrderDeliveryWorkflow } from "./made-to-order-delivery";
 import { npdIssuingWatchWorkflow } from "./npd-issuing-watch";
+import { ozonOrderStatusSyncWorkflow } from "./ozon-order-status-sync";
 import { ozonPvzSyncWorkflow } from "./ozon-pvz-sync";
 import { ozonStockSyncWorkflow } from "./ozon-stock-sync";
 import { pagespeedScanWorkflow } from "./pagespeed-scan";
@@ -23,6 +24,7 @@ export const workflows = [
   emailEventsWorkflow,
   ozonStockSyncWorkflow,
   ozonPvzSyncWorkflow,
+  ozonOrderStatusSyncWorkflow,
   madeToOrderDeliveryWorkflow,
   pagespeedScanWorkflow,
   siteHealthScanWorkflow,

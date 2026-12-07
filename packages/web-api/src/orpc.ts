@@ -27,6 +27,7 @@ import {
   type MaterialUrlResult,
   type OrderDetails,
   type OrderView,
+  type OzonOrderDeliverySyncResult,
   type PhoneCheck,
   type QuoteInput,
   type RedeemWorkshopInput,
@@ -95,6 +96,11 @@ export interface WebServices {
   sweepMadeToOrderDeliveries: (options?: {
     orders?: boolean;
   }) => Promise<MadeToOrderDeliverySweepResult>;
+  /**
+   * Опрос статусов активных отправлений Ozon и письма покупателям:
+   * apps/web/src/lib/commerce/ozon-delivery-sync.ts.
+   */
+  syncOzonOrderDeliveryStatuses: () => Promise<OzonOrderDeliverySyncResult>;
   /** События доставки Postbox из Data Streams: @stariva/emails (postbox-sync). */
   syncEmailEvents: () => Promise<EmailEventsSyncResult>;
   /** Токен антиспама для форм входа: секрет better-auth живёт в витрине. */

@@ -58,6 +58,7 @@ const order: OrderRow = {
   ozonShipmentStatus: "pending",
   ozonShipmentAttemptId: null,
   ozonShipmentAttemptedAt: null,
+  ozonStatusCheckedAt: null,
   createdAt: new Date("2026-10-02T10:00:00Z"),
   paidAt: null,
 };

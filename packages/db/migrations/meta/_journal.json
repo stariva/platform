@@ -687,6 +687,20 @@
       "when": 1796368553865,
       "tag": "0097_new_year_lead_time",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796646907030,
+      "tag": "0098_naive_komodo",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1796649651761,
+      "tag": "0099_ozon_status_checked_at",
+      "breakpoints": true
     }
   ]
 }

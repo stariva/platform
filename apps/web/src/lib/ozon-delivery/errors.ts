@@ -8,12 +8,24 @@
  */
 export class OzonDeliveryError extends Error {
   readonly infrastructure: boolean;
+  /** HTTP-статус ответа Ozon; нет — запрос до Ozon не дошёл или ответ не разобран. */
+  readonly status: number | undefined;
 
-  constructor(message: string, infrastructure: boolean) {
+  constructor(message: string, infrastructure: boolean, status?: number) {
     super(message);
     this.name = "OzonDeliveryError";
     this.infrastructure = infrastructure;
+    this.status = status;
   }
+}
+
+/** Ozon ответил, что такого отправления нет: например, его ищут не по той схеме. */
+export function isOzonNotFoundError(error: unknown): boolean {
+  if (!(error instanceof OzonDeliveryError)) return false;
+  return (
+    error.status === 404 ||
+    (error.status === 400 && /not[\s_]?found/i.test(error.message))
+  );
 }
 
 export function isOzonInfrastructureError(

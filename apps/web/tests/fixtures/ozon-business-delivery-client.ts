@@ -8,6 +8,7 @@ const env: Record<string, string | number | undefined> = {
 mock.module("@/env", () => ({ env }));
 const {
   createParcelShipment,
+  getBusinessPostingsInfo,
   isOzonBusinessDeliveryConfigured,
   probeOzonBusinessDelivery,
   quoteParcel,
@@ -289,6 +290,26 @@ test("a short auth blip is ridden out with the same fresh token", async () => {
   expect(quote.available).toBe(false);
   expect(fetchSpy).toHaveBeenCalledTimes(5);
   expect(headersOf(4).Authorization).toBe("Bearer tok2");
+});
+
+test("posting info asks the statuses of the whole batch at once", async () => {
+  fetchSpy.mockResolvedValueOnce(tokenResponse()).mockResolvedValueOnce(
+    json({
+      postings: [
+        { posting_number: "posting-1", status: "ready_for_pickup" },
+        { posting_number: "posting-2", status: "delivered" },
+      ],
+    }),
+  );
+
+  expect(await getBusinessPostingsInfo(["posting-1", "posting-2"])).toEqual([
+    { postingNumber: "posting-1", status: "ready_for_pickup" },
+    { postingNumber: "posting-2", status: "delivered" },
+  ]);
+  expect(urlOf(1)).toBe("https://api-delivery.ozon.ru/v1/posting/info");
+  expect(bodyOf(1)).toEqual({
+    posting_numbers: ["posting-1", "posting-2"],
+  });
 });
 
 test("the health probe pings the cheapest endpoint without side effects", async () => {

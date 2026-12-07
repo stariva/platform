@@ -1,3 +1,4 @@
+import { isOzonDeliveryOrder } from "@stariva/emails";
 import type { OrderServices } from "@stariva/web-api";
 import { baseEnv, env } from "@/env";
 import { LEGAL_VERSION } from "@/lib/legal";
@@ -104,7 +105,10 @@ export const orderServices: OrderServices = {
     // Посылка под заказ идёт через Delivery API, Seller API её статусы не знает
     const postings =
       order.kind === "stock"
-        ? await getPostingStatuses(order.ozonPostingNumbers)
+        ? await getPostingStatuses(
+            order.ozonPostingNumbers,
+            order.checkoutSnapshot,
+          )
         : [];
     const fields =
       order.kind === "made_to_order"
@@ -138,6 +142,7 @@ export const orderServices: OrderServices = {
       deliveryDates: deliveryDatesView(order),
       hasEmail: Boolean(email),
       trackingNumber: order.trackingNumber,
+      ozonDelivery: isOzonDeliveryOrder(order),
       items: items.map((i) => ({
         id: i.id,
         name: i.name,

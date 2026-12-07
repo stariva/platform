@@ -62,7 +62,7 @@ export {
 export { sendKitAccessEmail } from "./kit-access";
 export { wasEmailSent } from "./log";
 export { sendOrderStatusEmail } from "./order";
-export type { OrderEmailOrder } from "./order-email";
+export { isOzonDeliveryOrder, type OrderEmailOrder } from "./order-email";
 export {
   type EmailEventsSyncResult,
   isPostboxEventsConfigured,

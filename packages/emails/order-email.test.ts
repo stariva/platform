@@ -15,9 +15,11 @@ const order = {
   leadTime: "2–3 недели",
   paymentDueAt: new Date("2026-10-16T09:00:00Z"),
   approvedAt,
-  trackingNumber: null,
+  trackingNumber: null as string | null,
   declineReason: null,
   checkoutSnapshot: null as unknown,
+  ozonPostingNumbers: null as string[] | null,
+  deliveryPointId: null as string | null,
 };
 const send = (
   overrides: Partial<typeof order>,
@@ -132,6 +134,43 @@ test("a manual delivery of zero keeps the total but is a new letter", () => {
   expect(manual?.props.deliveryQuoteNeeded).toBe(false);
   // Другой текст письма — другой ключ, иначе Resend ответил бы 409
   expect(waiting?.idempotencyKey).not.toBe(manual?.idempotencyKey);
+});
+
+test("the pickup-point letter tells the buyer where to get the order", async () => {
+  const email = send({
+    status: "ready_for_pickup",
+    ozonPostingNumbers: ["posting-1"],
+  });
+  if (!email) throw new Error("expected an email");
+  expect(email.subject).toBe("Заказ №1042 ждёт в пункте выдачи — Stariva");
+  expect(email.idempotencyKey).toBe(
+    `order:order-1:ready_for_pickup:${approvedAt.getTime()}`,
+  );
+  const html = await render(StarivaOrderEmail(email.props));
+  expect(html).toContain("Заказ в пункте выдачи");
+  expect(html).toContain("прибыл в пункт выдачи и ждёт вас");
+  expect(html).toContain("в приложении Ozon");
+});
+
+test("a parcel booked by hand in the Ozon cabinet still points to the Ozon app", async () => {
+  const email = send({
+    status: "ready_for_pickup",
+    ozonPostingNumbers: null,
+    deliveryPointId: "pvz-1",
+    trackingNumber: "12345678-0001-1",
+  });
+  if (!email) throw new Error("expected an email");
+  const html = await render(StarivaOrderEmail(email.props));
+  expect(html).toContain("в приложении Ozon");
+});
+
+test("a manual delivery pickup letter does not send the buyer to Ozon", async () => {
+  const email = send({ status: "ready_for_pickup", ozonPostingNumbers: null });
+  if (!email) throw new Error("expected an email");
+  const html = await render(StarivaOrderEmail(email.props));
+  expect(html).toContain("прибыл в пункт выдачи и ждёт вас");
+  expect(html).toContain("подскажет служба доставки");
+  expect(html).not.toContain("Ozon");
 });
 
 test("skips service statuses and buyers without email", () => {

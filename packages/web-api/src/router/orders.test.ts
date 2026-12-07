@@ -47,6 +47,7 @@ const view = {
   deliveryDates: null,
   hasEmail: true,
   trackingNumber: null,
+  ozonDelivery: false,
   items: [
     {
       id: "item-1",

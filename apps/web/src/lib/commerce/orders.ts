@@ -16,6 +16,7 @@ import { kitCodeNote } from "@stariva/web-api";
 import type { MadeToOrderParcel } from "@stariva/web-api/contract";
 import {
   and,
+  asc,
   desc,
   eq,
   gt,
@@ -727,6 +728,90 @@ export async function markProductOrderOzonFailed(
         eq(productOrders.ozonShipmentAttemptId, attemptId),
       ),
     );
+}
+
+export type TrackedDeliveryOrderStatus =
+  | "fulfilling"
+  | "shipped"
+  | "ready_for_pickup";
+export type TrackedDeliveryTargetStatus =
+  | "shipped"
+  | "ready_for_pickup"
+  | "delivered";
+
+/**
+ * Заказы, чьи отправления уже созданы в Ozon и ещё не дошли до покупателя.
+ * Витрина сама опрашивает оба API Ozon: push-уведомлений о статусах там нет.
+ * Заказы без ключей нужного API отсекаются до лимита, а первыми идут давно не
+ * проверенные: каждый прогон берёт следующую порцию, и новые заказы не ждут,
+ * пока старые доберутся до покупателя.
+ */
+export async function listOzonDeliveryTrackingOrders(
+  apis: { seller: boolean; business: boolean },
+  limit = 100,
+) {
+  const kinds = [
+    ...(apis.seller ? (["stock"] as const) : []),
+    ...(apis.business ? (["made_to_order"] as const) : []),
+  ];
+  if (kinds.length === 0) return [];
+  return db
+    .select({
+      id: productOrders.id,
+      number: productOrders.number,
+      kind: productOrders.kind,
+      status: productOrders.status,
+      ozonPostingNumbers: productOrders.ozonPostingNumbers,
+      checkoutSnapshot: productOrders.checkoutSnapshot,
+    })
+    .from(productOrders)
+    .where(
+      and(
+        inArray(productOrders.kind, kinds),
+        inArray(productOrders.status, [
+          "fulfilling",
+          "shipped",
+          "ready_for_pickup",
+        ]),
+        isNotNull(productOrders.ozonPostingNumbers),
+        sql`cardinality(${productOrders.ozonPostingNumbers}) > 0`,
+      ),
+    )
+    .orderBy(
+      sql`${productOrders.ozonStatusCheckedAt} asc nulls first`,
+      asc(productOrders.createdAt),
+    )
+    .limit(limit);
+}
+
+/** Опрос дошёл до заказа: следующий прогон начнёт с других. */
+export async function markOzonDeliveryStatusChecked(
+  orderId: string,
+): Promise<void> {
+  await db
+    .update(productOrders)
+    .set({ ozonStatusCheckedAt: new Date() })
+    .where(eq(productOrders.id, orderId));
+}
+
+/**
+ * Переводит заказ в следующий статус доставки только из того состояния,
+ * которое прочитали перед запросом к Ozon. Ручная правка мастера или отмена
+ * между чтением и записью не затирается.
+ */
+export async function moveProductOrderDeliveryStatus(
+  orderId: string,
+  fromStatus: TrackedDeliveryOrderStatus,
+  toStatus: TrackedDeliveryTargetStatus,
+): Promise<boolean> {
+  const updated = await db
+    .update(productOrders)
+    .set({ status: toStatus })
+    .where(
+      and(eq(productOrders.id, orderId), eq(productOrders.status, fromStatus)),
+    )
+    .returning({ id: productOrders.id });
+  return updated.length > 0;
 }
 
 export async function listUserProductOrders(userId: string) {

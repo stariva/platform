@@ -285,7 +285,12 @@ export const jobsRouter = {
       }),
     ),
   },
-  ozon: { syncStock: ozonSyncStock },
+  ozon: {
+    syncStock: ozonSyncStock,
+    syncOrderStatuses: jobs.ozon.syncOrderStatuses.handler(({ context }) =>
+      context.services.syncOzonOrderDeliveryStatuses(),
+    ),
+  },
   pvz: { sync: ozonPvzSync },
   npd: {
     sweep: jobs.npd.sweep.handler(({ context }) =>

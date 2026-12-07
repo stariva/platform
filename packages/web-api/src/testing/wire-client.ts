@@ -43,6 +43,14 @@ const idleServices: WebServices = {
     shipped: 0,
     failed: 0,
   }),
+  syncOzonOrderDeliveryStatuses: async () => ({
+    checked: 0,
+    transitioned: 0,
+    notified: 0,
+    failed: 0,
+    sellerConfigured: false,
+    businessConfigured: false,
+  }),
   syncEmailEvents: async () => ({
     configured: false,
     read: 0,

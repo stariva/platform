@@ -18,6 +18,10 @@ export interface OrderEmailOrder {
   approvedAt: Date | null;
   trackingNumber: string | null;
   declineReason: string | null;
+  /** Отправления, оформленные сайтом в Ozon. */
+  ozonPostingNumbers?: string[] | null;
+  /** Пункт выдачи Ozon, выбранный покупателем. */
+  deliveryPointId?: string | null;
   /** Под заказ: посылка и расчёт доставки (priceKopecks пуст, пока покупатель не выбрал пункт). */
   checkoutSnapshot: unknown;
 }
@@ -34,6 +38,17 @@ function deliveryQuoteNeeded(order: OrderEmailOrder): boolean {
     priceKopecks?: number | null;
   } | null;
   return Boolean(snapshot?.parcel) && snapshot?.priceKopecks == null;
+}
+
+/**
+ * Посылка едет через Ozon: сайт оформил отправление или покупатель выбрал
+ * пункт выдачи Ozon, а мастер оформила посылку в кабинете вручную. Тогда
+ * штрихкод для получения — в приложении Ozon.
+ */
+export function isOzonDeliveryOrder(
+  order: Pick<OrderEmailOrder, "ozonPostingNumbers" | "deliveryPointId">,
+): boolean {
+  return Boolean(order.ozonPostingNumbers?.length || order.deliveryPointId);
 }
 
 const dueLabel = (date: Date) =>
@@ -81,6 +96,7 @@ export function buildOrderStatusEmail({
     trackingNumber: order.trackingNumber,
     declineReason: order.declineReason,
     deliveryQuoteNeeded: deliveryQuoteNeeded(order),
+    ozonDelivery: isOzonDeliveryOrder(order),
   };
   return {
     // Доплату могут выставить заново с другой доставкой: это другое письмо,

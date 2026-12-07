@@ -40,6 +40,7 @@ import { checkoutServices } from "@/lib/commerce/checkout-services";
 import { sweepMadeToOrderDeliveries } from "@/lib/commerce/made-to-order-shipment";
 import { notifyStaffAlert } from "@/lib/commerce/order-notifications";
 import { orderServices } from "@/lib/commerce/order-services";
+import { syncOzonOrderDeliveryStatuses } from "@/lib/commerce/ozon-delivery-sync";
 import { runProductUnpaidOrderSweep } from "@/lib/commerce/product-unpaid-reminder";
 import {
   dispatchRequest,
@@ -123,6 +124,8 @@ const services: WebServices = {
   // Каждые 10 минут: догоняет заказы под заказ, которым помешал сбой Ozon
   // Доставки, — заменяет цены-заглушки и создаёт зависшие отправления
   sweepMadeToOrderDeliveries,
+  // Каждые 10 минут: статусы активных отправлений Ozon и письма покупателям
+  syncOzonOrderDeliveryStatuses,
   // Крон раз в минуту: читаем не дольше, чтобы прогоны не наезжали друг на друга
   syncEmailEvents: () =>
     syncPostboxEvents({ deadline: Date.now() + EMAIL_EVENTS_BUDGET_MS }),

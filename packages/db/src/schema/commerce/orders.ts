@@ -26,6 +26,7 @@ export const productOrderStatus = pgEnum("product_order_status", [
   "ozon_order_failed", // оплата прошла, но v2/order/create не удался — нужна ручная обработка
   "fulfilling", // заказ создан в Ozon Доставка, собирается/готовится к отгрузке
   "shipped", // передан в доставку
+  "ready_for_pickup", // прибыл в пункт выдачи и ждёт покупателя
   "delivered", // получен покупателем
   // Под заказ: заявка → согласование с мастером → предоплата → изготовление → доплата → отправка
   "requested", // под заказ: заявка без оплаты, мастер связывается с покупателем
@@ -167,6 +168,9 @@ export const productOrders = pgTable(
       .default("pending"),
     ozonShipmentAttemptId: text("ozon_shipment_attempt_id"),
     ozonShipmentAttemptedAt: timestamp("ozon_shipment_attempted_at"),
+    // Когда опрос Ozon последний раз проверял статус отправлений: опрос идёт
+    // от давно не проверенных, чтобы ни один активный заказ не ждал вечно.
+    ozonStatusCheckedAt: timestamp("ozon_status_checked_at"),
     createdAt: timestamp("created_at")
       .$defaultFn(() => new Date())
       .notNull(),

@@ -146,6 +146,8 @@ export type PostingStatus =
 export interface Posting {
   postingNumber: string;
   status: PostingStatus;
+  /** Уточнение Ozon: например, posting_in_pickup_point — в пункте выдачи. */
+  substatus: string | null;
   trackingUrl?: string;
   updatedAt: string;
 }

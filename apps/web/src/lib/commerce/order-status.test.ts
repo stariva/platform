@@ -7,6 +7,7 @@ import {
   orderStatusLabel,
   orderStatusTone,
   paymentReturnState,
+  stockOrderHint,
 } from "./order-status";
 
 test("the deposit hint never asks for a pickup point, the finished product does until the delivery is priced", () => {
@@ -34,6 +35,24 @@ test("the instant order deposit hint describes full payment without a later bala
   assert.match(hint, /полной оплаты/);
   assert.match(hint, /доплаты не будет/);
   assert.doesNotMatch(hint, /предоплату 50%/);
+});
+
+test("the pickup hint mentions the Ozon barcode only for Ozon shipments", () => {
+  assert.match(
+    stockOrderHint("ready_for_pickup", true) ?? "",
+    /в приложении Ozon/,
+  );
+  assert.match(
+    madeToOrderHint("ready_for_pickup", false, false, true) ?? "",
+    /в приложении Ozon/,
+  );
+  for (const hint of [
+    stockOrderHint("ready_for_pickup", false),
+    madeToOrderHint("ready_for_pickup", false, false, false),
+  ]) {
+    assert.match(hint ?? "", /пункте выдачи/);
+    assert.doesNotMatch(hint ?? "", /Ozon/);
+  }
 });
 
 const returned = (
@@ -85,11 +104,20 @@ test("мастер-класс без шкалы этапов", () => {
   assert.equal(orderProgress("workshop", "paid"), null);
 });
 
-test("готовое изделие проходит пять этапов", () => {
+test("готовое изделие проходит шесть этапов", () => {
   assert.deepEqual(orderProgress("stock", "fulfilling"), {
-    steps: ["Оформлен", "Оплачен", "Собирается", "В пути", "Получен"],
+    steps: [
+      "Оформлен",
+      "Оплачен",
+      "Собирается",
+      "В пути",
+      "В пункте выдачи",
+      "Получен",
+    ],
     reached: 2,
   });
+  assert.equal(orderProgress("stock", "ready_for_pickup")?.reached, 4);
+  assert.equal(orderProgress("stock", "delivered")?.reached, 5);
   // Ручная обработка для покупателя — тот же этап, что и обычная оплата
   assert.equal(orderProgress("stock", "ozon_order_failed")?.reached, 1);
 });

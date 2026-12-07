@@ -264,6 +264,7 @@ function OrderCard({
           order.status,
           order.deliveryQuoteNeeded,
           isFullyPrepaidMadeToOrder(order),
+          order.ozonDelivery,
         );
   const cover = receipt ? order.items.find((item) => item.image) : undefined;
   // Единственное изделие уже на большом фото — миниатюра ни к чему
@@ -360,12 +361,13 @@ function OrderCard({
         </div>
       )}
 
-      {madeToOrder && (
+      {/* Пункт готового изделия выбран при оформлении: только показываем */}
+      {(madeToOrder || order.deliveryPoint) && (
         <MadeToOrderDelivery
           orderId={orderId}
           phone={phone}
           point={order.deliveryPoint}
-          editable={order.deliveryPointEditable}
+          editable={madeToOrder && order.deliveryPointEditable}
           quoteNeeded={order.deliveryQuoteNeeded}
           onSaved={onChanged}
         />

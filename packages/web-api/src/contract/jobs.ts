@@ -391,6 +391,19 @@ export const siteHealthContract = {
     .output(z.object({ saved: z.number().int().nonnegative() })),
 };
 
+const ozonOrderDeliverySyncResult = z.object({
+  checked: z.number().int().nonnegative(),
+  transitioned: z.number().int().nonnegative(),
+  notified: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  sellerConfigured: z.boolean(),
+  businessConfigured: z.boolean(),
+});
+
+export type OzonOrderDeliverySyncResult = z.infer<
+  typeof ozonOrderDeliverySyncResult
+>;
+
 export const jobsContract = {
   videos: videosContract,
   emails: emailsContract,
@@ -409,6 +422,12 @@ export const jobsContract = {
     syncStock: jobProcedure
       .errors({ [OzonRequestFailedError.code]: OzonRequestFailedError })
       .output(ozonStockPullResultSchema),
+    /**
+     * Опрашивает Ozon об активных отправлениях и переводит заказы по цепочке
+     * «в пути» → «в пункте выдачи» → «доставлен». Покупателю уходит письмо
+     * о новом статусе; ключ идемпотентности не даёт продублировать его.
+     */
+    syncOrderStatuses: jobProcedure.output(ozonOrderDeliverySyncResult),
   },
   pvz: {
     /**

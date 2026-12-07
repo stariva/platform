@@ -110,6 +110,7 @@ export {
   type EmailEventsSyncResult,
   JobsNotConfiguredError,
   OZON_PVZ_SYNC_TIMEOUTS,
+  type OzonOrderDeliverySyncResult,
   type PagespeedResult,
   PlaylistMissingError,
   type ReminderSweepResult,
