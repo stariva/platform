@@ -208,6 +208,7 @@ async function requestOzon<T>(
       throw new OzonDeliveryError(
         `ozon_delivery_request_failed_${res.status}: ${detail}`,
         isInfrastructureStatus(res.status),
+        res.status,
       );
     }
 

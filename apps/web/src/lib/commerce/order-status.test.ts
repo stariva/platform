@@ -7,6 +7,7 @@ import {
   orderStatusLabel,
   orderStatusTone,
   paymentReturnState,
+  stockOrderHint,
 } from "./order-status";
 
 test("the deposit hint never asks for a pickup point, the finished product does until the delivery is priced", () => {
@@ -34,6 +35,24 @@ test("the instant order deposit hint describes full payment without a later bala
   assert.match(hint, /полной оплаты/);
   assert.match(hint, /доплаты не будет/);
   assert.doesNotMatch(hint, /предоплату 50%/);
+});
+
+test("the pickup hint mentions the Ozon barcode only for Ozon shipments", () => {
+  assert.match(
+    stockOrderHint("ready_for_pickup", true) ?? "",
+    /в приложении Ozon/,
+  );
+  assert.match(
+    madeToOrderHint("ready_for_pickup", false, false, true) ?? "",
+    /в приложении Ozon/,
+  );
+  for (const hint of [
+    stockOrderHint("ready_for_pickup", false),
+    madeToOrderHint("ready_for_pickup", false, false, false),
+  ]) {
+    assert.match(hint ?? "", /пункте выдачи/);
+    assert.doesNotMatch(hint ?? "", /Ozon/);
+  }
 });
 
 const returned = (

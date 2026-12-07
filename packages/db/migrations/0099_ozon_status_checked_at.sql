@@ -1,0 +1,1 @@
+ALTER TABLE "product_orders" ADD COLUMN "ozon_status_checked_at" timestamp;

@@ -104,7 +104,10 @@ export const orderServices: OrderServices = {
     // Посылка под заказ идёт через Delivery API, Seller API её статусы не знает
     const postings =
       order.kind === "stock"
-        ? await getPostingStatuses(order.ozonPostingNumbers)
+        ? await getPostingStatuses(
+            order.ozonPostingNumbers,
+            order.checkoutSnapshot,
+          )
         : [];
     const fields =
       order.kind === "made_to_order"
@@ -138,6 +141,7 @@ export const orderServices: OrderServices = {
       deliveryDates: deliveryDatesView(order),
       hasEmail: Boolean(email),
       trackingNumber: order.trackingNumber,
+      ozonDelivery: Boolean(order.ozonPostingNumbers?.length),
       items: items.map((i) => ({
         id: i.id,
         name: i.name,

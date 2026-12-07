@@ -742,8 +742,19 @@ export type TrackedDeliveryTargetStatus =
 /**
  * Заказы, чьи отправления уже созданы в Ozon и ещё не дошли до покупателя.
  * Витрина сама опрашивает оба API Ozon: push-уведомлений о статусах там нет.
+ * Заказы без ключей нужного API отсекаются до лимита, а первыми идут давно не
+ * проверенные: каждый прогон берёт следующую порцию, и новые заказы не ждут,
+ * пока старые доберутся до покупателя.
  */
-export async function listOzonDeliveryTrackingOrders(limit = 100) {
+export async function listOzonDeliveryTrackingOrders(
+  apis: { seller: boolean; business: boolean },
+  limit = 100,
+) {
+  const kinds = [
+    ...(apis.seller ? (["stock"] as const) : []),
+    ...(apis.business ? (["made_to_order"] as const) : []),
+  ];
+  if (kinds.length === 0) return [];
   return db
     .select({
       id: productOrders.id,
@@ -751,10 +762,12 @@ export async function listOzonDeliveryTrackingOrders(limit = 100) {
       kind: productOrders.kind,
       status: productOrders.status,
       ozonPostingNumbers: productOrders.ozonPostingNumbers,
+      checkoutSnapshot: productOrders.checkoutSnapshot,
     })
     .from(productOrders)
     .where(
       and(
+        inArray(productOrders.kind, kinds),
         inArray(productOrders.status, [
           "fulfilling",
           "shipped",
@@ -764,8 +777,21 @@ export async function listOzonDeliveryTrackingOrders(limit = 100) {
         sql`cardinality(${productOrders.ozonPostingNumbers}) > 0`,
       ),
     )
-    .orderBy(asc(productOrders.createdAt))
+    .orderBy(
+      sql`${productOrders.ozonStatusCheckedAt} asc nulls first`,
+      asc(productOrders.createdAt),
+    )
     .limit(limit);
+}
+
+/** Опрос дошёл до заказа: следующий прогон начнёт с других. */
+export async function markOzonDeliveryStatusChecked(
+  orderId: string,
+): Promise<void> {
+  await db
+    .update(productOrders)
+    .set({ ozonStatusCheckedAt: new Date() })
+    .where(eq(productOrders.id, orderId));
 }
 
 /**

@@ -18,6 +18,8 @@ export interface OrderEmailOrder {
   approvedAt: Date | null;
   trackingNumber: string | null;
   declineReason: string | null;
+  /** Отправления, оформленные в Ozon; пусто — доставку ведёт мастер сама. */
+  ozonPostingNumbers?: string[] | null;
   /** Под заказ: посылка и расчёт доставки (priceKopecks пуст, пока покупатель не выбрал пункт). */
   checkoutSnapshot: unknown;
 }
@@ -81,6 +83,7 @@ export function buildOrderStatusEmail({
     trackingNumber: order.trackingNumber,
     declineReason: order.declineReason,
     deliveryQuoteNeeded: deliveryQuoteNeeded(order),
+    ozonDelivery: Boolean(order.ozonPostingNumbers?.length),
   };
   return {
     // Доплату могут выставить заново с другой доставкой: это другое письмо,

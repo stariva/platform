@@ -1,4 +1,5 @@
 import { expect, mock } from "bun:test";
+import { OzonDeliveryError } from "../../src/lib/ozon-delivery/errors";
 
 let trackingOrders: {
   id: string;
@@ -6,19 +7,40 @@ let trackingOrders: {
   kind: "stock" | "made_to_order";
   status: "fulfilling" | "shipped" | "ready_for_pickup";
   ozonPostingNumbers: string[];
+  checkoutSnapshot: unknown;
 }[] = [];
 let sellerConfigured = true;
 const businessConfigured = true;
-const sellerPostings = new Map<
-  string,
-  { status: string; substatus: string | null } | Error
->();
+type SellerPosting = { status: string; substatus: string | null } | Error;
+const sellerPostings = new Map<string, SellerPosting>();
+const fboPostings = new Map<string, SellerPosting>();
+const listOzonDeliveryTrackingOrders = mock(async () => trackingOrders);
+const markOzonDeliveryStatusChecked = mock(async () => {});
 const businessPostings = new Map<string, string | null>();
 const moveProductOrderDeliveryStatus = mock(async () => true);
 const notifyCustomer = mock(async () => true);
 
+function posting(postings: Map<string, SellerPosting>, postingNumber: string) {
+  const found = postings.get(postingNumber);
+  if (found instanceof Error) throw found;
+  if (!found) {
+    throw new OzonDeliveryError(
+      "ozon_delivery_request_failed_404: posting not found",
+      false,
+      404,
+    );
+  }
+  return {
+    postingNumber,
+    status: found.status,
+    substatus: found.substatus,
+    updatedAt: "2026-01-01T00:00:00Z",
+  };
+}
+
 mock.module("../../src/lib/commerce/orders", () => ({
-  listOzonDeliveryTrackingOrders: async () => trackingOrders,
+  listOzonDeliveryTrackingOrders,
+  markOzonDeliveryStatusChecked,
   moveProductOrderDeliveryStatus,
 }));
 mock.module("../../src/lib/commerce/order-notifications", () => ({
@@ -26,17 +48,10 @@ mock.module("../../src/lib/commerce/order-notifications", () => ({
 }));
 mock.module("@/lib/ozon-delivery/client", () => ({
   isOzonDeliveryConfigured: () => sellerConfigured,
-  getFbsPosting: async (postingNumber: string) => {
-    const posting = sellerPostings.get(postingNumber);
-    if (posting instanceof Error) throw posting;
-    if (!posting) throw new Error("not_found");
-    return {
-      postingNumber,
-      status: posting.status,
-      substatus: posting.substatus,
-      updatedAt: "2026-01-01T00:00:00Z",
-    };
-  },
+  getFbsPosting: async (postingNumber: string) =>
+    posting(sellerPostings, postingNumber),
+  getFboPosting: async (postingNumber: string) =>
+    posting(fboPostings, postingNumber),
 }));
 mock.module("@/lib/ozon-business-delivery/client", () => ({
   isOzonBusinessDeliveryConfigured: () => businessConfigured,
@@ -64,7 +79,14 @@ function order(
   status: "fulfilling" | "shipped" | "ready_for_pickup",
   ozonPostingNumbers = ["posting-1"],
 ) {
-  return { id: "order-1", number: 42, kind, status, ozonPostingNumbers };
+  return {
+    id: "order-1",
+    number: 42,
+    kind,
+    status,
+    ozonPostingNumbers,
+    checkoutSnapshot: null as unknown,
+  };
 }
 
 function moves() {
@@ -94,6 +116,53 @@ await test("a stock posting in delivery moves the order to shipped and emails th
   });
   expect(moves()).toEqual([["order-1", "fulfilling", "shipped"]]);
   expect(notices()).toEqual([["order-1", "shipped"]]);
+  expect(markOzonDeliveryStatusChecked.mock.calls).toEqual([["order-1"]]);
+});
+
+await test("a mixed order reads the Ozon warehouse posting through the FBO API", async () => {
+  trackingOrders = [
+    {
+      ...order("stock", "shipped", ["fbs-1", "fbo-1"]),
+      checkoutSnapshot: {
+        splits: [{ deliverySchema: "FBS" }, { deliverySchema: "FBO" }],
+      },
+    },
+  ];
+  sellerPostings.set("fbs-1", {
+    status: "delivering",
+    substatus: "posting_in_pickup_point",
+  });
+  fboPostings.set("fbo-1", {
+    status: "delivering",
+    substatus: "posting_in_pickup_point",
+  });
+
+  expect(await syncOzonOrderDeliveryStatuses()).toMatchObject({
+    checked: 1,
+    transitioned: 1,
+    failed: 0,
+  });
+  expect(moves()).toEqual([["order-1", "shipped", "ready_for_pickup"]]);
+});
+
+await test("an FBO-only order is read through the FBO API first", async () => {
+  trackingOrders = [
+    {
+      ...order("stock", "shipped"),
+      checkoutSnapshot: { splits: [{ deliverySchema: "FBO" }] },
+    },
+  ];
+  sellerPostings.set("posting-1", new Error("must not be asked"));
+  fboPostings.set("posting-1", {
+    status: "delivered",
+    substatus: "posting_delivered",
+  });
+
+  expect(await syncOzonOrderDeliveryStatuses()).toMatchObject({
+    transitioned: 1,
+    failed: 0,
+  });
+  expect(moves()).toEqual([["order-1", "shipped", "delivered"]]);
 });
 
 await test("the seller substatus moves a shipped order to ready for pickup", async () => {
@@ -182,6 +251,10 @@ await test("one unmoved posting keeps the whole order out of the pickup point", 
 await test("an Ozon failure leaves the order for the next sweep", async () => {
   trackingOrders = [order("stock", "shipped")];
   sellerPostings.set("posting-1", new Error("timeout"));
+  fboPostings.set("posting-1", {
+    status: "delivered",
+    substatus: "posting_delivered",
+  });
 
   expect(await syncOzonOrderDeliveryStatuses()).toMatchObject({
     checked: 1,
@@ -191,6 +264,8 @@ await test("an Ozon failure leaves the order for the next sweep", async () => {
   });
   expect(moves()).toEqual([]);
   expect(notices()).toEqual([]);
+  // Сбой не обходит очередь: заказ тоже уходит в конец
+  expect(markOzonDeliveryStatusChecked.mock.calls).toEqual([["order-1"]]);
 });
 
 await test("an unconfigured seller API is reported and its orders are not checked", async () => {
@@ -203,5 +278,8 @@ await test("an unconfigured seller API is reported and its orders are not checke
     failed: 0,
     sellerConfigured: false,
   });
+  expect(listOzonDeliveryTrackingOrders.mock.calls).toEqual([
+    [{ seller: false, business: true }],
+  ] as unknown as []);
   expect(moves()).toEqual([]);
 });

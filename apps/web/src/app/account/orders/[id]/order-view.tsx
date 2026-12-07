@@ -24,7 +24,7 @@ import {
   madeToOrderHint,
   orderProgress,
   postingStatusLabels,
-  stockOrderHints,
+  stockOrderHint,
 } from "@/lib/commerce/order-status";
 import { isDeliveryPointEditable } from "@/lib/commerce/orders";
 import { pickupPointAddressLine } from "@/lib/ozon-delivery/format";
@@ -255,9 +255,12 @@ export async function ProductOrderView({
   const canEditDetails = madeToOrder && order.status === "requested";
   const quoteNeeded = needsDeliveryQuote(order);
   const fullyPrepaid = isFullyPrepaidMadeToOrder(order);
+  const ozonDelivery = Boolean(order.ozonPostingNumbers?.length);
   const [postings, measurementFields] = await Promise.all([
     // Посылка под заказ идёт через Delivery API, Seller API её статусы не знает
-    madeToOrder ? [] : getPostingStatuses(order.ozonPostingNumbers),
+    madeToOrder
+      ? []
+      : getPostingStatuses(order.ozonPostingNumbers, order.checkoutSnapshot),
     canEditDetails
       ? measurementFieldsBySlug(view.items.map((item) => item.productSlug))
       : null,
@@ -270,8 +273,8 @@ export async function ProductOrderView({
     order.status === "declined"
       ? `Мастер не сможет выполнить этот заказ${order.declineReason ? `: ${order.declineReason}` : "."}`
       : madeToOrder
-        ? madeToOrderHint(order.status, quoteNeeded, fullyPrepaid)
-        : stockOrderHints[order.status];
+        ? madeToOrderHint(order.status, quoteNeeded, fullyPrepaid, ozonDelivery)
+        : stockOrderHint(order.status, ozonDelivery);
   const awaitingPayment =
     view.paymentStep !== null || order.status === "pending";
   // Пункт выбирают при доплате, пока доставка не посчитана

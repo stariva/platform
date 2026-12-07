@@ -2,14 +2,13 @@ import {
   getBusinessPostingsInfo,
   isOzonBusinessDeliveryConfigured,
 } from "@/lib/ozon-business-delivery/client";
-import {
-  getFbsPosting,
-  isOzonDeliveryConfigured,
-} from "@/lib/ozon-delivery/client";
+import { isOzonDeliveryConfigured } from "@/lib/ozon-delivery/client";
+import { getOzonPosting } from "@/lib/ozon-delivery/postings";
 import type { Posting } from "@/lib/ozon-delivery/types";
 import { notifyCustomer } from "./order-notifications";
 import {
   listOzonDeliveryTrackingOrders,
+  markOzonDeliveryStatusChecked,
   moveProductOrderDeliveryStatus,
   type TrackedDeliveryOrderStatus,
   type TrackedDeliveryTargetStatus,
@@ -103,13 +102,14 @@ const RANK: Record<TrackedDeliveryOrderStatus | "delivered", number> = {
 
 async function stockOrderStatus(
   postingNumbers: string[],
+  checkoutSnapshot: unknown,
 ): Promise<NormalizedPostingStatus[]> {
   // Один неотвечающий запрос не должен двигать заказ по остальным посылкам:
   // неизвестная часть может ещё ехать, и письмо будет неправдой. Ошибка уйдёт
   // наверх, заказ останется до следующего прогона.
   return Promise.all(
     postingNumbers.map(async (postingNumber) =>
-      sellerStatus(await getFbsPosting(postingNumber)),
+      sellerStatus(await getOzonPosting(postingNumber, checkoutSnapshot)),
     ),
   );
 }
@@ -143,7 +143,11 @@ export async function syncOzonOrderDeliveryStatuses(): Promise<OzonOrderDelivery
     businessConfigured: isOzonBusinessDeliveryConfigured(),
   };
 
-  for (const order of await listOzonDeliveryTrackingOrders()) {
+  const orders = await listOzonDeliveryTrackingOrders({
+    seller: result.sellerConfigured,
+    business: result.businessConfigured,
+  });
+  for (const order of orders) {
     const postingNumbers = order.ozonPostingNumbers ?? [];
     if (postingNumbers.length === 0) continue;
     if (order.kind === "stock" && !result.sellerConfigured) continue;
@@ -155,7 +159,7 @@ export async function syncOzonOrderDeliveryStatuses(): Promise<OzonOrderDelivery
     try {
       const statuses =
         order.kind === "stock"
-          ? await stockOrderStatus(postingNumbers)
+          ? await stockOrderStatus(postingNumbers, order.checkoutSnapshot)
           : await businessOrderStatus(postingNumbers);
       if (!statuses) {
         result.failed++;
@@ -177,6 +181,13 @@ export async function syncOzonOrderDeliveryStatuses(): Promise<OzonOrderDelivery
       console.error(
         `[ozon-delivery-sync] Не удалось синхронизировать заказ ${order.id}:`,
         error,
+      );
+    } finally {
+      await markOzonDeliveryStatusChecked(order.id).catch((error: unknown) =>
+        console.error(
+          `[ozon-delivery-sync] Не удалось отметить проверку заказа ${order.id}:`,
+          error,
+        ),
       );
     }
   }

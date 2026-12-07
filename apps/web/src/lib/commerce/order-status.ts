@@ -70,7 +70,9 @@ export function madeToOrderHint(
   status: string,
   deliveryQuoteNeeded: boolean,
   fullyPrepaid = false,
+  ozonDelivery = true,
 ): string | undefined {
+  if (status === "ready_for_pickup" && !ozonDelivery) return MANUAL_PICKUP_HINT;
   if (status === "awaiting_deposit" && fullyPrepaid) {
     return "Заказ ждёт полной оплаты. После неё мастер начнёт изготовление; доставка уже включена, доплаты не будет.";
   }
@@ -79,6 +81,13 @@ export function madeToOrderHint(
   }
   return madeToOrderHints[status];
 }
+
+/**
+ * Посылку отправили не через Ozon (ручная доставка мастера): штрихкода в
+ * приложении Ozon у такого отправления нет.
+ */
+const MANUAL_PICKUP_HINT =
+  "Заказ ждёт вас в пункте выдачи. Как его получить, подскажет служба доставки: обычно нужен номер отправления или код из SMS.";
 
 /** Что дальше, для готового изделия: по статусу. */
 export const stockOrderHints: Record<string, string> = {
@@ -94,6 +103,15 @@ export const stockOrderHints: Record<string, string> = {
   delivered: "Заказ получен. Спасибо!",
   refunded: "Деньги за заказ возвращены.",
 };
+
+/** Подсказка «что дальше» для готового изделия. */
+export function stockOrderHint(
+  status: string,
+  ozonDelivery: boolean,
+): string | undefined {
+  if (status === "ready_for_pickup" && !ozonDelivery) return MANUAL_PICKUP_HINT;
+  return stockOrderHints[status];
+}
 
 export const postingStatusLabels: Record<string, string> = {
   awaiting_packaging: "Ожидает сборки",

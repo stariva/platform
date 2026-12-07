@@ -55,6 +55,8 @@ export interface StarivaOrderEmailProps {
   declineReason: string | null;
   /** Доплата без доставки: пункт выберет покупатель, и сайт посчитает доставку. */
   deliveryQuoteNeeded?: boolean;
+  /** Отправление оформлено в Ozon: штрихкод для получения — в приложении Ozon. */
+  ozonDelivery?: boolean;
 }
 
 const rubles = (kopecks: number) =>
@@ -167,8 +169,9 @@ function copy(props: StarivaOrderEmailProps) {
       return {
         subject: `Заказ ${no} ждёт в пункте выдачи`,
         heading: "Заказ в пункте выдачи",
-        intro:
-          "Ваш заказ прибыл в пункт выдачи и ждёт вас. Адрес пункта — на странице заказа, штрихкод для получения — в приложении Ozon.",
+        intro: props.ozonDelivery
+          ? "Ваш заказ прибыл в пункт выдачи и ждёт вас. Адрес пункта — на странице заказа, штрихкод для получения — в приложении Ozon."
+          : "Ваш заказ прибыл в пункт выдачи и ждёт вас. Как его получить, подскажет служба доставки: обычно нужен номер отправления или код из SMS.",
         button: "Открыть заказ",
       };
     case "delivered":

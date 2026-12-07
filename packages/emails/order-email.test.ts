@@ -18,6 +18,7 @@ const order = {
   trackingNumber: null,
   declineReason: null,
   checkoutSnapshot: null as unknown,
+  ozonPostingNumbers: null as string[] | null,
 };
 const send = (
   overrides: Partial<typeof order>,
@@ -135,7 +136,10 @@ test("a manual delivery of zero keeps the total but is a new letter", () => {
 });
 
 test("the pickup-point letter tells the buyer where to get the order", async () => {
-  const email = send({ status: "ready_for_pickup" });
+  const email = send({
+    status: "ready_for_pickup",
+    ozonPostingNumbers: ["posting-1"],
+  });
   if (!email) throw new Error("expected an email");
   expect(email.subject).toBe("Заказ №1042 ждёт в пункте выдачи — Stariva");
   expect(email.idempotencyKey).toBe(
@@ -145,6 +149,15 @@ test("the pickup-point letter tells the buyer where to get the order", async () 
   expect(html).toContain("Заказ в пункте выдачи");
   expect(html).toContain("прибыл в пункт выдачи и ждёт вас");
   expect(html).toContain("в приложении Ozon");
+});
+
+test("a manual delivery pickup letter does not send the buyer to Ozon", async () => {
+  const email = send({ status: "ready_for_pickup", ozonPostingNumbers: null });
+  if (!email) throw new Error("expected an email");
+  const html = await render(StarivaOrderEmail(email.props));
+  expect(html).toContain("прибыл в пункт выдачи и ждёт вас");
+  expect(html).toContain("подскажет служба доставки");
+  expect(html).not.toContain("Ozon");
 });
 
 test("skips service statuses and buyers without email", () => {
