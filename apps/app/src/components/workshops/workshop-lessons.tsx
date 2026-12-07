@@ -115,7 +115,9 @@ export function WorkshopLessons({
   // Видео, загруженные на этой странице: сервер о них ещё не знает
   const [uploadedNow, setUploadedNow] = useState<Record<string, Date>>({});
   const [videos, setVideos] = useState(initialVideos ?? {});
-  const [downloading, setDownloading] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
   const videoRequestId = useRef(0);
 
   const refreshVideos = useCallback(async () => {
@@ -238,7 +240,7 @@ export function WorkshopLessons({
 
   const downloadVideo = async (lesson: WorkshopLessonValues) => {
     if (!lesson.videoKey) return;
-    setDownloading(lesson.id);
+    setDownloading((current) => new Set(current).add(lesson.id));
     try {
       const { fileName, url } = await client.admin.workshops.videoUrl({
         key: lesson.videoKey,
@@ -252,7 +254,11 @@ export function WorkshopLessons({
     } catch (err) {
       toast.error(`Видео не скачалось: ${(err as Error).message}`);
     } finally {
-      setDownloading(null);
+      setDownloading((current) => {
+        const next = new Set(current);
+        next.delete(lesson.id);
+        return next;
+      });
     }
   };
 
@@ -415,10 +421,10 @@ export function WorkshopLessons({
                       className="shrink-0"
                       aria-label="Скачать исходное видео"
                       title="Скачать исходное видео"
-                      disabled={isUploading || downloading === lesson.id}
+                      disabled={isUploading || downloading.has(lesson.id)}
                       onClick={() => void downloadVideo(lesson)}
                     >
-                      {downloading === lesson.id ? (
+                      {downloading.has(lesson.id) ? (
                         <IconLoader2 className="animate-spin" />
                       ) : (
                         <IconFileDownload />

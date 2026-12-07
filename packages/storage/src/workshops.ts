@@ -276,7 +276,7 @@ export function planWorkshopSweep(
  * подпапках, PDF в materials/ и любые другие объекты сюда не подходят.
  */
 export function isWorkshopVideoKey(key: string): boolean {
-  return /^workshops\/[a-z0-9-]+\/[A-Za-z0-9_-]{1,200}\.(mp4|mov|webm)$/.test(
+  return /^workshops\/[a-z0-9-]+\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,199}\.(mp4|mov|webm)$/.test(
     key,
   );
 }

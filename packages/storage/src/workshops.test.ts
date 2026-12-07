@@ -155,6 +155,7 @@ test("workshop video keys are only source videos in the course folder root", () 
     "workshops/abazhur/l-1-0a1b2c3d4e.mp4",
     "workshops/abazhur/lesson_2-0a1b2c3d4e.mov",
     "workshops/abazhur/lesson-0a1b2c3d4e.webm",
+    "workshops/abazhur/lesson.v2.final-0a1b2c3d4e.mp4",
   ]) {
     assert.ok(isWorkshopVideoKey(ok), ok);
   }
@@ -165,6 +166,7 @@ test("workshop video keys are only source videos in the course folder root", () 
     "workshops/abazhur/../other/l-1.mp4",
     "products/abazhur/l-1.mp4",
     "workshops/abazhur/l-1.txt",
+    "workshops/abazhur/.hidden.mp4",
   ]) {
     assert.ok(!isWorkshopVideoKey(bad), bad);
   }
