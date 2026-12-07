@@ -64,6 +64,7 @@ const PRODUCT_STAGES: Record<string, Stage> = {
   in_production: "in_work",
   ready_to_ship: "ready",
   shipped: "shipped",
+  ready_for_pickup: "shipped",
   delivered: "done",
   canceled: "canceled",
   declined: "canceled",

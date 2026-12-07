@@ -134,6 +134,19 @@ test("a manual delivery of zero keeps the total but is a new letter", () => {
   expect(waiting?.idempotencyKey).not.toBe(manual?.idempotencyKey);
 });
 
+test("the pickup-point letter tells the buyer where to get the order", async () => {
+  const email = send({ status: "ready_for_pickup" });
+  if (!email) throw new Error("expected an email");
+  expect(email.subject).toBe("Заказ №1042 ждёт в пункте выдачи — Stariva");
+  expect(email.idempotencyKey).toBe(
+    `order:order-1:ready_for_pickup:${approvedAt.getTime()}`,
+  );
+  const html = await render(StarivaOrderEmail(email.props));
+  expect(html).toContain("Заказ в пункте выдачи");
+  expect(html).toContain("прибыл в пункт выдачи и ждёт вас");
+  expect(html).toContain("в приложении Ozon");
+});
+
 test("skips service statuses and buyers without email", () => {
   expect(send({ status: "fulfilling" })).toBeNull();
   expect(send({ status: "pending" })).toBeNull();

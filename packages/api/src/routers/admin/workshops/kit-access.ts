@@ -29,6 +29,7 @@ const PAID = new Set<string>([
   "ozon_order_failed",
   "fulfilling",
   "shipped",
+  "ready_for_pickup",
   "delivered",
   "ready_to_ship",
 ]);

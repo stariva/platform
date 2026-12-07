@@ -27,6 +27,7 @@ const BOUGHT = [
   "paid",
   "fulfilling",
   "shipped",
+  "ready_for_pickup",
   "delivered",
   "ozon_order_failed",
   "in_production",

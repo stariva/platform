@@ -14,6 +14,7 @@ export const ORDER_EMAIL_STATUSES = [
   "paid",
   "ready_to_ship",
   "shipped",
+  "ready_for_pickup",
   "delivered",
   "declined",
   "canceled",
@@ -162,6 +163,14 @@ function copy(props: StarivaOrderEmailProps) {
           : "Заказ отправлен. Подробности доставки — на странице заказа.",
         button: "Открыть заказ",
       };
+    case "ready_for_pickup":
+      return {
+        subject: `Заказ ${no} ждёт в пункте выдачи`,
+        heading: "Заказ в пункте выдачи",
+        intro:
+          "Ваш заказ прибыл в пункт выдачи и ждёт вас. Адрес пункта — на странице заказа, штрихкод для получения — в приложении Ozon.",
+        button: "Открыть заказ",
+      };
     case "delivered":
       return {
         subject: `Заказ ${no} получен`,
@@ -248,6 +257,7 @@ function facts(props: StarivaOrderEmailProps): [string, string][] {
       ]);
       break;
     case "shipped":
+    case "ready_for_pickup":
       if (props.trackingNumber) {
         rows.push(["Номер отправления", props.trackingNumber]);
       }

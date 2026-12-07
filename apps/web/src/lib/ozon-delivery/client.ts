@@ -110,6 +110,7 @@ const postingSchema = z.object({
   result: z.object({
     posting_number: z.string().min(1),
     status: z.string().min(1),
+    substatus: z.string().nullish(),
     in_process_at: isoDate,
   }),
 });
@@ -527,6 +528,7 @@ export async function getFbsPosting(postingNumber: string): Promise<Posting> {
   return {
     postingNumber: data.result.posting_number,
     status: data.result.status,
+    substatus: data.result.substatus ?? null,
     updatedAt: data.result.in_process_at,
   };
 }
@@ -540,6 +542,7 @@ export async function getFboPosting(postingNumber: string): Promise<Posting> {
   return {
     postingNumber: data.result.posting_number,
     status: data.result.status,
+    substatus: data.result.substatus ?? null,
     updatedAt: data.result.in_process_at,
   };
 }

@@ -205,15 +205,15 @@ export async function notifyOzonOrderFailed(orderId: string): Promise<void> {
 export async function notifyCustomer(
   orderId: string,
   status?: OrderStatus,
-): Promise<void> {
+): Promise<boolean> {
   try {
     const order = await getProductOrderById(orderId);
-    if (!order) return;
+    if (!order) return false;
     const items = await getProductOrderItems(orderId);
     const covers = await getProductCoverImages(
       items.map((item) => item.productSlug),
     );
-    await sendOrderStatusEmail({
+    return await sendOrderStatusEmail({
       order: { ...order, status: status ?? order.status },
       items: items.map((item) => ({
         name: item.name,
@@ -228,6 +228,7 @@ export async function notifyCustomer(
       `[order-notifications] Не удалось написать покупателю о заказе ${orderId}:`,
       error,
     );
+    return false;
   }
 }
 

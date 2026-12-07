@@ -20,6 +20,7 @@ export const productOrderStatusLabels: Record<string, string> = {
   ozon_order_failed: "Обрабатывается вручную",
   fulfilling: "Собирается",
   shipped: "В пути",
+  ready_for_pickup: "В пункте выдачи",
   delivered: "Доставлен",
   requested: "Заявка отправлена",
   awaiting_deposit: "Ждёт оплату",
@@ -55,6 +56,8 @@ export const madeToOrderHints: Record<string, string> = {
   fulfilling:
     "Заказ оформлен в Ozon Доставке. Когда посылку отправят, следить за ней можно будет в приложении Ozon, там же появится штрихкод для получения.",
   shipped: "Заказ отправлен.",
+  ready_for_pickup:
+    "Заказ ждёт вас в пункте выдачи. Штрихкод для получения — в приложении Ozon.",
   delivered: "Заказ получен. Спасибо!",
   canceled: "Заказ отменён.",
 };
@@ -86,6 +89,8 @@ export const stockOrderHints: Record<string, string> = {
     "Оплата получена. Мастер оформит доставку вручную и напишет вам.",
   fulfilling: "Заказ собирается и скоро уйдёт в доставку.",
   shipped: "Заказ в пути.",
+  ready_for_pickup:
+    "Заказ ждёт вас в пункте выдачи. Штрихкод для получения — в приложении Ozon.",
   delivered: "Заказ получен. Спасибо!",
   refunded: "Деньги за заказ возвращены.",
 };
@@ -94,6 +99,7 @@ export const postingStatusLabels: Record<string, string> = {
   awaiting_packaging: "Ожидает сборки",
   awaiting_deliver: "Ожидает отгрузки",
   delivering: "В пути",
+  ready_for_pickup: "В пункте выдачи",
   delivered: "Доставлено",
   cancelled: "Отменено",
   unknown: "Статус уточняется",
@@ -171,7 +177,14 @@ export function paymentReturnState(order: {
     : null;
 }
 
-const STOCK_STEPS = ["Оформлен", "Оплачен", "Собирается", "В пути", "Получен"];
+const STOCK_STEPS = [
+  "Оформлен",
+  "Оплачен",
+  "Собирается",
+  "В пути",
+  "В пункте выдачи",
+  "Получен",
+];
 
 const STOCK_STEP_BY_STATUS: Record<string, number> = {
   pending: 0,
@@ -179,7 +192,8 @@ const STOCK_STEP_BY_STATUS: Record<string, number> = {
   ozon_order_failed: 1,
   fulfilling: 2,
   shipped: 3,
-  delivered: 4,
+  ready_for_pickup: 4,
+  delivered: 5,
 };
 
 const MADE_TO_ORDER_STEPS = [
@@ -188,6 +202,7 @@ const MADE_TO_ORDER_STEPS = [
   "В работе",
   "Готов",
   "В пути",
+  "В пункте выдачи",
   "Получен",
 ];
 
@@ -200,7 +215,8 @@ const MADE_TO_ORDER_STEP_BY_STATUS: Record<string, number> = {
   ozon_order_failed: 3,
   fulfilling: 3,
   shipped: 4,
-  delivered: 5,
+  ready_for_pickup: 5,
+  delivered: 6,
 };
 
 export interface OrderProgress {

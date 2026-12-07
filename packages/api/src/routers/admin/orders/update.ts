@@ -13,6 +13,7 @@ import { isManualStatus } from "./shape";
  */
 const EMAILED_MANUAL_STATUSES = new Set<string>([
   "shipped",
+  "ready_for_pickup",
   "delivered",
   "canceled",
   "refunded",

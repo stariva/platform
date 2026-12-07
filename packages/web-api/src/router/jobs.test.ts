@@ -132,6 +132,15 @@ let emailSyncs = 0;
 let madeToOrderSweeps = 0;
 let madeToOrderSweep = { checked: 0, repriced: 0, shipped: 0, failed: 0 };
 let sweepOptions: { orders?: boolean } | null = null;
+let ozonStatusSyncs = 0;
+const ozonStatusSyncResult = {
+  checked: 2,
+  transitioned: 1,
+  notified: 1,
+  failed: 0,
+  sellerConfigured: true,
+  businessConfigured: true,
+};
 const services = {
   runNpdIssuingSweep: async () => {
     npdSweeps++;
@@ -141,6 +150,10 @@ const services = {
     madeToOrderSweeps++;
     sweepOptions = options ?? null;
     return madeToOrderSweep;
+  },
+  syncOzonOrderDeliveryStatuses: async () => {
+    ozonStatusSyncs++;
+    return ozonStatusSyncResult;
   },
   syncEmailEvents: async () => {
     emailSyncs++;
@@ -268,6 +281,21 @@ test("the cron asks for the pulse only, the button gets the full sweep", async (
 
   await api.sweep({ orders: false });
   expect(sweepOptions).toEqual({ orders: false });
+});
+
+test("ozon order status sync requires the jobs secret and returns its counts", async () => {
+  ozonStatusSyncs = 0;
+  const [error] = await safe(
+    client("Bearer wrong").jobs.ozon.syncOrderStatuses(),
+  );
+  expect(error).toMatchObject({ code: "UNAUTHORIZED" });
+  expect(ozonStatusSyncs).toBe(0);
+
+  expect(
+    await client(`Bearer ${secret}`).jobs.ozon.syncOrderStatuses(),
+  ).toEqual(ozonStatusSyncResult);
+  expect(ozonStatusSyncs).toBe(1);
+  expect(lastStatus()).toBe(200);
 });
 
 test("NPD sweep requires the jobs secret and calls only its own service", async () => {
