@@ -21,6 +21,7 @@ import { removeViews } from "./remove-views";
 import { save } from "./save";
 import { setLessonVideo } from "./set-lesson-video";
 import { uploadImage } from "./upload-image";
+import { videoUrl } from "./video-url";
 import { viewsList } from "./views";
 
 export const adminWorkshopsRouter = {
@@ -38,6 +39,7 @@ export const adminWorkshopsRouter = {
   presignUpload,
   setLessonVideo,
   materialUrl,
+  videoUrl,
   livemasterPdf,
   uploadImage,
   sendBrief,

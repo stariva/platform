@@ -5,6 +5,7 @@ import {
   hlsContentType,
   hlsPlaylistFile,
   isWorkshopKey,
+  isWorkshopVideoKey,
   mp4FrameSize,
   parseMasterPlaylist,
   plannedHlsSizes,
@@ -146,6 +147,27 @@ test("image keys are content hashed", () => {
     workshopImageKey("s", new Uint8Array([9]), "image/webp"),
   );
   assert.match(key, /^workshops\/s\/[0-9a-f]{16}\.webp$/);
+});
+
+test("workshop video keys are only source videos in the course folder root", () => {
+  for (const ok of [
+    "workshops/poyas-makrame-serdce/poyas-makrame-serdce-1.mp4",
+    "workshops/abazhur/l-1-0a1b2c3d4e.mp4",
+    "workshops/abazhur/lesson_2-0a1b2c3d4e.mov",
+    "workshops/abazhur/lesson-0a1b2c3d4e.webm",
+  ]) {
+    assert.ok(isWorkshopVideoKey(ok), ok);
+  }
+  for (const bad of [
+    "workshops/abazhur/hls/l-1/index.m3u8",
+    "workshops/abazhur/hls/l-1/init.mp4",
+    "workshops/abazhur/materials/file-0a1b2c3d4e.pdf",
+    "workshops/abazhur/../other/l-1.mp4",
+    "products/abazhur/l-1.mp4",
+    "workshops/abazhur/l-1.txt",
+  ]) {
+    assert.ok(!isWorkshopVideoKey(bad), bad);
+  }
 });
 
 test("isWorkshopKey only accepts the course's own folder", () => {
