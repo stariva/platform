@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { reachGoal } from "@/lib/analytics";
+import { reachGoal, trackWorkshopPurchase } from "@/lib/analytics";
 
 const POLL_MS = 3000;
 const MAX_POLLS = 20;
@@ -36,11 +36,13 @@ export function PaymentPolling() {
 export function PaidGoal({
   orderId,
   slug,
+  name,
   price,
   bundleGoal,
 }: {
   orderId: string;
   slug: string;
+  name: string;
   price: number;
   bundleGoal?: string;
 }) {
@@ -55,6 +57,13 @@ export function PaidGoal({
     const params = { slug, order_price: price, currency: "RUB" };
     reachGoal("workshop_paid", params);
     if (bundleGoal) reachGoal(bundleGoal, params);
-  }, [orderId, slug, price, bundleGoal]);
+    trackWorkshopPurchase({
+      id: orderId,
+      revenue: price,
+      products: [
+        { id: slug, name, price, quantity: 1, category: "Мастер-класс" },
+      ],
+    });
+  }, [orderId, slug, name, price, bundleGoal]);
   return null;
 }

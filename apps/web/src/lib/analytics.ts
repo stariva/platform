@@ -584,3 +584,25 @@ export function trackPaidOrder(
     /* optional */
   }
 }
+
+/**
+ * Ecommerce-покупка мастер-класса. Без неё Директ видит нулевой доход по
+ * цели workshop_paid: order_price в reachGoal — просто параметр цели,
+ * а доход для отчётов и нейростратегий берётся только из ecommerce.
+ */
+export function trackWorkshopPurchase(order: AnalyticsOrder) {
+  try {
+    if (!metrika()) return;
+    window.dataLayer?.push({
+      ecommerce: {
+        currencyCode: "RUB",
+        purchase: {
+          actionField: { id: order.id, revenue: order.revenue },
+          products: order.products,
+        },
+      },
+    });
+  } catch {
+    /* optional */
+  }
+}

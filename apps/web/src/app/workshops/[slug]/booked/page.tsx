@@ -172,6 +172,7 @@ async function Paid({
       <PaidGoal
         orderId={order.id}
         slug={bundle?.slug ?? workshop.slug}
+        name={bundle?.title ?? workshop.title}
         price={order.amount / 100}
         bundleGoal={bundle?.paidGoal}
       />
