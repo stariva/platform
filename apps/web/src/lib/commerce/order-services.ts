@@ -1,3 +1,4 @@
+import { isOzonDeliveryOrder } from "@stariva/emails";
 import type { OrderServices } from "@stariva/web-api";
 import { baseEnv, env } from "@/env";
 import { LEGAL_VERSION } from "@/lib/legal";
@@ -141,7 +142,7 @@ export const orderServices: OrderServices = {
       deliveryDates: deliveryDatesView(order),
       hasEmail: Boolean(email),
       trackingNumber: order.trackingNumber,
-      ozonDelivery: Boolean(order.ozonPostingNumbers?.length),
+      ozonDelivery: isOzonDeliveryOrder(order),
       items: items.map((i) => ({
         id: i.id,
         name: i.name,

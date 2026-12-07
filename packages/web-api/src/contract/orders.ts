@@ -163,7 +163,7 @@ export const orderViewSchema = z.object({
   /** Есть ли почта, куда придут письма о заказе и чеки. Сам адрес не отдаём. */
   hasEmail: z.boolean(),
   trackingNumber: z.string().nullable(),
-  /** Отправления оформлены в Ozon: штрихкод для получения — в приложении Ozon. */
+  /** Посылка едет через Ozon: штрихкод для получения — в приложении Ozon. */
   ozonDelivery: z.boolean(),
   items: z.array(orderItemSchema),
   postings: z.array(

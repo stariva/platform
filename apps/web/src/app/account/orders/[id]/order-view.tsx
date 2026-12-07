@@ -1,4 +1,5 @@
 import type { productOrders } from "@stariva/db/schema";
+import { isOzonDeliveryOrder } from "@stariva/emails";
 import {
   ArrowLeftIcon,
   CheckIcon,
@@ -255,7 +256,7 @@ export async function ProductOrderView({
   const canEditDetails = madeToOrder && order.status === "requested";
   const quoteNeeded = needsDeliveryQuote(order);
   const fullyPrepaid = isFullyPrepaidMadeToOrder(order);
-  const ozonDelivery = Boolean(order.ozonPostingNumbers?.length);
+  const ozonDelivery = isOzonDeliveryOrder(order);
   const [postings, measurementFields] = await Promise.all([
     // Посылка под заказ идёт через Delivery API, Seller API её статусы не знает
     madeToOrder
