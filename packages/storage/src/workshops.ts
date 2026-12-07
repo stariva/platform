@@ -271,6 +271,16 @@ export function planWorkshopSweep(
   };
 }
 
+/**
+ * Ключ исходного видео урока. Оно лежит в корне папки курса: файлы HLS в
+ * подпапках, PDF в materials/ и любые другие объекты сюда не подходят.
+ */
+export function isWorkshopVideoKey(key: string): boolean {
+  return /^workshops\/[a-z0-9-]+\/[A-Za-z0-9_-]{1,200}\.(mp4|mov|webm)$/.test(
+    key,
+  );
+}
+
 /** Ключ принадлежит файлам именно этого курса (а не чужому объекту бакета). */
 export function isWorkshopKey(slug: string, key: string): boolean {
   return (

@@ -409,14 +409,41 @@ export async function deleteObjects(
   }
 }
 
+/** `filename*` по RFC 5987: encodeURIComponent оставляет '()* неэкранированными. */
+function encodeRFC5987ValueChars(value: string): string {
+  return encodeURIComponent(value).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
+/** Content-Disposition, при котором браузер сохраняет файл, а не открывает его. */
+function attachmentContentDisposition(fileName: string): string {
+  const fallback =
+    fileName.replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 120) || "download";
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeRFC5987ValueChars(fileName)}`;
+}
+
 export async function getDownloadUrl(
   key: string,
-  options?: { expiresIn?: number; provider?: StorageProvider },
+  options?: {
+    expiresIn?: number;
+    provider?: StorageProvider;
+    /** Если задано, хранилище отдаёт файл как attachment с этим именем. */
+    downloadFileName?: string;
+  },
 ): Promise<string> {
   const provider = options?.provider ?? activeStorageProvider();
   const command = new GetObjectCommand({
     Bucket: requireBucket(provider),
     Key: key,
+    ...(options?.downloadFileName
+      ? {
+          ResponseContentDisposition: attachmentContentDisposition(
+            options.downloadFileName,
+          ),
+        }
+      : {}),
   });
 
   return getSignedUrl(getProviderClient(provider), command, {

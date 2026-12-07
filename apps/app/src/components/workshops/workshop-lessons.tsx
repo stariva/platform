@@ -26,6 +26,8 @@ import {
   IconArrowDown,
   IconArrowUp,
   IconClock,
+  IconFileDownload,
+  IconLoader2,
   IconPlus,
   IconTrash,
   IconVideo,
@@ -113,6 +115,7 @@ export function WorkshopLessons({
   // Видео, загруженные на этой странице: сервер о них ещё не знает
   const [uploadedNow, setUploadedNow] = useState<Record<string, Date>>({});
   const [videos, setVideos] = useState(initialVideos ?? {});
+  const [downloading, setDownloading] = useState<string | null>(null);
   const videoRequestId = useRef(0);
 
   const refreshVideos = useCallback(async () => {
@@ -230,6 +233,26 @@ export function WorkshopLessons({
       toast.error(`${file.name}: ${(err as Error).message}`);
     } finally {
       setProgress(({ [lesson.id]: _done, ...rest }) => rest);
+    }
+  };
+
+  const downloadVideo = async (lesson: WorkshopLessonValues) => {
+    if (!lesson.videoKey) return;
+    setDownloading(lesson.id);
+    try {
+      const { fileName, url } = await client.admin.workshops.videoUrl({
+        key: lesson.videoKey,
+      });
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (err) {
+      toast.error(`Видео не скачалось: ${(err as Error).message}`);
+    } finally {
+      setDownloading(null);
     }
   };
 
@@ -384,6 +407,24 @@ export function WorkshopLessons({
                       event.target.value = "";
                     }}
                   />
+                  {lesson.videoKey && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="shrink-0"
+                      aria-label="Скачать исходное видео"
+                      title="Скачать исходное видео"
+                      disabled={isUploading || downloading === lesson.id}
+                      onClick={() => void downloadVideo(lesson)}
+                    >
+                      {downloading === lesson.id ? (
+                        <IconLoader2 className="animate-spin" />
+                      ) : (
+                        <IconFileDownload />
+                      )}
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     variant="outline"
