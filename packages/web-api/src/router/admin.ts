@@ -1,5 +1,6 @@
 import { logger } from "@stariva/config";
 import { admin } from "../procedures";
+import { syncOzonReviews } from "../services/ozon-reviews";
 import {
   isOzonSellerConfigured,
   pushStockToOzon,
@@ -16,6 +17,20 @@ const pushStock = admin.ozon.pushStock.handler(async ({ input, errors }) => {
     // первопричины: иначе мастер видит голый ozon_request_failed и идёт
     // в логи сайта за каждой мелочью
     logger.error("ozon.stock.push_error", error);
+    const message = error instanceof Error ? error.message : String(error);
+    throw errors.OZON_REQUEST_FAILED({
+      message: message.slice(0, 500),
+      cause: error,
+    });
+  }
+});
+
+const syncReviews = admin.ozon.syncReviews.handler(async ({ errors }) => {
+  if (!isOzonSellerConfigured()) throw errors.OZON_NOT_CONFIGURED();
+  try {
+    return await syncOzonReviews();
+  } catch (error) {
+    logger.error("ozon.reviews.sync_error", error);
     const message = error instanceof Error ? error.message : String(error);
     throw errors.OZON_REQUEST_FAILED({
       message: message.slice(0, 500),
@@ -46,7 +61,7 @@ const sweepMadeToOrder = admin.madeToOrder.sweep.handler(({ context }) =>
 );
 
 export const adminRouter = {
-  ozon: { pushStock },
+  ozon: { pushStock, syncReviews },
   madeToOrder: { sweep: sweepMadeToOrder },
   revalidate,
   notifyBoostyOrder,

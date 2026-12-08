@@ -26,7 +26,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 const TITLE = "Отзывы покупателей";
 const DESCRIPTION =
-  "Все отзывы покупателей об изделиях Stariva: пояса, сумки, абажуры и декор. Реальные оценки и фото с Ozon и Авито.";
+  "Все отзывы покупателей об изделиях Stariva: пояса, сумки, абажуры и декор. Реальные оценки, фото и видео с Ozon и Авито.";
 
 export async function generateMetadata({
   searchParams,
@@ -85,7 +85,7 @@ function Filters({
         className={chipClass(query.photos)}
         aria-current={query.photos ? "true" : undefined}
       >
-        С фото
+        С фото и видео
       </Link>
       <span className="mx-1 hidden h-5 w-px bg-espresso/15 sm:block" />
       {RATING_FILTERS.map((rating) => {
@@ -196,10 +196,15 @@ export default async function ReviewsPage({
     redirect(reviewsHref({ ...query, page: result.page }));
   }
 
-  // Счётчики на чипах считаем с учётом «С фото», но без выбранной оценки
+  // Счётчики на чипах считаем с учётом «С фото и видео», но без выбранной оценки
   const ratingCounts = new Map<number, number>();
   for (const review of all) {
-    if (query.photos && review.photos.length === 0) continue;
+    if (
+      query.photos &&
+      review.photos.length === 0 &&
+      (review.videos?.length ?? 0) === 0
+    )
+      continue;
     ratingCounts.set(review.rating, (ratingCounts.get(review.rating) ?? 0) + 1);
   }
 

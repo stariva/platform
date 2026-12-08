@@ -4,6 +4,7 @@ import { TimeoutLinkPlugin } from "@orpc/client/plugins";
 import { env, logger } from "@stariva/config";
 import type {
   MadeToOrderDeliverySweepResult,
+  OzonReviewSyncResult,
   WebClient,
 } from "@stariva/web-api/contract";
 import { WEB_RPC_PATH } from "@stariva/web-api/contract";
@@ -128,6 +129,68 @@ export async function sweepStorefrontOzonDeliveries(): Promise<MadeToOrderDelive
   } catch (error) {
     logger.warn("storefront.ozon_sweep.failed", { error: String(error) });
     return null;
+  }
+}
+
+export type StorefrontOzonReviewSyncError =
+  | "not_configured"
+  | "request_failed"
+  | "unreachable";
+
+export interface StorefrontOzonReviewSyncResponse {
+  result: OzonReviewSyncResult | null;
+  error: StorefrontOzonReviewSyncError | null;
+  errorMessage: string | null;
+}
+
+function ozonReviewSyncFailure(
+  error: StorefrontOzonReviewSyncError,
+  errorMessage: string,
+): StorefrontOzonReviewSyncResponse {
+  return { result: null, error, errorMessage };
+}
+
+/**
+ * Кнопка синхронизации отзывов в админке: ключи Seller API есть только у
+ * витрины, поэтому она читает отзывы Ozon и пишет их в общую БД. Тип ошибки
+ * сохраняем: отказ Ozon, отсутствующая настройка и недоступная витрина требуют
+ * разных действий от администратора.
+ */
+export async function syncStorefrontOzonReviews(): Promise<StorefrontOzonReviewSyncResponse> {
+  try {
+    // Первый прогон дотягивает видео и фото к уже импортированным отзывам,
+    // поэтому при большой истории может идти заметно дольше обычной правки
+    const api = storefrontApi(240_000);
+    if (!api) {
+      logger.warn("storefront.ozon_reviews.not_configured");
+      return ozonReviewSyncFailure(
+        "not_configured",
+        "storefront_not_configured",
+      );
+    }
+    return {
+      result: await api.admin.ozon.syncReviews(),
+      error: null,
+      errorMessage: null,
+    };
+  } catch (error) {
+    const code = error instanceof ORPCError ? error.code : undefined;
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.warn("storefront.ozon_reviews.failed", {
+      code,
+      error: String(error),
+    });
+    if (code === "OZON_REQUEST_FAILED") {
+      return ozonReviewSyncFailure("request_failed", errorMessage);
+    }
+    if (
+      code === "OZON_NOT_CONFIGURED" ||
+      code === "ADMIN_NOT_CONFIGURED" ||
+      code === "UNAUTHORIZED"
+    ) {
+      return ozonReviewSyncFailure("not_configured", errorMessage);
+    }
+    return ozonReviewSyncFailure("unreachable", errorMessage);
   }
 }
 

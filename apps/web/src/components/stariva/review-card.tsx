@@ -135,6 +135,81 @@ function ozonPhoto(src: string, size: 200 | 1000) {
   );
 }
 
+function isRemote(src: string) {
+  return src.startsWith("http");
+}
+
+/** Обложка видео отзыва: файл не загружается, пока покупатель не нажмёт play. */
+function ReviewVideoPlayer({
+  video,
+  reviewerName,
+  eager,
+}: {
+  video: NonNullable<Review["videos"]>[number];
+  reviewerName: string;
+  eager: boolean;
+}) {
+  const [playing, setPlaying] = useState(false);
+  const rawRatio =
+    video.width && video.height ? video.width / video.height : 4 / 5;
+  // Не даём вертикальному видео растянуть карточку и горизонтальному — стать слишком низким
+  const ratio = Math.min(16 / 9, Math.max(4 / 5, rawRatio));
+
+  return (
+    <div
+      className="relative w-full overflow-hidden rounded-sm bg-espresso"
+      style={{ aspectRatio: String(ratio) }}
+    >
+      {playing ? (
+        // biome-ignore lint/a11y/useMediaCaption: Ozon не отдаёт субтитры к видео покупателей
+        <video
+          src={video.url}
+          controls
+          autoPlay
+          playsInline
+          className="h-full w-full object-contain"
+          aria-label={`Видео покупателя — ${reviewerName}`}
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={() => setPlaying(true)}
+          className="group relative block h-full w-full cursor-pointer"
+          aria-label={`Смотреть видео покупателя — ${reviewerName}`}
+        >
+          {video.previewUrl ? (
+            <Image
+              src={video.previewUrl}
+              alt=""
+              fill
+              className="object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+              sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              loading={eager ? "eager" : "lazy"}
+              unoptimized={isRemote(video.previewUrl)}
+            />
+          ) : (
+            <span className="absolute inset-0 bg-espresso" />
+          )}
+          <span className="absolute inset-0 bg-espresso/20 transition-colors group-hover:bg-espresso/30" />
+          <span className="absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-parchment/95 text-espresso shadow-lg transition-transform group-hover:scale-105">
+            <svg
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              className="ml-1 h-6 w-6"
+              aria-hidden="true"
+            >
+              <path d="M8 5.5v13l11-6.5-11-6.5Z" />
+            </svg>
+          </span>
+          <span className="label-caps absolute bottom-3 left-3 rounded-full bg-espresso/65 px-2.5 py-1 text-parchment">
+            Видео
+          </span>
+        </button>
+      )}
+    </div>
+  );
+}
+
 interface ReviewCardProps {
   review: Review;
   index: number;
@@ -148,10 +223,10 @@ export function ReviewCard({ review, index, productHref }: ReviewCardProps) {
   const [photoIndex, setPhotoIndex] = useState<number | null>(null);
 
   const photos = review.photos ?? [];
+  const videos = review.videos ?? [];
   const coverPhoto = photos[0];
   const lightboxPhoto = photoIndex !== null ? photos[photoIndex] : undefined;
   const isLong = review.text.length > LONG_TEXT;
-  const isRemote = (src: string) => src.startsWith("http");
 
   return (
     <motion.article
@@ -165,6 +240,20 @@ export function ReviewCard({ review, index, productHref }: ReviewCardProps) {
       }}
       className="break-inside-avoid mb-6 lg:mb-8 bg-parchment border border-linen/60 rounded-sm p-5 flex flex-col"
     >
+      {/* Videos from buyer */}
+      {videos.length > 0 && (
+        <div className="mb-5 space-y-3">
+          {videos.map((video) => (
+            <ReviewVideoPlayer
+              key={video.url}
+              video={video}
+              reviewerName={review.reviewerName}
+              eager={index === 0}
+            />
+          ))}
+        </div>
+      )}
+
       {/* Photos from buyer */}
       {coverPhoto && (
         <div className="mb-5">
@@ -180,6 +269,7 @@ export function ReviewCard({ review, index, productHref }: ReviewCardProps) {
               fill
               className="object-cover transition-transform duration-700 group-hover:scale-[1.03]"
               sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              loading={index === 0 ? "eager" : "lazy"}
               unoptimized={isRemote(coverPhoto)}
             />
           </button>

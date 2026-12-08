@@ -10,9 +10,16 @@ const sweep = mock(async () => ({
 }));
 
 mock.module("../../../storefront", () => ({
+  notifyBoostyOrder: async () => false,
+  issueBoostyReceipt: async () => false,
   pushStorefrontStockToOzon: async () => true,
   revalidateStorefront: async () => true,
   sweepStorefrontOzonDeliveries: sweep,
+  syncStorefrontOzonReviews: async () => ({
+    result: null,
+    error: "unreachable",
+    errorMessage: "mocked",
+  }),
 }));
 
 const parcel = { weightGrams: 800, lengthCm: 60, widthCm: 30, heightCm: 20 };

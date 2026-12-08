@@ -136,8 +136,8 @@ export interface ReviewFilter {
 
 /**
  * Отзывы, которые мы сами отметили для показа в админке. Без фильтра — лучшие
- * отзывы магазина: сначала с фото и развёрнутым текстом. Один запрос к базе на
- * рендер, как и у каталога.
+ * отзывы магазина: сначала с фото или видео и развёрнутым текстом. Один запрос
+ * к базе на рендер, как и у каталога.
  */
 const getPublishedReviews = cache(async (): Promise<Review[]> => {
   try {
@@ -163,7 +163,7 @@ export async function getReviews(filter: ReviewFilter = {}): Promise<Review[]> {
 
   const score = (r: Review) =>
     (r.rating === 5 ? 2 : 0) +
-    (r.photos.length > 0 ? 2 : 0) +
+    (r.photos.length > 0 || (r.videos?.length ?? 0) > 0 ? 2 : 0) +
     (r.text.length >= 80 ? 1 : 0);
   // Отзывы о мастер-классах — на их страницах, а не среди отзывов об изделиях
   const ranked = all
@@ -193,12 +193,11 @@ export async function getReviews(filter: ReviewFilter = {}): Promise<Review[]> {
  */
 export async function getWorkshopReviews(slug: string): Promise<Review[]> {
   const all = await getPublishedReviews();
-  const hasPhotos = (r: Review) => (r.photos.length > 0 ? 1 : 0);
+  const hasMedia = (r: Review) =>
+    r.photos.length > 0 || (r.videos?.length ?? 0) > 0 ? 1 : 0;
   return all
     .filter((r) => r.workshopSlug === slug)
-    .sort(
-      (a, b) => hasPhotos(b) - hasPhotos(a) || b.date.localeCompare(a.date),
-    );
+    .sort((a, b) => hasMedia(b) - hasMedia(a) || b.date.localeCompare(a.date));
 }
 
 /** Все опубликованные отзывы магазина, новые сверху — для страницы /reviews. */

@@ -39,6 +39,7 @@ export {
   madeToOrderParcelSchema,
   OzonNotConfiguredError,
   OzonRequestFailedError,
+  type OzonReviewSyncResult,
   type OzonStockPullResult,
   type OzonStockPushResult,
 } from "./admin";

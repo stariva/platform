@@ -79,6 +79,11 @@ const suites: Suite[] = [
     env: "WORKSHOP_REVIEW_TEST_DATABASE_URL",
     database: "stariva_workshop_review_test",
   },
+  {
+    file: "packages/web-api/src/services/ozon-reviews.integration.test.ts",
+    env: "OZON_REVIEW_SYNC_TEST_DATABASE_URL",
+    database: "stariva_ozon_review_sync_test",
+  },
 ];
 
 function serverUrl(): URL {

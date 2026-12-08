@@ -701,6 +701,13 @@
       "when": 1796649651761,
       "tag": "0099_ozon_status_checked_at",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796718564888,
+      "tag": "0100_aspiring_stepford_cuckoos",
+      "breakpoints": true
     }
   ]
 }

@@ -2,7 +2,18 @@ import { expect, mock, test } from "bun:test";
 
 // Витрину не дёргаем: bun подхватывает .env, а там боевой адрес
 const revalidateStorefront = mock(async () => true);
-mock.module("../../../storefront", () => ({ revalidateStorefront }));
+mock.module("../../../storefront", () => ({
+  notifyBoostyOrder: async () => false,
+  issueBoostyReceipt: async () => false,
+  pushStorefrontStockToOzon: async () => false,
+  sweepStorefrontOzonDeliveries: async () => null,
+  revalidateStorefront,
+  syncStorefrontOzonReviews: async () => ({
+    result: null,
+    error: "unreachable",
+    errorMessage: "mocked",
+  }),
+}));
 
 // Importing the router creates a pool; these tests only use the fake DB below.
 const originalUrl = process.env.POSTGRES_URL;

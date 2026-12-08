@@ -8,9 +8,16 @@ let sweep = async (): Promise<MadeToOrderDeliverySweepResult | null> => ({
   failed: 0,
 });
 mock.module("../../../storefront", () => ({
+  notifyBoostyOrder: async () => false,
+  issueBoostyReceipt: async () => false,
   pushStorefrontStockToOzon: async () => true,
   revalidateStorefront: async () => true,
   sweepStorefrontOzonDeliveries: () => sweep(),
+  syncStorefrontOzonReviews: async () => ({
+    result: null,
+    error: "unreachable",
+    errorMessage: "mocked",
+  }),
 }));
 
 // Importing the router creates a pool; these tests only use the mock above.

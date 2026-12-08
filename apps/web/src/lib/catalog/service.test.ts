@@ -242,11 +242,32 @@ test("a review linked to several products shows on each of them", async () => {
   }
 });
 
-test("store-wide reviews put photo reviews first and spread products", async () => {
+test("store-wide reviews put media reviews first and spread products", async () => {
   const reviews = await getReviews();
   assert.deepEqual(
     reviews.map((r) => r.id),
     ["bag", "belt-old", "belt-new"],
+  );
+});
+
+test("a video review ranks like a photo review in store-wide reviews", async () => {
+  fetchReviews.mockResolvedValueOnce([
+    review({
+      id: "plain",
+      rating: 5,
+      text: "Очень хороший отзыв с длинным текстом",
+    }),
+    review({
+      id: "video",
+      rating: 5,
+      text: "Очень хороший отзыв с длинным текстом",
+      videos: [{ url: "https://cdn.example/review.mp4" }],
+      date: "2026-08-01T00:00:00.000Z",
+    }),
+  ]);
+  assert.deepEqual(
+    (await getReviews()).map((r) => r.id),
+    ["video", "plain"],
   );
 });
 
@@ -277,7 +298,7 @@ test("a workshop review never reaches a product card, even if linked", async () 
   );
 });
 
-test("workshop reviews: only this workshop, photo reviews first", async () => {
+test("workshop reviews: only this workshop, media reviews first", async () => {
   fetchReviews.mockResolvedValueOnce([
     review({
       id: "mk-new",
@@ -286,10 +307,10 @@ test("workshop reviews: only this workshop, photo reviews first", async () => {
       date: "2026-11-05T00:00:00.000Z",
     }),
     review({
-      id: "mk-photo",
+      id: "mk-video",
       source: "site",
       workshopSlug: "elka-makrame",
-      photos: ["https://cdn.example/elka.jpg"],
+      videos: [{ url: "https://cdn.example/elka.mp4" }],
       date: "2026-11-01T00:00:00.000Z",
     }),
     review({ id: "other", source: "site", workshopSlug: "gnome" }),
@@ -297,7 +318,7 @@ test("workshop reviews: only this workshop, photo reviews first", async () => {
   ]);
   assert.deepEqual(
     (await getWorkshopReviews("elka-makrame")).map((r) => r.id),
-    ["mk-photo", "mk-new"],
+    ["mk-video", "mk-new"],
   );
 });
 
