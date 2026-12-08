@@ -183,7 +183,11 @@ export async function syncStorefrontOzonReviews(): Promise<StorefrontOzonReviewS
     if (code === "OZON_REQUEST_FAILED") {
       return ozonReviewSyncFailure("request_failed", errorMessage);
     }
-    if (code === "OZON_NOT_CONFIGURED" || code === "ADMIN_NOT_CONFIGURED") {
+    if (
+      code === "OZON_NOT_CONFIGURED" ||
+      code === "ADMIN_NOT_CONFIGURED" ||
+      code === "UNAUTHORIZED"
+    ) {
       return ozonReviewSyncFailure("not_configured", errorMessage);
     }
     return ozonReviewSyncFailure("unreachable", errorMessage);

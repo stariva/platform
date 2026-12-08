@@ -75,15 +75,15 @@ export const setProducts = adminProcedure
 
     // Привязка — часть видимой на сайте версии отзыва. Обновляем версию, чтобы
     // таблица могла отличить свежий server refresh от устаревшего и не потерять правку.
-    const [version] = await context.db
+    const [updated] = await context.db
       .update(reviews)
       .set({ updatedAt: new Date() })
       .where(eq(reviews.id, input.id))
-      .returning({ updatedAt: reviews.updatedAt });
-    if (!version) {
+      .returning();
+    if (!updated) {
       throw new ORPCError("NOT_FOUND", { message: "Отзыв не найден" });
     }
 
     const revalidated = await revalidateStorefront(REVIEW_PAGES);
-    return { productIds, revalidated, updatedAt: version.updatedAt };
+    return { review: { ...updated, productIds }, revalidated };
   });

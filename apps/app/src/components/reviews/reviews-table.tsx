@@ -120,7 +120,7 @@ const dateFormat = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" });
 
 /**
  * Server refresh может прийти с данными, снятыми до завершения локальной правки.
- * Более новая по updatedAt локальная строка побеждает; удалённая не возвращается.
+ * Локальная строка сохраняется при равном или более новом updatedAt; удалённая не возвращается.
  */
 function mergeRefreshedReviews(
   incoming: AdminReview[],
@@ -132,7 +132,10 @@ function mergeRefreshedReviews(
     .filter((review) => !removedIds.has(review.id))
     .map((review) => {
       const local = currentById.get(review.id);
-      if (local && Date.parse(local.updatedAt) > Date.parse(review.updatedAt)) {
+      if (
+        local &&
+        Date.parse(local.updatedAt) >= Date.parse(review.updatedAt)
+      ) {
         return local;
       }
       return review;
@@ -231,7 +234,7 @@ export function ReviewsTable({
 
   const setProducts = useMutation({
     ...orpc.admin.reviews.setProducts.mutationOptions(),
-    onSuccess: ({ productIds, revalidated, updatedAt }, { id }) => {
+    onSuccess: ({ review, revalidated }) => {
       toast.success(
         revalidated
           ? "Товары сохранены, сайт обновлён"
@@ -239,8 +242,12 @@ export function ReviewsTable({
       );
       setReviews((current) =>
         current.map((r) =>
-          r.id === id
-            ? { ...r, productIds, updatedAt: updatedAt.toISOString() }
+          r.id === review.id
+            ? {
+                ...review,
+                reviewedAt: review.reviewedAt.toISOString(),
+                updatedAt: review.updatedAt.toISOString(),
+              }
             : r,
         ),
       );
