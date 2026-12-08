@@ -36,6 +36,7 @@ let syncReviews = async (): Promise<OzonReviewSyncResult> => ({
   skipped: 8,
   unlinked: 1,
   failed: 0,
+  partial: false,
 });
 mock.module("../services/ozon-reviews", () => ({
   syncOzonReviews: async () => {
@@ -123,6 +124,7 @@ test("syncs Ozon reviews only for the admin secret", async () => {
     skipped: 8,
     unlinked: 1,
     failed: 0,
+    partial: false,
   });
   expect(reviewSyncCalls).toBe(1);
 });

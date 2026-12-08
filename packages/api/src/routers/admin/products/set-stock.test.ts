@@ -3,11 +3,19 @@ import { expect, mock, test } from "bun:test";
 let pushResult = true;
 const pushCalls: string[][] = [];
 mock.module("../../../storefront", () => ({
+  notifyBoostyOrder: async () => false,
+  issueBoostyReceipt: async () => false,
   pushStorefrontStockToOzon: async (slugs: string[]) => {
     pushCalls.push(slugs);
     return pushResult;
   },
+  sweepStorefrontOzonDeliveries: async () => null,
   revalidateStorefront: async () => true,
+  syncStorefrontOzonReviews: async () => ({
+    result: null,
+    error: "unreachable",
+    errorMessage: "mocked",
+  }),
 }));
 
 // Importing the router creates a pool; these tests only use the fake DB below.

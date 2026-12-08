@@ -1,10 +1,11 @@
 import { logger } from "@stariva/config";
-import { and, db, eq, inArray } from "@stariva/db";
+import { and, db, eq, inArray, sql } from "@stariva/db";
 import { createDatabase } from "@stariva/db/client";
 import {
   products,
   type ReviewVideo,
   reviewImportExclusions,
+  reviewImportLockKey,
   reviewProducts,
   reviews,
 } from "@stariva/db/schema";
@@ -177,6 +178,7 @@ export async function syncOzonReviews(
     skipped: 0,
     unlinked: 0,
     failed: 0,
+    partial: false,
   };
   if (summaries.length === 0) return result;
 
@@ -266,6 +268,16 @@ export async function syncOzonReviews(
     },
   );
 
+  let writeFailed = false;
+  const markWriteFailure = (reviewId: string, error: unknown) => {
+    if (!writeFailed) {
+      logger.error("ozon.reviews.write_failed", error, { reviewId });
+    }
+    writeFailed = true;
+    result.partial = true;
+    result.failed++;
+  };
+
   for (const [index, { summary, existing }] of work.entries()) {
     const info = details[index];
     if (!info) {
@@ -301,58 +313,94 @@ export async function syncOzonReviews(
         result.skipped++;
         continue;
       }
-
-      await db
-        .update(reviews)
-        .set({
-          rating: info.rating,
-          text,
-          reviewedAt: publishedAt,
-          photos,
-          videos: media.videos,
-          ...(product && {
-            productOfferId: product.ozonOfferId,
-            productTitle: product.name,
-          }),
-        })
-        .where(eq(reviews.id, existing.id));
-      result.updated++;
-      continue;
-    }
-
-    const inserted = await syncDb.transaction(async (tx) => {
-      const [row] = await tx
-        .insert(reviews)
-        .values({
-          id: summary.id,
-          source: "ozon",
-          rating: info.rating,
-          text,
-          // Seller API не отдаёт имя автора отзыва: перед публикацией его проверяют
-          reviewerName: "Покупатель Ozon",
-          productOfferId: product?.ozonOfferId ?? null,
-          productTitle: product?.name ?? null,
-          photos: media.photos,
-          videos: media.videos,
-          reviewedAt: publishedAt,
-          published: false,
-        })
-        .onConflictDoNothing()
-        .returning({ id: reviews.id });
-      if (row && product) {
-        await tx
-          .insert(reviewProducts)
-          .values({ reviewId: summary.id, productId: product.id })
-          .onConflictDoNothing();
+      if (writeFailed) {
+        result.failed++;
+        continue;
       }
-      return row;
-    });
-    if (!inserted) {
-      result.skipped++;
+
+      try {
+        const [updatedRow] = await db
+          .update(reviews)
+          .set({
+            rating: info.rating,
+            text,
+            reviewedAt: publishedAt,
+            photos,
+            videos: media.videos,
+            ...(product && {
+              productOfferId: product.ozonOfferId,
+              productTitle: product.name,
+            }),
+          })
+          .where(eq(reviews.id, existing.id))
+          .returning({ id: reviews.id });
+        // Параллельное удаление победило: отзыв не восстанавливаем и не считаем обновлением
+        if (updatedRow) result.updated++;
+        else result.skipped++;
+      } catch (error) {
+        markWriteFailure(summary.id, error);
+      }
       continue;
     }
-    if (!product) result.unlinked++;
-    result.created++;
+
+    if (writeFailed) {
+      result.failed++;
+      continue;
+    }
+    try {
+      const inserted = await syncDb.transaction(async (tx) => {
+        // Тот же advisory lock берёт удаление в админке. Если удаление успело
+        // записать tombstone после первоначального чтения, увидим его здесь до insert.
+        await tx.execute(sql`
+          select pg_advisory_xact_lock(hashtextextended(${reviewImportLockKey("ozon", summary.id)}, 0))
+        `);
+        const [excludedRow] = await tx
+          .select({ externalId: reviewImportExclusions.externalId })
+          .from(reviewImportExclusions)
+          .where(
+            and(
+              eq(reviewImportExclusions.source, "ozon"),
+              eq(reviewImportExclusions.externalId, summary.id),
+            ),
+          )
+          .limit(1);
+        if (excludedRow) return null;
+
+        const [row] = await tx
+          .insert(reviews)
+          .values({
+            id: summary.id,
+            source: "ozon",
+            rating: info.rating,
+            text,
+            // Seller API не отдаёт имя автора отзыва: перед публикацией его проверяют
+            reviewerName: "Покупатель Ozon",
+            productOfferId: product?.ozonOfferId ?? null,
+            productTitle: product?.name ?? null,
+            photos: media.photos,
+            videos: media.videos,
+            reviewedAt: publishedAt,
+            published: false,
+          })
+          .onConflictDoNothing()
+          .returning({ id: reviews.id });
+        if (row && product) {
+          await tx
+            .insert(reviewProducts)
+            .values({ reviewId: summary.id, productId: product.id })
+            .onConflictDoNothing();
+        }
+        return row;
+      });
+      if (!inserted) {
+        result.skipped++;
+        continue;
+      }
+      if (!product) result.unlinked++;
+      result.created++;
+    } catch (error) {
+      markWriteFailure(summary.id, error);
+    }
   }
 
   logger.info("ozon.reviews.synced", result);

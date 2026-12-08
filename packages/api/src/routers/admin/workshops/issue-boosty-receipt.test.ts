@@ -3,7 +3,16 @@ import { orders } from "@stariva/db/schema";
 
 const issueOnStorefront = mock(async (_orderId: string) => true);
 mock.module("../../../storefront", () => ({
+  notifyBoostyOrder: async () => false,
   issueBoostyReceipt: issueOnStorefront,
+  pushStorefrontStockToOzon: async () => false,
+  sweepStorefrontOzonDeliveries: async () => null,
+  revalidateStorefront: async () => false,
+  syncStorefrontOzonReviews: async () => ({
+    result: null,
+    error: "unreachable",
+    errorMessage: "mocked",
+  }),
 }));
 
 process.env.POSTGRES_URL ??= "postgres://postgres@localhost/boosty_test";

@@ -139,6 +139,7 @@ test.skipIf(!process.env.OZON_REVIEW_SYNC_TEST_DATABASE_URL)(
       skipped: 1,
       unlinked: 1,
       failed: 1,
+      partial: false,
     });
     expect(infoCalls).not.toContain("excluded-review");
 
@@ -206,7 +207,144 @@ test.skipIf(!process.env.OZON_REVIEW_SYNC_TEST_DATABASE_URL)(
       skipped: 4,
       unlinked: 0,
       failed: 1,
+      partial: false,
     });
     expect(infoCalls).toEqual(["failing-review"]);
+  },
+);
+
+// Если отзыв удалили, пока синхронизация догружала details, ни update, ни insert
+// не должны вернуть его в очередь модерации.
+test.skipIf(!process.env.OZON_REVIEW_SYNC_TEST_DATABASE_URL)(
+  "Ozon review sync does not resurrect reviews deleted during the run",
+  async () => {
+    process.env.POSTGRES_URL =
+      process.env.OZON_REVIEW_SYNC_TEST_DATABASE_URL ?? "";
+
+    const { db, eq, inArray } = await import("@stariva/db");
+    const { reviewImportExclusions, reviews } = await import(
+      "@stariva/db/schema"
+    );
+    const { syncOzonReviews } = await import("./ozon-reviews");
+
+    const existingId = "race-existing-review";
+    const newId = "race-new-review";
+    await db.insert(reviews).values({
+      id: existingId,
+      source: "ozon",
+      rating: 5,
+      text: "Старый текст",
+      reviewerName: "Покупатель Ozon",
+      reviewedAt: new Date(DATE),
+      published: false,
+    });
+
+    const gateway = {
+      list: async () => ({
+        reviews: [
+          summary(existingId, 111_111_111, "Новый текст"),
+          summary(newId, 111_111_111, "Новый отзыв"),
+        ],
+        has_next: false,
+      }),
+      info: async (reviewId: string) => {
+        if (reviewId === existingId) {
+          await db
+            .insert(reviewImportExclusions)
+            .values({ source: "ozon", externalId: existingId })
+            .onConflictDoNothing();
+          await db.delete(reviews).where(eq(reviews.id, existingId));
+          return info(existingId, 111_111_111, "Новый текст");
+        }
+        if (reviewId === newId) {
+          await db
+            .insert(reviewImportExclusions)
+            .values({ source: "ozon", externalId: newId })
+            .onConflictDoNothing();
+          return info(newId, 111_111_111, "Новый отзыв");
+        }
+        throw new Error(`unexpected review ${reviewId}`);
+      },
+    };
+
+    expect(await syncOzonReviews({ gateway })).toEqual({
+      scanned: 2,
+      created: 0,
+      updated: 0,
+      skipped: 2,
+      unlinked: 0,
+      failed: 0,
+      partial: false,
+    });
+
+    const rows = await db
+      .select({ id: reviews.id })
+      .from(reviews)
+      .where(inArray(reviews.id, [existingId, newId]));
+    expect(rows).toEqual([]);
+  },
+);
+
+// Ошибка записи не прячет уже сохранённые отзывы: результат возвращается
+// с partial, а незаписанный хвост считается failed для повторного прогона.
+test.skipIf(!process.env.OZON_REVIEW_SYNC_TEST_DATABASE_URL)(
+  "Ozon review sync returns partial counters after a database write failure",
+  async () => {
+    process.env.POSTGRES_URL =
+      process.env.OZON_REVIEW_SYNC_TEST_DATABASE_URL ?? "";
+
+    const { db, inArray, sql } = await import("@stariva/db");
+    const { reviews } = await import("@stariva/db/schema");
+    const { syncOzonReviews } = await import("./ozon-reviews");
+
+    await db.execute(sql`
+      create or replace function reject_ozon_review_sync_test()
+      returns trigger language plpgsql as $$
+      begin
+        if new.id = 'write-failure-review' then
+          raise exception 'forced write failure';
+        end if;
+        return new;
+      end;
+      $$
+    `);
+    await db.execute(sql`
+      drop trigger if exists reject_ozon_review_sync_test on reviews
+    `);
+    await db.execute(sql`
+      create trigger reject_ozon_review_sync_test
+      before insert on reviews
+      for each row execute function reject_ozon_review_sync_test()
+    `);
+
+    const ids = [
+      "write-success-review",
+      "write-failure-review",
+      "write-later-review",
+    ];
+    const gateway = {
+      list: async () => ({
+        reviews: ids.map((id) => summary(id, 111_111_111, `Отзыв ${id}`)),
+        has_next: false,
+      }),
+      info: async (reviewId: string) =>
+        info(reviewId, 111_111_111, `Отзыв ${reviewId}`),
+    };
+
+    expect(await syncOzonReviews({ gateway })).toEqual({
+      scanned: 3,
+      created: 1,
+      updated: 0,
+      skipped: 0,
+      unlinked: 1,
+      failed: 2,
+      partial: true,
+    });
+
+    const rows = await db
+      .select({ id: reviews.id })
+      .from(reviews)
+      .where(inArray(reviews.id, ids));
+    expect(rows).toEqual([{ id: "write-success-review" }]);
   },
 );

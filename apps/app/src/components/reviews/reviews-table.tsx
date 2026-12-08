@@ -16,7 +16,7 @@ import {
 } from "@stariva/ui";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useConfirm } from "~/components/confirm-dialog";
 import { orpc } from "~/orpc/react";
 import {
@@ -119,6 +119,27 @@ function VideoThumb({ video }: { video: ReviewVideo }) {
 const dateFormat = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" });
 
 /**
+ * Server refresh может прийти с данными, снятыми до завершения локальной правки.
+ * Более новая по updatedAt локальная строка побеждает; удалённая не возвращается.
+ */
+function mergeRefreshedReviews(
+  incoming: AdminReview[],
+  current: AdminReview[],
+  removedIds: ReadonlySet<string>,
+): AdminReview[] {
+  const currentById = new Map(current.map((review) => [review.id, review]));
+  return incoming
+    .filter((review) => !removedIds.has(review.id))
+    .map((review) => {
+      const local = currentById.get(review.id);
+      if (local && Date.parse(local.updatedAt) > Date.parse(review.updatedAt)) {
+        return local;
+      }
+      return review;
+    });
+}
+
+/**
  * Отзывы с переключателями «показывать на сайте» и «показывать фото» и
  * привязкой к товарам каталога.
  */
@@ -132,20 +153,29 @@ export function ReviewsTable({
   const router = useRouter();
   const [reviews, setReviews] = useState(initialReviews);
   const [filter, setFilter] = useState<Filter>("all");
+  const removedReviewIds = useRef(new Set<string>());
 
-  // После синхронизации server component присылает свежий список; локальные
-  // переключатели при этом не трогаем, потому что пропсы без refresh не меняются
+  // Refresh после синхронизации может быть старше уже подтверждённой локальной
+  // правки, поэтому сливаем по версии строки, а не перезаписываем таблицу целиком.
   useEffect(() => {
-    setReviews(initialReviews);
+    setReviews((current) =>
+      mergeRefreshedReviews(initialReviews, current, removedReviewIds.current),
+    );
   }, [initialReviews]);
 
   const syncOzon = useMutation({
     ...orpc.admin.reviews.syncOzon.mutationOptions(),
     onSuccess: (result) => {
       if (!result.ran) {
-        toast.error(
-          "Витрина не ответила — проверьте ключи Ozon Seller API и настройки сайта",
-        );
+        const message =
+          result.error === "request_failed"
+            ? `Ozon отклонил синхронизацию: ${result.errorMessage ?? "неизвестная ошибка"}`
+            : result.error === "not_configured"
+              ? "Синхронизация не настроена — проверьте адрес сайта, секрет и ключи Ozon Seller API"
+              : "Витрина не ответила — попробуйте синхронизацию ещё раз";
+        toast.error(message);
+        // Часть отзывов могла сохраниться до сетевого обрыва даже без полного результата
+        router.refresh();
         return;
       }
       const parts = [
@@ -154,12 +184,16 @@ export function ReviewsTable({
         result.updated > 0 && `обновлено ${result.updated}`,
         result.unlinked > 0 && `без товара ${result.unlinked}`,
         result.failed > 0 && `не загружено ${result.failed}`,
+        result.partial && "запись оборвалась — повторите синхронизацию",
       ]
         .filter(Boolean)
         .join(", ");
       const message = `Ozon: ${parts}`;
-      if (result.failed > 0 || result.unlinked > 0) toast.warning(message);
-      else toast.success(message);
+      if (result.partial || result.failed > 0 || result.unlinked > 0) {
+        toast.warning(message);
+      } else {
+        toast.success(message);
+      }
       if ((result.created > 0 || result.updated > 0) && !result.revalidated) {
         toast.warning(
           "Отзывы сохранены. На сайте изменения появятся в течение часа",
@@ -197,14 +231,18 @@ export function ReviewsTable({
 
   const setProducts = useMutation({
     ...orpc.admin.reviews.setProducts.mutationOptions(),
-    onSuccess: ({ productIds, revalidated }, { id }) => {
+    onSuccess: ({ productIds, revalidated, updatedAt }, { id }) => {
       toast.success(
         revalidated
           ? "Товары сохранены, сайт обновлён"
           : "Товары сохранены. На сайте изменение появится в течение часа",
       );
       setReviews((current) =>
-        current.map((r) => (r.id === id ? { ...r, productIds } : r)),
+        current.map((r) =>
+          r.id === id
+            ? { ...r, productIds, updatedAt: updatedAt.toISOString() }
+            : r,
+        ),
       );
     },
     onError: (error: Error) => toast.error(error.message || "Не сохранилось"),
@@ -219,11 +257,14 @@ export function ReviewsTable({
           ? "Отзыв удалён, сайт обновлён"
           : "Отзыв удалён. На сайте он пропадёт в течение часа",
       );
+      removedReviewIds.current.add(id);
       setReviews((current) => current.filter((r) => r.id !== id));
     },
     onError: (error: Error) => toast.error(error.message || "Не удалилось"),
   });
 
+  const mutationPending =
+    update.isPending || remove.isPending || setProducts.isPending;
   const visible = reviews.filter((r) => matchesFilter(r, filter));
   const publishedCount = reviews.filter((r) => r.published).length;
 
@@ -247,7 +288,7 @@ export function ReviewsTable({
           size="sm"
           variant="outline"
           className="ml-auto"
-          disabled={syncOzon.isPending}
+          disabled={syncOzon.isPending || mutationPending}
           onClick={() => syncOzon.mutate()}
         >
           {syncOzon.isPending ? "Синхронизирую…" : "Синхронизировать с Ozon"}
@@ -354,7 +395,7 @@ export function ReviewsTable({
                     <ReviewProductsPicker
                       products={products}
                       selected={review.productIds}
-                      disabled={setProducts.isPending}
+                      disabled={setProducts.isPending || syncOzon.isPending}
                       onChange={(productIds) =>
                         setProducts.mutate({ id: review.id, productIds })
                       }
@@ -365,6 +406,7 @@ export function ReviewsTable({
                   <Input
                     defaultValue={review.reviewerName}
                     maxLength={80}
+                    disabled={update.isPending || syncOzon.isPending}
                     aria-label="Подпись автора"
                     onBlur={(event) => {
                       const name = event.target.value.trim();
@@ -379,7 +421,7 @@ export function ReviewsTable({
                 <TableCell className="text-center align-top">
                   <Switch
                     checked={review.published}
-                    disabled={update.isPending}
+                    disabled={update.isPending || syncOzon.isPending}
                     aria-label="Показывать отзыв на сайте"
                     onCheckedChange={(published) =>
                       update.mutate({
@@ -395,6 +437,7 @@ export function ReviewsTable({
                     checked={review.showPhotos}
                     disabled={
                       update.isPending ||
+                      syncOzon.isPending ||
                       (review.photos.length === 0 && review.videos.length === 0)
                     }
                     aria-label="Показывать фото и видео на сайте"
@@ -408,7 +451,7 @@ export function ReviewsTable({
                     size="sm"
                     variant="outline"
                     aria-label={`Удалить отзыв: ${review.reviewerName}, ${dateFormat.format(new Date(review.reviewedAt))}`}
-                    disabled={remove.isPending}
+                    disabled={remove.isPending || syncOzon.isPending}
                     onClick={async () => {
                       if (
                         !(await confirm({

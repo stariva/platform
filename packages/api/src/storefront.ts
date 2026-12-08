@@ -132,27 +132,61 @@ export async function sweepStorefrontOzonDeliveries(): Promise<MadeToOrderDelive
   }
 }
 
+export type StorefrontOzonReviewSyncError =
+  | "not_configured"
+  | "request_failed"
+  | "unreachable";
+
+export interface StorefrontOzonReviewSyncResponse {
+  result: OzonReviewSyncResult | null;
+  error: StorefrontOzonReviewSyncError | null;
+  errorMessage: string | null;
+}
+
+function ozonReviewSyncFailure(
+  error: StorefrontOzonReviewSyncError,
+  errorMessage: string,
+): StorefrontOzonReviewSyncResponse {
+  return { result: null, error, errorMessage };
+}
+
 /**
  * Кнопка синхронизации отзывов в админке: ключи Seller API есть только у
- * витрины, поэтому она читает отзывы Ozon и пишет их в общую БД. null —
- * витрина не настроена, не ответила или синхронизация отказала.
+ * витрины, поэтому она читает отзывы Ozon и пишет их в общую БД. Тип ошибки
+ * сохраняем: отказ Ozon, отсутствующая настройка и недоступная витрина требуют
+ * разных действий от администратора.
  */
-export async function syncStorefrontOzonReviews(): Promise<OzonReviewSyncResult | null> {
+export async function syncStorefrontOzonReviews(): Promise<StorefrontOzonReviewSyncResponse> {
   try {
     // Первый прогон дотягивает видео и фото к уже импортированным отзывам,
     // поэтому при большой истории может идти заметно дольше обычной правки
     const api = storefrontApi(240_000);
     if (!api) {
       logger.warn("storefront.ozon_reviews.not_configured");
-      return null;
+      return ozonReviewSyncFailure(
+        "not_configured",
+        "storefront_not_configured",
+      );
     }
-    return await api.admin.ozon.syncReviews();
+    return {
+      result: await api.admin.ozon.syncReviews(),
+      error: null,
+      errorMessage: null,
+    };
   } catch (error) {
+    const code = error instanceof ORPCError ? error.code : undefined;
+    const errorMessage = error instanceof Error ? error.message : String(error);
     logger.warn("storefront.ozon_reviews.failed", {
-      code: error instanceof ORPCError ? error.code : undefined,
+      code,
       error: String(error),
     });
-    return null;
+    if (code === "OZON_REQUEST_FAILED") {
+      return ozonReviewSyncFailure("request_failed", errorMessage);
+    }
+    if (code === "OZON_NOT_CONFIGURED" || code === "ADMIN_NOT_CONFIGURED") {
+      return ozonReviewSyncFailure("not_configured", errorMessage);
+    }
+    return ozonReviewSyncFailure("unreachable", errorMessage);
   }
 }
 

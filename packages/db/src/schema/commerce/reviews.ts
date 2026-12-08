@@ -21,6 +21,16 @@ export const reviewSource = pgEnum("review_source", [
   "site", // оставлен напрямую на сайте
 ]);
 
+export type ReviewSource = (typeof reviewSource.enumValues)[number];
+
+/** Ключ advisory lock, которым удаление и повторный импорт сериализуют один внешний отзыв. */
+export function reviewImportLockKey(
+  source: ReviewSource,
+  externalId: string,
+): string {
+  return `review-import:${source}:${externalId}`;
+}
+
 /** Видео из отзыва покупателя. URL — внешний CDN маркетплейса или наш публичный бакет. */
 export interface ReviewVideo {
   url: string;

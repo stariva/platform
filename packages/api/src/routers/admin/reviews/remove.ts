@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { eq, reviewImportExclusions, reviews } from "@stariva/db";
+import { eq, reviewImportLockKey, reviews, sql } from "@stariva/db";
 import { z } from "zod";
 
 import { adminProcedure } from "../../../orpc";
@@ -27,17 +27,31 @@ export const remove = adminProcedure
     }
 
     // Внешний отзыв нельзя удалить «до следующей синхронизации»: она увидит
-    // его на маркетплейсе снова. Tombstone и удаление атомарны — иначе при
-    // сбое между запросами отзыв либо вернулся бы, либо завис без обновлений.
-    await context.db.transaction(async (tx) => {
-      if (review.source !== "site") {
-        await tx
-          .insert(reviewImportExclusions)
-          .values({ source: review.source, externalId: review.id })
-          .onConflictDoNothing();
-      }
-      await tx.delete(reviews).where(eq(reviews.id, input.id));
-    });
+    // его на маркетплейсе снова. Один CTE-запрос атомарен на обоих драйверах
+    // (neon-http не умеет интерактивные транзакции), а advisory lock встречает
+    // такой же lock при импорте: гонка удаления и синхронизации не воскрешает отзыв.
+    await context.db.execute(sql`
+      with locked as (
+        select
+          pg_advisory_xact_lock(hashtextextended(${reviewImportLockKey(review.source, review.id)}, 0)) as acquired,
+          cast(${review.source} as review_source) as source,
+          ${input.id} as external_id
+      ),
+      tombstone as (
+        insert into review_import_exclusions (source, external_id)
+        select source, external_id
+        from locked
+        where source <> 'site'::review_source
+        on conflict do nothing
+        returning external_id
+      ),
+      deleted as (
+        delete from reviews
+        where id = (select external_id from locked)
+        returning id
+      )
+      select count(*)::int as deleted_count from deleted
+    `);
 
     const revalidated = await revalidateStorefront(REVIEW_PAGES);
     return { id: review.id, revalidated };

@@ -74,8 +74,10 @@ export const ozonReviewSyncResultSchema = z.object({
   skipped: z.number().int().nonnegative(),
   /** Новые отзывы без товара с таким SKU в каталоге — их привязывают вручную. */
   unlinked: z.number().int().nonnegative(),
-  /** Отзывы, чьи подробности Ozon не отдал в этом прогоне. */
+  /** Отзывы, чьи подробности Ozon не отдал или которых не удалось записать в этом прогоне. */
   failed: z.number().int().nonnegative(),
+  /** true — часть отзывов уже сохранена, но запись оставшейся части оборвалась ошибкой БД. */
+  partial: z.boolean(),
 });
 
 export type OzonReviewSyncResult = z.infer<typeof ozonReviewSyncResultSchema>;
