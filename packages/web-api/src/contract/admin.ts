@@ -63,6 +63,23 @@ export const ozonStockPullResultSchema = z.object({
 
 export type OzonStockPullResult = z.infer<typeof ozonStockPullResultSchema>;
 
+export const ozonReviewSyncResultSchema = z.object({
+  /** Сколько отзывов прочитано из списка Ozon. */
+  scanned: z.number().int().nonnegative(),
+  /** Новые отзывы, добавленные скрытыми на модерацию. */
+  created: z.number().int().nonnegative(),
+  /** Ранее импортированные отзывы, у которых обновились текст, оценка или медиа. */
+  updated: z.number().int().nonnegative(),
+  /** Актуальные или удалённые в админке отзывы, которые не потребовали записи. */
+  skipped: z.number().int().nonnegative(),
+  /** Новые отзывы без товара с таким SKU в каталоге — их привязывают вручную. */
+  unlinked: z.number().int().nonnegative(),
+  /** Отзывы, чьи подробности Ozon не отдал в этом прогоне. */
+  failed: z.number().int().nonnegative(),
+});
+
+export type OzonReviewSyncResult = z.infer<typeof ozonReviewSyncResultSchema>;
+
 /**
  * Посылка изделия под заказ, которую упаковал мастер. Верхние границы — лимиты
  * Ozon Доставки для бизнеса: до 125 кг и до 250 см.
@@ -100,6 +117,19 @@ export const ozonContract = {
       }),
     )
     .output(ozonStockPushResultSchema),
+
+  /**
+   * Синхронизирует отзывы маркетплейса Ozon в reviews. Новые отзывы
+   * добавляются скрытыми; уже импортированные обновляются без смены публикации,
+   * подписи автора и ручной привязки к товарам. Ключи Seller API есть только
+   * у витрины, поэтому админка вызывает синхронизацию через эту процедуру.
+   */
+  syncReviews: base
+    .errors({
+      [OzonNotConfiguredError.code]: OzonNotConfiguredError,
+      [OzonRequestFailedError.code]: OzonRequestFailedError,
+    })
+    .output(ozonReviewSyncResultSchema),
 };
 
 export const adminContract = {

@@ -30,7 +30,7 @@ export function isOzonSellerConfigured(): boolean {
   return !!env.OZON_CLIENT_ID && !!env.OZON_API_KEY;
 }
 
-async function ozonSellerFetch<T>(
+export async function ozonSellerFetch<T>(
   path: string,
   body: unknown,
   schema: z.ZodType<T>,

@@ -4,6 +4,7 @@ import { TimeoutLinkPlugin } from "@orpc/client/plugins";
 import { env, logger } from "@stariva/config";
 import type {
   MadeToOrderDeliverySweepResult,
+  OzonReviewSyncResult,
   WebClient,
 } from "@stariva/web-api/contract";
 import { WEB_RPC_PATH } from "@stariva/web-api/contract";
@@ -127,6 +128,30 @@ export async function sweepStorefrontOzonDeliveries(): Promise<MadeToOrderDelive
     return await api.admin.madeToOrder.sweep();
   } catch (error) {
     logger.warn("storefront.ozon_sweep.failed", { error: String(error) });
+    return null;
+  }
+}
+
+/**
+ * Кнопка синхронизации отзывов в админке: ключи Seller API есть только у
+ * витрины, поэтому она читает отзывы Ozon и пишет их в общую БД. null —
+ * витрина не настроена, не ответила или синхронизация отказала.
+ */
+export async function syncStorefrontOzonReviews(): Promise<OzonReviewSyncResult | null> {
+  try {
+    // Первый прогон дотягивает видео и фото к уже импортированным отзывам,
+    // поэтому при большой истории может идти заметно дольше обычной правки
+    const api = storefrontApi(240_000);
+    if (!api) {
+      logger.warn("storefront.ozon_reviews.not_configured");
+      return null;
+    }
+    return await api.admin.ozon.syncReviews();
+  } catch (error) {
+    logger.warn("storefront.ozon_reviews.failed", {
+      code: error instanceof ORPCError ? error.code : undefined,
+      error: String(error),
+    });
     return null;
   }
 }

@@ -3,7 +3,7 @@ import type { Review } from "./catalog/types";
 export const REVIEWS_PAGE_SIZE = 12;
 
 export interface ReviewsQuery {
-  /** Только отзывы с фото покупателя */
+  /** Только отзывы с фото или видео покупателя. Имя параметра — photos ради старых ссылок. */
   photos: boolean;
   /** Только отзывы с этой оценкой (1–5) */
   rating?: number;
@@ -57,7 +57,9 @@ export function paginateReviews(
 ): ReviewsPage {
   const filtered = all.filter(
     (review) =>
-      (!query.photos || review.photos.length > 0) &&
+      (!query.photos ||
+        review.photos.length > 0 ||
+        (review.videos?.length ?? 0) > 0) &&
       (query.rating === undefined || review.rating === query.rating),
   );
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));

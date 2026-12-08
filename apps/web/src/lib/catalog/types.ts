@@ -1,3 +1,5 @@
+import type { ReviewVideo } from "@stariva/db/schema";
+
 /** Отзыв в виде, в котором его показывает витрина (строка таблицы reviews). */
 export interface Review {
   id: string;
@@ -12,6 +14,8 @@ export interface Review {
   /** Наши товары, на карточках которых показывается отзыв */
   productIds: string[];
   photos: string[];
+  /** Видео покупателя; скрываются тем же согласием, что и фото. */
+  videos?: ReviewVideo[];
   source: "ozon" | "avito" | "site";
   /** Отзыв участницы о мастер-классе, оставленный в кабинете после покупки */
   workshopSlug?: string;

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReviewVideo } from "@stariva/db/schema";
 import {
   Badge,
   Button,
@@ -14,7 +15,8 @@ import {
   toast,
 } from "@stariva/ui";
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useConfirm } from "~/components/confirm-dialog";
 import { orpc } from "~/orpc/react";
 import {
@@ -32,6 +34,7 @@ export interface AdminReview {
   productTitle: string | null;
   productIds: string[];
   photos: string[];
+  videos: ReviewVideo[];
   reviewedAt: string;
   /** Версия отзыва: публикуем только ту, что видна в таблице */
   updatedAt: string;
@@ -80,6 +83,39 @@ function thumbnail(src: string) {
   );
 }
 
+/** Маленькая ссылка на видео с кадром-превью, если Ozon его отдал. */
+function VideoThumb({ video }: { video: ReviewVideo }) {
+  return (
+    <a
+      href={video.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="relative block h-14 w-14 overflow-hidden rounded bg-black"
+      aria-label="Открыть видео из отзыва"
+    >
+      {video.previewUrl ? (
+        // biome-ignore lint/performance/noImgElement: миниатюра из внешнего CDN без оптимизации
+        <img
+          src={video.previewUrl}
+          alt=""
+          className="h-full w-full object-cover opacity-80"
+          loading="lazy"
+        />
+      ) : null}
+      <span className="absolute inset-0 grid place-items-center text-white drop-shadow">
+        <svg
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          className="ml-0.5 h-5 w-5"
+          aria-hidden="true"
+        >
+          <path d="M8 5.5v13l11-6.5-11-6.5Z" />
+        </svg>
+      </span>
+    </a>
+  );
+}
+
 const dateFormat = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" });
 
 /**
@@ -93,8 +129,47 @@ export function ReviewsTable({
   initialReviews: AdminReview[];
   products: ReviewProductOption[];
 }) {
+  const router = useRouter();
   const [reviews, setReviews] = useState(initialReviews);
   const [filter, setFilter] = useState<Filter>("all");
+
+  // После синхронизации server component присылает свежий список; локальные
+  // переключатели при этом не трогаем, потому что пропсы без refresh не меняются
+  useEffect(() => {
+    setReviews(initialReviews);
+  }, [initialReviews]);
+
+  const syncOzon = useMutation({
+    ...orpc.admin.reviews.syncOzon.mutationOptions(),
+    onSuccess: (result) => {
+      if (!result.ran) {
+        toast.error(
+          "Витрина не ответила — проверьте ключи Ozon Seller API и настройки сайта",
+        );
+        return;
+      }
+      const parts = [
+        `прочитано ${result.scanned}`,
+        result.created > 0 && `новых ${result.created}`,
+        result.updated > 0 && `обновлено ${result.updated}`,
+        result.unlinked > 0 && `без товара ${result.unlinked}`,
+        result.failed > 0 && `не загружено ${result.failed}`,
+      ]
+        .filter(Boolean)
+        .join(", ");
+      const message = `Ozon: ${parts}`;
+      if (result.failed > 0 || result.unlinked > 0) toast.warning(message);
+      else toast.success(message);
+      if ((result.created > 0 || result.updated > 0) && !result.revalidated) {
+        toast.warning(
+          "Отзывы сохранены. На сайте изменения появятся в течение часа",
+        );
+      }
+      router.refresh();
+    },
+    onError: (error: Error) =>
+      toast.error(error.message || "Синхронизация не удалась"),
+  });
 
   const update = useMutation({
     ...orpc.admin.reviews.update.mutationOptions(),
@@ -168,18 +243,27 @@ export function ReviewsTable({
         <span className="text-muted-foreground ml-2 text-sm">
           {reviews.length} всего · на сайте {publishedCount}
         </span>
+        <Button
+          size="sm"
+          variant="outline"
+          className="ml-auto"
+          disabled={syncOzon.isPending}
+          onClick={() => syncOzon.mutate()}
+        >
+          {syncOzon.isPending ? "Синхронизирую…" : "Синхронизировать с Ozon"}
+        </Button>
       </div>
 
       <div className="rounded-lg border">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-40">Фото</TableHead>
+              <TableHead className="w-40">Медиа</TableHead>
               <TableHead>Отзыв</TableHead>
               <TableHead className="w-56">Товары</TableHead>
               <TableHead className="w-44">Подпись</TableHead>
               <TableHead className="w-24 text-center">На сайте</TableHead>
-              <TableHead className="w-28 text-center">Фото на сайте</TableHead>
+              <TableHead className="w-28 text-center">Медиа на сайте</TableHead>
               <TableHead className="w-28">
                 <span className="sr-only">Действия</span>
               </TableHead>
@@ -199,9 +283,9 @@ export function ReviewsTable({
             {visible.map((review) => (
               <TableRow key={review.id}>
                 <TableCell className="align-top">
-                  {review.photos.length === 0 ? (
+                  {review.photos.length === 0 && review.videos.length === 0 ? (
                     <span className="text-muted-foreground text-xs">
-                      без фото
+                      без медиа
                     </span>
                   ) : (
                     <div className="flex flex-wrap gap-1">
@@ -220,6 +304,9 @@ export function ReviewsTable({
                             loading="lazy"
                           />
                         </a>
+                      ))}
+                      {review.videos.map((video) => (
+                        <VideoThumb key={video.url} video={video} />
                       ))}
                     </div>
                   )}
@@ -306,8 +393,11 @@ export function ReviewsTable({
                 <TableCell className="text-center align-top">
                   <Switch
                     checked={review.showPhotos}
-                    disabled={update.isPending || review.photos.length === 0}
-                    aria-label="Показывать фото на сайте"
+                    disabled={
+                      update.isPending ||
+                      (review.photos.length === 0 && review.videos.length === 0)
+                    }
+                    aria-label="Показывать фото и видео на сайте"
                     onCheckedChange={(showPhotos) =>
                       update.mutate({ id: review.id, showPhotos })
                     }

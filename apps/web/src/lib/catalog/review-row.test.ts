@@ -12,6 +12,14 @@ const row: ReviewRow = {
   productOfferId: "BELT_003",
   productTitle: "Пояс",
   photos: ["https://cdn.example/1.jpg", "https://cdn.example/2.jpg"],
+  videos: [
+    {
+      url: "https://cdn.example/review.mp4",
+      previewUrl: "https://cdn.example/review.jpg",
+      width: 720,
+      height: 1280,
+    },
+  ],
   reviewedAt: new Date("2026-09-03T17:30:58Z"),
   published: true,
   showPhotos: true,
@@ -33,6 +41,7 @@ test("maps a row to a storefront review", () => {
     productTitle: "Пояс",
     productIds: ["product-1"],
     photos: row.photos,
+    videos: row.videos,
     source: "ozon",
   });
 });
@@ -51,8 +60,10 @@ test("a review without links belongs to no product", () => {
   assert.deepEqual(reviewRowToReview(row).productIds, []);
 });
 
-test("hidden photos never reach the storefront", () => {
-  assert.deepEqual(reviewRowToReview({ ...row, showPhotos: false }).photos, []);
+test("hidden photos and videos never reach the storefront", () => {
+  const review = reviewRowToReview({ ...row, showPhotos: false });
+  assert.deepEqual(review.photos, []);
+  assert.deepEqual(review.videos, []);
 });
 
 test("a review without a product has no offer id", () => {

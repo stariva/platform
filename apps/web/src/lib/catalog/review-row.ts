@@ -1,7 +1,7 @@
 import type { ReviewRow } from "@stariva/db/schema";
 import type { Review } from "@/lib/catalog/types";
 
-/** Строка reviews → отзыв витрины. Скрытые фото на сайт не попадают. */
+/** Строка reviews → отзыв витрины. Скрытые медиа на сайт не попадают. */
 export function reviewRowToReview(
   row: ReviewRow,
   productIds: string[] = [],
@@ -16,6 +16,7 @@ export function reviewRowToReview(
     productTitle: row.productTitle ?? undefined,
     productIds,
     photos: row.showPhotos ? row.photos : [],
+    videos: row.showPhotos ? row.videos : [],
     source: row.source,
     ...(row.workshopSlug ? { workshopSlug: row.workshopSlug } : {}),
   };

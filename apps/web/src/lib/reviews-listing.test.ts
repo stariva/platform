@@ -47,19 +47,28 @@ test("builds hrefs without default values", () => {
   );
 });
 
-test("filters by photo and rating, then paginates", () => {
+test("filters by media and rating, then paginates", () => {
+  const videoReview = {
+    ...review("e", 5),
+    videos: [{ url: "https://cdn.example/review.mp4" }],
+  };
   const all = [
     review("a", 5, ["p"]),
     review("b", 5),
     review("c", 4, ["p"]),
     review("d", 5, ["p"]),
+    videoReview,
   ];
   const withPhotos = paginateReviews(all, { photos: true, page: 1 }, 2);
-  assert.equal(withPhotos.total, 3);
+  assert.equal(withPhotos.total, 4);
   assert.equal(withPhotos.pageCount, 2);
   assert.deepEqual(
     withPhotos.reviews.map((r) => r.id),
     ["a", "c"],
+  );
+  assert.deepEqual(
+    paginateReviews(all, { photos: true, page: 2 }, 2).reviews.map((r) => r.id),
+    ["d", "e"],
   );
 
   const fiveStarPhotos = paginateReviews(

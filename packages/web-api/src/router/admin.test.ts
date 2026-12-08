@@ -1,5 +1,9 @@
 import { expect, mock, test } from "bun:test";
-import type { OzonStockPushResult, WebClient } from "../contract";
+import type {
+  OzonReviewSyncResult,
+  OzonStockPushResult,
+  WebClient,
+} from "../contract";
 import { JOBS_SECRET, ADMIN_SECRET as secret } from "../testing/setup";
 
 let configured = true;
@@ -22,6 +26,22 @@ mock.module("../services/ozon-stock", () => ({
     checked: 0,
     lowered: [],
   }),
+}));
+
+let reviewSyncCalls = 0;
+let syncReviews = async (): Promise<OzonReviewSyncResult> => ({
+  scanned: 12,
+  created: 2,
+  updated: 1,
+  skipped: 8,
+  unlinked: 1,
+  failed: 0,
+});
+mock.module("../services/ozon-reviews", () => ({
+  syncOzonReviews: async () => {
+    reviewSyncCalls++;
+    return syncReviews();
+  },
 }));
 
 const { safe } = await import("@orpc/client");
@@ -82,6 +102,51 @@ test("details the Ozon failure behind a typed error", async () => {
   expect(error).toBeInstanceOf(OzonRequestFailedError);
   expect((error as Error).message).toBe(
     "ozon_seller_request_failed_500: invalid api key",
+  );
+  expect(lastStatus()).toBe(502);
+});
+
+test("syncs Ozon reviews only for the admin secret", async () => {
+  reviewSyncCalls = 0;
+  const [error] = await safe(
+    client(`Bearer ${JOBS_SECRET}`).admin.ozon.syncReviews(),
+  );
+  expect(error).toMatchObject({ code: "UNAUTHORIZED" });
+  expect(lastStatus()).toBe(401);
+  expect(reviewSyncCalls).toBe(0);
+
+  const result = await client(`Bearer ${secret}`).admin.ozon.syncReviews();
+  expect(result).toEqual({
+    scanned: 12,
+    created: 2,
+    updated: 1,
+    skipped: 8,
+    unlinked: 1,
+    failed: 0,
+  });
+  expect(reviewSyncCalls).toBe(1);
+});
+
+test("review sync reports missing Ozon keys", async () => {
+  configured = false;
+  const [, , definedError] = await safe(
+    client(`Bearer ${secret}`).admin.ozon.syncReviews(),
+  );
+  configured = true;
+  expect(definedError?.code).toBe("OZON_NOT_CONFIGURED");
+  expect(lastStatus()).toBe(503);
+});
+
+test("review sync details the Ozon failure behind a typed error", async () => {
+  syncReviews = async () => {
+    throw new Error("ozon_seller_request_failed_403: premium plus required");
+  };
+  const [error] = await safe(
+    client(`Bearer ${secret}`).admin.ozon.syncReviews(),
+  );
+  expect(error).toBeInstanceOf(OzonRequestFailedError);
+  expect((error as Error).message).toBe(
+    "ozon_seller_request_failed_403: premium plus required",
   );
   expect(lastStatus()).toBe(502);
 });

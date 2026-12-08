@@ -46,7 +46,7 @@ function contentSecurityPolicy({ telegramMiniApp = false } = {}) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    "media-src 'self' blob: https://storage.yandexcloud.net",
+    "media-src 'self' blob: https://storage.yandexcloud.net https://ozone.ru https://*.ozone.ru",
     // hls.js разбирает видео в воркере из blob:
     "worker-src 'self' blob:",
     `connect-src 'self' https: ${metrikaSockets}`,
