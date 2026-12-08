@@ -11,8 +11,8 @@
     "format": "biome format .",
     "lint": "biome lint .",
     "check": "biome check .",
-    "trigger:dev": "bunx trigger.dev@4.9.0 dev",
-    "trigger:deploy": "bunx trigger.dev@4.9.0 deploy",
+    "trigger:dev": "bunx trigger.dev@4.9.4 dev",
+    "trigger:deploy": "bunx trigger.dev@4.9.4 deploy",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
