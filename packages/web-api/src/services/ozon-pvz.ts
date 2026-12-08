@@ -24,7 +24,8 @@ const INFO_BATCH_SIZE = 100;
 // Пунктов десятки тысяч — последовательно подробности не выкачать даже
 // за час, поэтому батчи идут параллельно с умеренной конкуренцией.
 const INFO_CONCURRENCY = 8;
-const INFO_BATCH_ATTEMPTS = 3;
+const INFO_BATCH_ATTEMPTS = 5;
+const MAX_RETRY_DELAY_MS = 8_000;
 const syncDb = createDatabase("node", {
   connectionTimeoutMillis: DB_TIMEOUT_MS,
 });
@@ -180,6 +181,45 @@ async function ensureOk(res: Response, accessToken: string): Promise<void> {
   throw new Error(`ozon_delivery_pvz_request_failed_${res.status}: ${detail}`);
 }
 
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(finish, ms);
+    function finish() {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }
+    function onAbort() {
+      clearTimeout(timeout);
+      signal.removeEventListener("abort", onAbort);
+      reject(signal.reason);
+    }
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+function retryAfterMs(res: Response): number | null {
+  const value = res.headers.get("retry-after");
+  if (!value) return null;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(value);
+  return Number.isNaN(date) ? null : Math.max(0, date - Date.now());
+}
+
+function retryDelayMs(attempt: number, retryAfter: number | null): number {
+  const exponential = Math.min(MAX_RETRY_DELAY_MS, 500 * 2 ** (attempt + 1));
+  const base =
+    retryAfter === null
+      ? exponential
+      : Math.min(MAX_RETRY_DELAY_MS, retryAfter);
+  return base + Math.floor(Math.random() * 250);
+}
+
 /** Все точки выдачи страны одним запросом: id и координаты, без адресов. */
 async function fetchPickupPointLocations(
   accessToken: string,
@@ -208,9 +248,6 @@ async function fetchPointInfoBatch(
   let lastError: unknown;
   for (let attempt = 0; attempt < INFO_BATCH_ATTEMPTS; attempt++) {
     signal.throwIfAborted();
-    if (attempt > 0) {
-      await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
-    }
     let res: Response;
     try {
       res = await postJson(
@@ -224,6 +261,9 @@ async function fetchPointInfoBatch(
       // Отмена — не повод для повтора, остальные сетевые сбои — повод
       if (signal.aborted) throw error;
       lastError = error;
+      if (attempt + 1 < INFO_BATCH_ATTEMPTS) {
+        await sleep(retryDelayMs(attempt, null), signal);
+      }
       continue;
     }
     // 429 и 5xx — временные, повторяем; остальные статусы осмысленные
@@ -232,7 +272,12 @@ async function fetchPointInfoBatch(
       (res.status === 429 || res.status >= 500) &&
       attempt + 1 < INFO_BATCH_ATTEMPTS
     ) {
+      const delay = retryDelayMs(
+        attempt,
+        res.status === 429 ? retryAfterMs(res) : null,
+      );
       await res.arrayBuffer().catch(() => {});
+      await sleep(delay, signal);
       continue;
     }
     await ensureOk(res, accessToken);

@@ -154,6 +154,9 @@ const { syncOzonPickupPoints } = await import("../../src/services/ozon-pvz");
 const POINT_LIST_URL = "https://api-seller.ozon.ru/v1/delivery/point/list";
 const POINT_INFO_URL = "https://api-seller.ozon.ru/v1/delivery/point/info";
 const pickupInfoBatchSizes: number[] = [];
+const pointInfoRequestedAt: number[] = [];
+let pointInfo429sRemaining = 0;
+let pointInfo429sSeen = 0;
 let refreshCount = 0;
 let pickupPointsStatus = 500;
 let listOverride: object | undefined;
@@ -203,6 +206,24 @@ globalThis.fetch = mock(async (url, init) => {
     assert.ok(Array.isArray(payload.map_point_ids));
     const ids = payload.map_point_ids as number[];
     pickupInfoBatchSizes.push(ids.length);
+    pointInfoRequestedAt.push(Date.now());
+    if (pointInfo429sRemaining > 0) {
+      pointInfo429sRemaining -= 1;
+      pointInfo429sSeen += 1;
+      return new Response(
+        JSON.stringify({
+          code: 8,
+          message: "You have reached request rate limit per second",
+        }),
+        {
+          status: 429,
+          headers: {
+            "content-type": "application/json",
+            "retry-after": "0",
+          },
+        },
+      );
+    }
     return Response.json({
       points: ids.map((id) => ({
         enabled: true,
@@ -360,6 +381,13 @@ assert.deepEqual(
   [...pickupUpsertSizes].sort((left, right) => left - right),
   [1, 100],
 );
+assert.equal(pointInfoRequestedAt.length, 2);
+const firstSyncInfoTimes = [...pointInfoRequestedAt].sort(
+  (left, right) => left - right,
+);
+assert.ok(
+  (firstSyncInfoTimes.at(-1) ?? 0) - (firstSyncInfoTimes[0] ?? 0) >= 75,
+);
 assert.equal(pickupUpsertedRows.length, 101);
 const firstUpsertedMeta = pickupUpsertedRows[0]?.meta as {
   addressDetails?: { city?: string };
@@ -385,3 +413,18 @@ const emptySync = await syncOzonPickupPoints();
 assert.equal(emptySync.upserted, 0);
 assert.equal(emptySync.deactivated, 0);
 assert.equal(pickupDeactivated, 2);
+
+skipPickupWrites = false;
+pointInfo429sRemaining = 2;
+pointInfo429sSeen = 0;
+listOverride = {
+  points: [
+    {
+      map_point_id: 2_000_000,
+      coordinate: { lat: 56, long: 38 },
+    },
+  ],
+};
+const retriedSync = await syncOzonPickupPoints();
+assert.equal(retriedSync.upserted, 1);
+assert.equal(pointInfo429sSeen, 2);

@@ -227,7 +227,7 @@ export default async function ReviewsPage({
   );
 
   return (
-    <div className="bg-parchment text-espresso pt-[60px] lg:pt-[68px]">
+    <div className="bg-parchment text-espresso pt-15 lg:pt-17">
       <Header variant="solid" />
       <BreadcrumbJsonLd
         items={[
@@ -238,7 +238,7 @@ export default async function ReviewsPage({
 
       <main id="main-content" tabIndex={-1}>
         <section className="py-16 lg:py-24 bg-sand">
-          <div className="max-w-[1400px] mx-auto px-6 lg:px-10">
+          <div className="max-w-350 mx-auto px-6 lg:px-10">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 mb-10 lg:mb-14">
               <div>
                 <div className="label-caps text-terracotta mb-4 flex items-center gap-3">

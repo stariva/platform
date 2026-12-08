@@ -17,8 +17,51 @@
  */
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const MAX_REDIRECTS = 4;
+const SELLER_API_HOST = "api-seller.ozon.ru";
+const SELLER_API_MIN_INTERVAL_MS = 100;
 
 const cookies = new Map<string, Map<string, string>>();
+let sellerApiRateChain: Promise<void> = Promise.resolve();
+let sellerApiNextAt = 0;
+
+function sleep(ms: number, signal?: AbortSignal | null): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const timeout = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timeout);
+      signal?.removeEventListener("abort", onAbort);
+      reject(signal?.reason);
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+async function throttleSellerApi(
+  host: string,
+  signal?: AbortSignal | null,
+): Promise<void> {
+  if (host !== SELLER_API_HOST) return;
+  const slot = sellerApiRateChain.then(() => {
+    const now = Date.now();
+    const at = Math.max(now, sellerApiNextAt);
+    sellerApiNextAt = at + SELLER_API_MIN_INTERVAL_MS;
+    return at;
+  });
+  sellerApiRateChain = slot.then(
+    () => undefined,
+    () => undefined,
+  );
+  const at = await slot;
+  await sleep(at - Date.now(), signal);
+}
 
 function cookieHeader(host: string): string | undefined {
   const jar = cookies.get(host);
@@ -48,6 +91,7 @@ export async function ozonFetch(
     const headers = new Headers(init.headers);
     const cookie = cookieHeader(host);
     if (cookie) headers.set("cookie", cookie);
+    await throttleSellerApi(host, init.signal);
     const res = await fetch(current, { ...init, headers, redirect: "manual" });
     rememberCookies(host, res);
     if (!REDIRECT_STATUSES.has(res.status)) return res;
