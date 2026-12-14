@@ -35,7 +35,7 @@ export const emailEvents = pgTable(
   },
   (t) => [
     index("email_events_message_idx").on(t.messageId, t.occurredAt),
-    // Прогон каждую минуту пересчитывает письма с событиями за последний час
+    // Регулярный прогон пересчитывает письма с событиями за последний час
     index("email_events_created_idx").on(t.createdAt),
   ],
 );

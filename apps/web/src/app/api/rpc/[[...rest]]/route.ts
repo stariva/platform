@@ -126,7 +126,7 @@ const services: WebServices = {
   sweepMadeToOrderDeliveries,
   // Каждые 10 минут: статусы активных отправлений Ozon и письма покупателям
   syncOzonOrderDeliveryStatuses,
-  // Крон раз в минуту: читаем не дольше, чтобы прогоны не наезжали друг на друга
+  // Читаем не дольше бюджета прогона, чтобы не упираться в таймаут воркера
   syncEmailEvents: () =>
     syncPostboxEvents({ deadline: Date.now() + EMAIL_EVENTS_BUDGET_MS }),
   issueFormToken: async () => issueFormToken((await auth.$context).secret),

@@ -301,7 +301,7 @@ export const emailsContract = {
   /**
    * Дочитывает поток событий Postbox (доставлено, не доставлено, жалоба) и
    * обновляет журнал писем. Без потока в окружении сайта ничего не делает и
-   * отвечает configured: false — крон раз в минуту не должен сыпать ошибками.
+   * отвечает configured: false — крон не должен сыпать ошибками.
    */
   syncEvents: jobProcedure.output(emailEventsSyncResult),
 };
