@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type AnalyticsProduct, trackProductEvent } from "@/lib/analytics";
 import { useCart } from "@/lib/cart/cart-context";
 import {
   type KitAccessMode,
@@ -161,6 +162,7 @@ export function KitLanding({
   function checkout() {
     if (!hydrated || !complete) return;
     clear("stock");
+    const analyticsProducts: AnalyticsProduct[] = [];
     for (const variant of variants) {
       const quantity = slots.filter((slug) => slug === variant.slug).length;
       if (!quantity || !variant.ozonSku) continue;
@@ -177,7 +179,15 @@ export function KitLanding({
         },
         quantity,
       );
+      analyticsProducts.push({
+        id: variant.slug,
+        name: variant.name,
+        price: variant.price,
+        quantity,
+        category: "Наборы для творчества",
+      });
     }
+    trackProductEvent("add", analyticsProducts);
     const params = new URLSearchParams();
     if (count > 1) params.set("kitAccessMode", mode);
     if (count === 1 && gift) params.set("kitGift", "1");
