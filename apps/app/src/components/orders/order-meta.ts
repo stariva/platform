@@ -57,6 +57,11 @@ export interface AdminOrderView {
   paymentId: string | null;
   /** Заказ оплачивался через счёт Robokassa — такой заказ нельзя удалить. */
   hasRobokassaInvoice: boolean;
+  /** Счёт Robokassa основной оплаты заказа; null — платёж ЮKassa. */
+  robokassaInvoice: {
+    id: number;
+    paymentMethod: string | null;
+  } | null;
   ozonOrderId: string | null;
   ozonPostingNumbers: string[];
   ozonShipmentStatus: "pending" | "creating" | "failed" | "created";
@@ -164,6 +169,16 @@ export function paymentLabel(paymentId: string): string {
   return paymentId.startsWith("robokassa:")
     ? `Robokassa, счёт №${paymentId.slice("robokassa:".length)}`
     : `ЮKassa ${paymentId}`;
+}
+
+/** Человекочитаемый способ оплаты Robokassa из кода уведомления. */
+export function robokassaPaymentMethodLabel(method: string): string {
+  if (/^paybutton$/i.test(method)) return "Платёжная кнопка";
+  if (/^yandex(pay)?split/i.test(method)) return "Яндекс Сплит";
+  if (/^yandexpay/i.test(method)) return "Яндекс Пэй";
+  if (/^bankcard/i.test(method)) return "Банковская карта";
+  if (/^sbp/i.test(method)) return "СБП";
+  return method;
 }
 
 export const STATUS_LABELS: Record<string, string> = {

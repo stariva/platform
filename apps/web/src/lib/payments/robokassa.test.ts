@@ -44,6 +44,7 @@ const {
   outSumToKopecks,
   parseRobokassaPaymentId,
   paymentUrl,
+  resultPaymentMethod,
   robokassaPaymentId,
   verifyResultSignature,
 } = await import("./robokassa");
@@ -65,7 +66,7 @@ const stateXml = (result: number, state?: number) =>
 <OperationStateResponse xmlns="http://merchant.roboxchange.com/WebService/">
   <Result><Code>${result}</Code></Result>
   ${state === undefined ? "" : `<State><Code>${state}</Code><StateDate>2026-10-23T12:00:00+03:00</StateDate></State>`}
-  <Info><PaymentMethod><Code>YandexPaySplit</Code></PaymentMethod><OutSum>1440.17</OutSum></Info>
+  <Info><IncCurrLabel>YandexSplitPNR</IncCurrLabel><PaymentMethod><Code>PayButton</Code></PaymentMethod><OutSum>1440.17</OutSum></Info>
 </OperationStateResponse>`,
   );
 
@@ -136,6 +137,17 @@ test("result notification is checked with password #2 and sorted Shp_", () => {
   );
 });
 
+test("result notification stores the specific IncCurrLabel over generic PaymentMethod", () => {
+  expect(
+    resultPaymentMethod({
+      PaymentMethod: "PayButton",
+      IncCurrLabel: "YandexPayVipPNR",
+    }),
+  ).toBe("YandexPayVipPNR");
+  expect(resultPaymentMethod({ PaymentMethod: "BankCard" })).toBe("BankCard");
+  expect(resultPaymentMethod({})).toBeNull();
+});
+
 test("Robokassa sums and payment ids round-trip", () => {
   expect(outSumToKopecks("1490.000000")).toBe(149_000);
   expect(outSumToKopecks("abc")).toBeNull();
@@ -163,6 +175,7 @@ test("a paid state from OpStateExt marks the invoice and keeps our amount", asyn
   });
   expect(payment?.captured_at).toBeString();
   expect(updates).toHaveLength(1);
+  expect(updates[0]).toMatchObject({ paymentMethod: "YandexSplitPNR" });
 });
 
 test("canceled, unknown and in-flight states map without marking paid", async () => {
