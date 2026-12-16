@@ -10,6 +10,7 @@ import {
   PAYMENT_STATUS_LABELS,
   paymentLabel,
   productSiteUrl,
+  robokassaPaymentMethodLabel,
   rubles,
   SHIPMENT_STATUS_LABELS,
 } from "./order-meta";
@@ -289,9 +290,10 @@ export function OrderDeliveryCard({ order }: { order: AdminOrderView }) {
 
 const PAYMENT_TYPE_LABELS = { deposit: "Предоплата", balance: "Доплата" };
 
-/** Все попытки оплаты через ЮKassa, включая неоплаченные ссылки. */
+/** Основная оплата заказа и все поэтапные попытки, включая неоплаченные ссылки. */
 export function OrderPaymentsCard({ order }: { order: AdminOrderView }) {
   if (order.payments.length === 0 && !order.paymentId) return null;
+  const robokassaPaymentMethod = order.robokassaInvoice?.paymentMethod;
   return (
     <Card>
       <CardHeader>
@@ -309,8 +311,13 @@ export function OrderPaymentsCard({ order }: { order: AdminOrderView }) {
                 {order.paidAt ? "оплачено" : "не оплачено"}
               </Badge>
             </span>
-            <span className="text-muted-foreground font-mono text-xs">
-              {paymentLabel(order.paymentId)}
+            <span className="text-muted-foreground text-xs">
+              <span className="font-mono">{paymentLabel(order.paymentId)}</span>
+              {robokassaPaymentMethod && (
+                <Badge variant="outline" className="ml-2">
+                  {robokassaPaymentMethodLabel(robokassaPaymentMethod)}
+                </Badge>
+              )}
             </span>
           </div>
         )}

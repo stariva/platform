@@ -216,6 +216,18 @@ export function parseResultNotification(params: URLSearchParams) {
   return resultNotificationSchema.safeParse(Object.fromEntries(params));
 }
 
+/**
+ * В уведомлении PaymentMethod — тип интерфейса/группа («PayButton», «BankCard»),
+ * а IncCurrLabel — конкретная платёжная система («YandexPayVipPNR», «BankCardPSR»).
+ * Для аналитики и админки сохраняем более точный IncCurrLabel.
+ */
+export function resultPaymentMethod(notification: {
+  PaymentMethod?: string;
+  IncCurrLabel?: string;
+}): string | null {
+  return notification.IncCurrLabel ?? notification.PaymentMethod ?? null;
+}
+
 /** OutSum Robokassa («1490.000000») → копейки. */
 export function outSumToKopecks(outSum: string): number | null {
   const value = Number(outSum);
@@ -247,11 +259,22 @@ export function invoicePayment(
 }
 
 /** Содержимое тега ответа Robokassa: ищем именно секцию, не весь документ. */
-function xmlSection(xml: string, tag: string): string | null {
+function xmlSection(xml: string | null, tag: string): string | null {
+  if (!xml) return null;
   const match = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`).exec(
     xml,
   );
   return match?.[1] ?? null;
+}
+
+/** Текстовое значение тега внутри секции. */
+function xmlText(section: string | null, tag: string): string | null {
+  if (!section) return null;
+  const match = new RegExp(`<${tag}(?:\\s[^>]*)?>([^<]*)</${tag}>`).exec(
+    section,
+  );
+  const value = match?.[1]?.trim();
+  return value ? value : null;
 }
 
 /** Числовое значение тега внутри секции. */
@@ -267,12 +290,17 @@ function xmlCode(section: string | null): number | null {
 export const operationStateSchema = z.object({
   result: z.number().int().min(0).max(1000),
   state: z.number().int().min(0).max(1000).nullable(),
+  incCurrLabel: z.string().nullable(),
+  paymentMethod: z.string().nullable(),
 });
 
 export function parseOperationState(xml: string) {
+  const info = xmlSection(xml, "Info");
   return operationStateSchema.safeParse({
     result: xmlCode(xmlSection(xml, "Result")),
     state: xmlCode(xmlSection(xml, "State")),
+    incCurrLabel: xmlText(info, "IncCurrLabel"),
+    paymentMethod: xmlText(xmlSection(info, "PaymentMethod"), "Code"),
   });
 }
 
@@ -327,6 +355,9 @@ export async function getRobokassaPayment(
   const status = stateToStatus(state);
   if (status !== "succeeded") return invoicePayment(invoice, status);
   // Уведомление потерялось или опаздывает — отмечаем оплату сами
-  const paid = await markInvoicePaid(invoice.id, null);
+  const paid = await markInvoicePaid(
+    invoice.id,
+    parsed.data.incCurrLabel ?? parsed.data.paymentMethod ?? null,
+  );
   return invoicePayment(paid ?? invoice, "succeeded");
 }

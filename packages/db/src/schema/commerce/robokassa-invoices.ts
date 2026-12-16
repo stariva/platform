@@ -33,7 +33,8 @@ export const robokassaInvoices = pgTable(
     }),
     // Сумма в копейках — ровно столько запросили у Robokassa
     amount: integer("amount").notNull(),
-    // Способ из уведомления об оплате: BankCard, YandexPay, YandexPaySplit…
+    // Способ из уведомления об оплате: предпочитаем конкретный IncCurrLabel
+    // (YandexPayVipPNR, BankCardPSR…), а не группу PaymentMethod вроде PayButton.
     paymentMethod: text("payment_method"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()

@@ -2,11 +2,16 @@ import type {
   productOrderItems,
   productOrderPayments,
   productOrders,
+  robokassaInvoices,
 } from "@stariva/db/schema";
 
 type OrderRow = typeof productOrders.$inferSelect;
 type OrderItemRow = typeof productOrderItems.$inferSelect;
 type PaymentRow = typeof productOrderPayments.$inferSelect;
+type RobokassaInvoiceRow = Pick<
+  typeof robokassaInvoices.$inferSelect,
+  "id" | "paymentMethod"
+>;
 type OrderStatus = OrderRow["status"];
 
 /** Товар каталога, на который ссылается позиция заказа. */
@@ -88,6 +93,7 @@ export function toAdminOrder(
   items: OrderItemRow[],
   payments: PaymentRow[] = [],
   products: Map<string, ItemProduct> = new Map(),
+  robokassaInvoice: RobokassaInvoiceRow | null = null,
 ) {
   return {
     id: order.id,
@@ -126,6 +132,12 @@ export function toAdminOrder(
     paymentId: order.paymentId,
     // Счёт Robokassa нельзя удалить вместе с заказом: он хранит историю оплат
     hasRobokassaInvoice: (order.paymentId ?? "").startsWith("robokassa:"),
+    robokassaInvoice: robokassaInvoice
+      ? {
+          id: robokassaInvoice.id,
+          paymentMethod: robokassaInvoice.paymentMethod,
+        }
+      : null,
     ozonOrderId: order.ozonOrderId,
     ozonPostingNumbers: order.ozonPostingNumbers ?? [],
     ozonShipmentStatus: order.ozonShipmentStatus,

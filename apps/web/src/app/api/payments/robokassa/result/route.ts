@@ -9,6 +9,7 @@ import {
   markInvoicePaid,
   outSumToKopecks,
   parseResultNotification,
+  resultPaymentMethod,
   verifyResultSignature,
 } from "@/lib/payments/robokassa";
 import { applyWorkshopPayment } from "@/lib/workshops/order-payment";
@@ -69,7 +70,7 @@ async function handle(request: NextRequest) {
 
     const paid = await markInvoicePaid(
       invoiceId,
-      parsed.data.PaymentMethod ?? parsed.data.IncCurrLabel ?? null,
+      resultPaymentMethod(parsed.data),
     );
     const payment = invoicePayment(paid ?? invoice, "succeeded");
     const target = invoiceTarget(invoice);
