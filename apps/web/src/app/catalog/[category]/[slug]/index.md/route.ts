@@ -5,7 +5,7 @@ import {
   temporarilyUnavailable,
 } from "@/lib/llms";
 
-export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 interface ProductMarkdownContext {
   params: Promise<{ category: string; slug: string }>;
@@ -24,6 +24,9 @@ export async function GET(
     return new Response("Product not found", { status: 404 });
   }
   return new Response(productMarkdown(product), {
-    headers: markdownHeaders(),
+    headers: markdownHeaders(
+      300,
+      `/catalog/${product.category}/${product.slug}`,
+    ),
   });
 }

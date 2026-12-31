@@ -1,7 +1,7 @@
 import { jsonHeaders, temporarilyUnavailable, workshopsJson } from "@/lib/llms";
 import { fetchPublishedWorkshops } from "@/lib/workshops/workshops-db";
 
-export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   const workshops = await fetchPublishedWorkshops();

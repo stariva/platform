@@ -2,7 +2,16 @@ import type { BlogPost } from "./blog/types";
 import { cleanDescription } from "./catalog/clean-description";
 import type { Product, ProductSubcategory } from "./catalog/types";
 import { CONTACTS } from "./contacts";
-import { IN_STOCK_SHIP_DAYS, isPurchasable, pluralItems } from "./in-stock";
+import {
+  IN_STOCK_SHIP_DAYS,
+  IN_STOCK_SHIP_DAYS_RANGE,
+  isKit,
+  isPurchasable,
+  pluralItems,
+  pluralKits,
+  shipsFromHandlingDays,
+  shipsFromLabel,
+} from "./in-stock";
 import { SELLER } from "./legal";
 import { madeToOrderLeadTime, madeToOrderLeadTimeDays } from "./made-to-order";
 import { categories, formatPrice, productHref } from "./products";
@@ -22,11 +31,18 @@ const SITE_NAME = "Stariva";
 const LANGUAGE_NOTE = "Основной язык сайта и данных — русский.";
 
 /** Заголовки чистой markdown-версии и связь с индексом llms.txt. */
-export function markdownHeaders(maxAge = 3600): HeadersInit {
+export function markdownHeaders(
+  maxAge = 3600,
+  canonicalPath?: string,
+): HeadersInit {
+  const links = [`</llms.txt>; rel="describedby"`];
+  if (canonicalPath) {
+    links.push(`<${absoluteUrl(canonicalPath)}>; rel="canonical"`);
+  }
   return {
     "Content-Type": "text/markdown; charset=utf-8",
     "Cache-Control": `public, max-age=${maxAge}, stale-while-revalidate=3600`,
-    Link: `</llms.txt>; rel="describedby"`,
+    Link: links.join(", "),
   };
 }
 
@@ -116,6 +132,10 @@ export function descriptionMarkdown(html: string): string {
     .replace(/<h2[^>]*>/gi, "\n\n## ")
     .replace(/<h3[^>]*>/gi, "\n\n### ")
     .replace(/<h4[^>]*>/gi, "\n\n#### ")
+    .replace(/<(?:strong|b)[^>]*>/gi, "**")
+    .replace(/<\/(?:strong|b)>/gi, "**")
+    .replace(/<(?:em|i)[^>]*>/gi, "*")
+    .replace(/<\/(?:em|i)>/gi, "*")
     .replace(/<li[^>]*>/gi, "\n- ")
     .replace(/<br\s*\/?>(?=\S)/gi, "\n")
     .replace(/<\/(?:p|div|blockquote|h[1-6])>/gi, "\n\n")
@@ -160,11 +180,16 @@ function availabilityStatus(product: Product): string {
 
 function availabilityLabel(product: Product): string {
   if (isPurchasable(product)) {
+    const plural = isKit(product) ? pluralKits : pluralItems;
     const count =
       product.stockAvailable > 0
-        ? `, ${product.stockAvailable} ${pluralItems(product.stockAvailable)}`
+        ? `, ${product.stockAvailable} ${plural(product.stockAvailable)}`
         : "";
-    return `В наличии${count}; отправка в ${IN_STOCK_SHIP_DAYS}`;
+    const shipsFrom = shipsFromLabel(product.slug);
+    const shipping = shipsFrom
+      ? `отправка с ${shipsFrom}`
+      : `отправка за ${IN_STOCK_SHIP_DAYS}`;
+    return `В наличии${count}; ${shipping}`;
   }
   if (product.madeToOrder) {
     return `Изготавливается под заказ; срок — ${madeToOrderLeadTime(product)}`;
@@ -571,6 +596,9 @@ export function productsJson(products: Product[], now = new Date()) {
         madeToOrder: product.madeToOrder,
         leadTimeDays: product.madeToOrder
           ? madeToOrderLeadTimeDays(product)
+          : undefined,
+        handlingTimeDays: isPurchasable(product)
+          ? (shipsFromHandlingDays(product.slug) ?? IN_STOCK_SHIP_DAYS_RANGE)
           : undefined,
       },
       category: {

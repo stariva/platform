@@ -63,7 +63,7 @@ export default function BlogPage() {
       />
       <main id="main-content" tabIndex={-1} className="pt-24 lg:pt-32 pb-20">
         {/* Hero Section */}
-        <section className="max-w-[1400px] mx-auto px-6 lg:px-10 mb-16 lg:mb-24">
+        <section className="max-w-350 mx-auto px-6 lg:px-10 mb-16 lg:mb-24">
           <div className="text-center mb-12">
             <span className="label-caps text-terracotta mb-4 block">
               Блог Stariva
@@ -81,7 +81,7 @@ export default function BlogPage() {
           <article>
             <Link href={`/blog/${featuredPost.slug}`} className="group block">
               <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
-                <div className="relative aspect-[4/3] lg:aspect-[3/2] overflow-hidden rounded-lg">
+                <div className="relative aspect-4/3 lg:aspect-3/2 overflow-hidden rounded-lg">
                   <Image
                     src={featuredPost.coverImage}
                     alt={featuredPost.title}
@@ -127,12 +127,12 @@ export default function BlogPage() {
         </section>
 
         {/* Divider */}
-        <div className="max-w-[1400px] mx-auto px-6 lg:px-10 mb-16 lg:mb-24">
+        <div className="max-w-350 mx-auto px-6 lg:px-10 mb-16 lg:mb-24">
           <div className="h-px bg-espresso/10" />
         </div>
 
         {/* Posts Grid */}
-        <section className="max-w-[1400px] mx-auto px-6 lg:px-10">
+        <section className="max-w-350 mx-auto px-6 lg:px-10">
           <h2 className="font-serif text-2xl lg:text-3xl text-espresso mb-10">
             Все статьи
           </h2>
@@ -140,7 +140,7 @@ export default function BlogPage() {
             {otherPosts.map((post) => (
               <article key={post.slug}>
                 <Link href={`/blog/${post.slug}`} className="group block">
-                  <div className="relative aspect-[4/3] overflow-hidden rounded-lg mb-5">
+                  <div className="relative aspect-4/3 overflow-hidden rounded-lg mb-5">
                     <Image
                       src={post.coverImage}
                       alt={post.title}

@@ -5,7 +5,7 @@ import {
 } from "@/lib/llms";
 import { getWorkshopBySlug } from "@/lib/workshops/workshops-db";
 
-export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 interface WorkshopMarkdownContext {
   params: Promise<{ slug: string }>;
@@ -24,6 +24,6 @@ export async function GET(
     return new Response("Workshop not found", { status: 404 });
   }
   return new Response(workshopMarkdown(workshop), {
-    headers: markdownHeaders(300),
+    headers: markdownHeaders(300, `/workshops/${workshop.slug}`),
   });
 }

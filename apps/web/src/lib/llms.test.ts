@@ -8,6 +8,7 @@ import {
   catalogIndexMarkdown,
   descriptionMarkdown,
   llmsTxt,
+  markdownHeaders,
   productMarkdown,
   productsJson,
   workshopsIndexMarkdown,
@@ -21,7 +22,7 @@ const product: Product = {
   slug: "lamp-1",
   name: "Абажур «Луна»",
   description:
-    '<p>Хлопковый шнур &amp; ручное плетение.</p><ul><li>Диаметр 40 см</li></ul><p><a href="/catalog">Смотреть каталог</a></p>',
+    '<p>Хлопковый шнур &amp; ручное плетение.</p><p><strong>Характеристики</strong></p><ul><li>Диаметр 40 см</li></ul><p><a href="/catalog">Смотреть каталог</a></p>',
   shortDescription: "Светильник из хлопкового шнура",
   price: 20000,
   currency: "RUB",
@@ -119,9 +120,20 @@ test("section indexes use root-absolute machine-readable links", () => {
   );
 });
 
+test("markdown headers expose llms discovery and HTML canonical", () => {
+  const headers = new Headers(markdownHeaders(300, "/blog/test-post"));
+  assert.equal(headers.get("content-type"), "text/markdown; charset=utf-8");
+  assert.match(headers.get("link") ?? "", /<\/llms\.txt>; rel="describedby"/);
+  assert.match(
+    headers.get("link") ?? "",
+    /<https:\/\/stariva\.ru\/blog\/test-post>; rel="canonical"/,
+  );
+});
+
 test("product descriptions become clean markdown", () => {
   const markdown = descriptionMarkdown(product.description);
   assert.ok(markdown.includes("Хлопковый шнур & ручное плетение."));
+  assert.ok(markdown.includes("**Характеристики**"));
   assert.ok(markdown.includes("- Диаметр 40 см"));
   assert.ok(
     markdown.includes("[Смотреть каталог](https://stariva.ru/catalog)"),

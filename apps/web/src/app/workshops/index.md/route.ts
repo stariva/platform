@@ -5,7 +5,7 @@ import {
 } from "@/lib/llms";
 import { fetchPublishedWorkshops } from "@/lib/workshops/workshops-db";
 
-export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   const workshops = await fetchPublishedWorkshops();
@@ -13,6 +13,6 @@ export async function GET() {
     return temporarilyUnavailable("Workshops temporarily unavailable");
   }
   return new Response(workshopsIndexMarkdown(workshops), {
-    headers: markdownHeaders(),
+    headers: markdownHeaders(300, "/workshops"),
   });
 }
