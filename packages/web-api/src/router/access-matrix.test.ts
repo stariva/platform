@@ -39,10 +39,7 @@ type Caller = keyof typeof callers;
 
 const PASSED = "passed";
 type Outcome =
-  | typeof PASSED
-  | "UNAUTHORIZED"
-  | "FORBIDDEN"
-  | `unexpected: ${string}`;
+  typeof PASSED | "UNAUTHORIZED" | "FORBIDDEN" | `unexpected: ${string}`;
 
 const expected: Record<Access, Record<Caller, Outcome>> = {
   public: {

@@ -731,13 +731,9 @@ export async function markProductOrderOzonFailed(
 }
 
 export type TrackedDeliveryOrderStatus =
-  | "fulfilling"
-  | "shipped"
-  | "ready_for_pickup";
+  "fulfilling" | "shipped" | "ready_for_pickup";
 export type TrackedDeliveryTargetStatus =
-  | "shipped"
-  | "ready_for_pickup"
-  | "delivered";
+  "shipped" | "ready_for_pickup" | "delivered";
 
 /**
  * Заказы, чьи отправления уже созданы в Ozon и ещё не дошли до покупателя.

@@ -12,7 +12,17 @@ export const metadata: Metadata = {
   title: "Блог о макраме — советы, история, вдохновение",
   description:
     "Статьи о технике макраме, уходе за изделиями, истории ремесла и философии осознанного потребления. Блог Stariva.",
-  alternates: { canonical: `${BASE_URL}/blog` },
+  alternates: {
+    canonical: `${BASE_URL}/blog`,
+    types: {
+      "text/markdown": [
+        {
+          url: `${BASE_URL}/blog/index.md`,
+          title: "Блог Stariva — Markdown-версия",
+        },
+      ],
+    },
+  },
   openGraph: {
     ...SITE_OPEN_GRAPH,
     type: "website",

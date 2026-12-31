@@ -24,11 +24,7 @@ export function issueFormToken(secret: string, now = Date.now()): string {
 }
 
 export type FormTokenVerdict =
-  | "ok"
-  | "missing"
-  | "invalid"
-  | "too-fast"
-  | "expired";
+  "ok" | "missing" | "invalid" | "too-fast" | "expired";
 
 export function checkFormToken(
   token: string | null | undefined,

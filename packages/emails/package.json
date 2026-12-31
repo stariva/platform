@@ -29,11 +29,11 @@
     "@stariva/config": "workspace:*",
     "@stariva/db": "workspace:*",
     "@tailwindcss/typography": "0.5.20",
-    "nodemailer": "^10.6.4",
+    "nodemailer": "^11.4.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-email": "6.11.19",
-    "resend": "^6.42.0",
+    "react-email": "6.11.24",
+    "resend": "^6.51.3",
     "sharp": "^0.35.6",
     "tailwindcss": "4.3.5",
     "tailwindcss-animate": "1.0.7",
@@ -42,12 +42,12 @@
   "devDependencies": {
     "@react-email/preview-server": "5.2.10",
     "@stariva/tsconfig": "workspace:*",
-    "@types/bun": "1.4.5",
-    "@types/node": "26.6.11",
+    "@types/bun": "1.5.0",
+    "@types/node": "26.6.12",
     "@types/nodemailer": "^8.0.2",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "tsdown": "0.23.9",
-    "typescript": "7.1.0-dev.20261201.1"
+    "tsdown": "0.23.13",
+    "typescript": "7.1.2"
   }
 }

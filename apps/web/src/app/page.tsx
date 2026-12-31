@@ -32,7 +32,14 @@ export const metadata: Metadata = {
   title: "Одежда макраме по вашим меркам — ручная работа | Stariva",
   description:
     "Платья, топы и туники макраме ручной работы по вашим меркам. Выберите образ — цвет, плетение, стоимость и срок обсудим с Ольгой.",
-  alternates: { canonical: SITE_URL },
+  alternates: {
+    canonical: SITE_URL,
+    types: {
+      "text/markdown": [
+        { url: `${SITE_URL}/index.md`, title: "Stariva — Markdown-версия" },
+      ],
+    },
+  },
   openGraph: {
     ...SITE_OPEN_GRAPH,
     title: "Stariva — сплетено для вас",

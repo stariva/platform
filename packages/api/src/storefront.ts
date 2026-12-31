@@ -133,9 +133,7 @@ export async function sweepStorefrontOzonDeliveries(): Promise<MadeToOrderDelive
 }
 
 export type StorefrontOzonReviewSyncError =
-  | "not_configured"
-  | "request_failed"
-  | "unreachable";
+  "not_configured" | "request_failed" | "unreachable";
 
 export interface StorefrontOzonReviewSyncResponse {
   result: OzonReviewSyncResult | null;

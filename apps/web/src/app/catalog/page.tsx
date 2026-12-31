@@ -25,7 +25,17 @@ export const metadata: Metadata = {
   title: "Изделия макраме ручной работы: одежда, абажуры, сумки, декор",
   description:
     "Каталог изделий ручного макраме: платья, абажуры, сумки и декор интерьера из натурального хлопка. Купить на сайте с доставкой по России.",
-  alternates: { canonical: `${BASE_URL}/catalog` },
+  alternates: {
+    canonical: `${BASE_URL}/catalog`,
+    types: {
+      "text/markdown": [
+        {
+          url: `${BASE_URL}/catalog/index.md`,
+          title: "Каталог Stariva — Markdown-версия",
+        },
+      ],
+    },
+  },
   openGraph: {
     ...SITE_OPEN_GRAPH,
     type: "website",

@@ -134,10 +134,7 @@ export async function unlinkTelegramChat(chatId: string): Promise<number> {
 
 /** email и telegram — покупателю; staff-* — отдельные каналы мастера. */
 export type NotificationChannel =
-  | "email"
-  | "telegram"
-  | "staff-telegram"
-  | "staff-email";
+  "email" | "telegram" | "staff-telegram" | "staff-email";
 
 /**
  * Атомарная аренда отправки на пять минут. null — уже отправлено или занято.

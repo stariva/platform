@@ -13,8 +13,7 @@ export type EmailProviderName = "resend" | "postbox";
  * файлов: тело запроса от 30 КБ с нашего хоста до Resend не доходит.
  */
 export type EmailAttachment =
-  | { filename: string; content: Buffer }
-  | { filename: string; path: string };
+  { filename: string; content: Buffer } | { filename: string; path: string };
 
 /** Письмо, которое умеет отправить любой провайдер: React-шаблон или готовый HTML. */
 export type OutgoingEmail = {

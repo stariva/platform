@@ -47,11 +47,7 @@ export type WorkChannel = "site" | OrderChannel;
 
 /** Что за заказ: готовое и под заказ с сайта, мастер-класс, вне сайта, заявка. */
 export type WorkType =
-  | "stock"
-  | "made_to_order"
-  | "workshop"
-  | "external"
-  | "request";
+  "stock" | "made_to_order" | "workshop" | "external" | "request";
 
 const PRODUCT_STAGES: Record<string, Stage> = {
   requested: "new",

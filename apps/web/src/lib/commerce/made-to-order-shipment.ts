@@ -44,11 +44,7 @@ let lastFallbackAlertAt = 0;
 
 /** Чем кончился расчёт доставки: см. priceMadeToOrderDelivery. */
 export type DeliveryPricingResult =
-  | "ok"
-  | "locked"
-  | "unavailable"
-  | "quote_failed"
-  | "quote_unavailable";
+  "ok" | "locked" | "unavailable" | "quote_failed" | "quote_unavailable";
 
 /**
  * Покупатель выбрал пункт при доплате: считает доставку посылки, которую

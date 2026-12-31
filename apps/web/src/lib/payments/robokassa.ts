@@ -23,8 +23,7 @@ export type RobokassaInvoice = typeof robokassaInvoices.$inferSelect;
 
 /** К какому заказу выставлен счёт. */
 export type InvoiceTarget =
-  | { kind: "workshop"; orderId: string }
-  | { kind: "product"; orderId: string };
+  { kind: "workshop"; orderId: string } | { kind: "product"; orderId: string };
 
 export function isRobokassaConfigured(): boolean {
   return Boolean(

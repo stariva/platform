@@ -32,7 +32,17 @@ export async function generateMetadata({
   return {
     title: post.title,
     description: post.excerpt,
-    alternates: { canonical: `${BASE_URL}${url}` },
+    alternates: {
+      canonical: `${BASE_URL}${url}`,
+      types: {
+        "text/markdown": [
+          {
+            url: `${BASE_URL}${url}/index.md`,
+            title: `${post.title} — Markdown-версия`,
+          },
+        ],
+      },
+    },
     openGraph: {
       ...SITE_OPEN_GRAPH,
       type: "article",

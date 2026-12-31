@@ -87,7 +87,17 @@ export async function generateMetadata({
   return {
     title,
     description,
-    alternates: { canonical: `${BASE_URL}${url}` },
+    alternates: {
+      canonical: `${BASE_URL}${url}`,
+      types: {
+        "text/markdown": [
+          {
+            url: `${BASE_URL}${url}/index.md`,
+            title: `${workshop.title} — Markdown-версия`,
+          },
+        ],
+      },
+    },
     openGraph: {
       ...SITE_OPEN_GRAPH,
       type: "website",

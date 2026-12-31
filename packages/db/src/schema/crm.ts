@@ -280,12 +280,7 @@ export const crmSalePayments = pgTable(
  * сами; строка такой категории заменяет посчитанную сумму.
  */
 export type OrderCostCategory =
-  | "materials"
-  | "packaging"
-  | "shipping"
-  | "acquiring"
-  | "tax"
-  | "other";
+  "materials" | "packaging" | "shipping" | "acquiring" | "tax" | "other";
 
 /**
  * Затрата по заказу с сайта или заказу вне сайта. Материалы мастер вносит
@@ -327,11 +322,7 @@ export const orderCosts = pgTable(
 
 /** Статья постоянных расходов: то, что не относится к одному заказу. */
 export type BusinessExpenseCategory =
-  | "services"
-  | "equipment"
-  | "content"
-  | "education"
-  | "other";
+  "services" | "equipment" | "content" | "education" | "other";
 
 /** Постоянный расход: подписка, сервер, инструмент, фотосъёмка, обучение. */
 export const businessExpenses = pgTable(

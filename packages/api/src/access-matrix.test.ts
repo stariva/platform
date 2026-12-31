@@ -34,10 +34,7 @@ type Role = keyof typeof roles;
 
 const PASSED = "passed";
 type Outcome =
-  | typeof PASSED
-  | "UNAUTHORIZED"
-  | "FORBIDDEN"
-  | `unexpected: ${string}`;
+  typeof PASSED | "UNAUTHORIZED" | "FORBIDDEN" | `unexpected: ${string}`;
 
 const expected: Record<Access, Record<Role, Outcome>> = {
   public: {

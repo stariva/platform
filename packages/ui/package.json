@@ -17,14 +17,14 @@
     "ui-add": "bunx shadcn@latest add && biome format --write src"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
-    "@hookform/resolvers": "^7.0.12",
+    "@base-ui/react": "^1.10.0",
+    "@hookform/resolvers": "^7.1.2",
     "class-variance-authority": "^0.7.1",
     "date-fns": "^4.4.0",
     "input-otp": "^1.5.0",
-    "lucide-react": "1.89.0",
-    "react-day-picker": "^10.0.2",
-    "react-hook-form": "^7.93.0",
+    "lucide-react": "1.97.0",
+    "react-day-picker": "^10.0.3",
+    "react-hook-form": "^7.94.0",
     "recharts": "^3.11.3",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
@@ -32,9 +32,9 @@
   },
   "devDependencies": {
     "@stariva/tsconfig": "workspace:*",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "react": "19.3.1",
-    "typescript": "7.1.0-dev.20261201.1",
+    "typescript": "7.1.2",
     "zod": "4.6.7"
   }
 }

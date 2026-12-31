@@ -116,6 +116,7 @@ export default function RootLayout({
       className={`${fontVariables} bg-white`}
     >
       <head>
+        <link rel="describedby" href="/llms.txt" />
         <script
           // biome-ignore lint/security/noDangerouslySetInnerHtml: свой статический код, без данных извне
           dangerouslySetInnerHTML={{ __html: COLLAPSE_SLASHES }}

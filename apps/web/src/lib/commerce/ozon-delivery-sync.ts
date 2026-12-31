@@ -29,10 +29,7 @@ export interface OzonOrderDeliverySyncResult {
 }
 
 type NormalizedPostingStatus =
-  | "shipped"
-  | "ready_for_pickup"
-  | "delivered"
-  | null;
+  "shipped" | "ready_for_pickup" | "delivered" | null;
 
 function normalize(value: string | null | undefined): string {
   return (value ?? "").trim().toLowerCase();

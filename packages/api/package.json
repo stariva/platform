@@ -34,14 +34,14 @@
     "@stariva/storage": "workspace:*",
     "@stariva/validators": "workspace:*",
     "@stariva/web-api": "workspace:*",
-    "better-auth": "1.7.30",
-    "qr": "0.7.2",
+    "better-auth": "1.7.32",
+    "qr": "0.7.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@stariva/tsconfig": "workspace:*",
-    "@types/node": "26.6.11",
-    "typescript": "7.1.0-dev.20261201.1",
-    "unpdf": "3.0.0"
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2",
+    "unpdf": "3.1.1"
   }
 }

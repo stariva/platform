@@ -16,11 +16,7 @@ export type Stage =
 export type WorkChannel = "site" | OrderChannel;
 
 export type WorkType =
-  | "stock"
-  | "made_to_order"
-  | "workshop"
-  | "external"
-  | "request";
+  "stock" | "made_to_order" | "workshop" | "external" | "request";
 
 /** Этапы в работе — колонки доски, в порядке жизни заказа. */
 export const ACTIVE_STAGES: Stage[] = [

@@ -29,7 +29,17 @@ export const metadata: Metadata = {
   title: "Мастер-классы по макраме онлайн — видеокурсы",
   description:
     "Мастер-классы по макраме в видеоуроках: одежда, абажуры и декор интерьера. Ольга показывает каждый шаг. Доступ навсегда, видео в HD.",
-  alternates: { canonical: `${BASE_URL}/workshops` },
+  alternates: {
+    canonical: `${BASE_URL}/workshops`,
+    types: {
+      "text/markdown": [
+        {
+          url: `${BASE_URL}/workshops/index.md`,
+          title: "Мастер-классы Stariva — Markdown-версия",
+        },
+      ],
+    },
+  },
   openGraph: {
     ...SITE_OPEN_GRAPH,
     type: "website",
