@@ -11,7 +11,17 @@ import { faq, PARTNER_TERMS } from "./_data";
 export const metadata: Metadata = {
   title: `Партнёрам: скидка ${PARTNER_TERMS.clientDiscount} вашим клиенткам`,
   description: `Рекомендуйте изделия макраме ручной работы Stariva: клиентка, которая назовёт ваше имя, получит скидку ${PARTNER_TERMS.clientDiscount} на первый заказ. Без анкет и договоров.`,
-  alternates: { canonical: `${BASE_URL}/partners` },
+  alternates: {
+    canonical: `${BASE_URL}/partners`,
+    types: {
+      "text/markdown": [
+        {
+          url: `${BASE_URL}/partners/index.md`,
+          title: "Партнёрам Stariva — Markdown-версия",
+        },
+      ],
+    },
+  },
   openGraph: {
     ...SITE_OPEN_GRAPH,
     type: "website",

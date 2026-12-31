@@ -7,6 +7,7 @@ import {
   blogIndexMarkdown,
   catalogIndexMarkdown,
   descriptionMarkdown,
+  llmsFullTxt,
   llmsTxt,
   markdownHeaders,
   productMarkdown,
@@ -99,6 +100,24 @@ test("llms.txt follows the markdown index format", () => {
   assert.ok(text.includes("[products.json](/products.json)"));
   assert.ok(text.includes("[Блог](/blog/index.md)"));
   assert.ok(text.includes("## Правовые документы и контакты"));
+});
+
+test("llms-full combines public content under one markdown document", () => {
+  const text = llmsFullTxt(
+    [product],
+    [workshop],
+    [post],
+    ["# О мастере\n\nОльга Карпычева плетёт макраме."],
+  );
+  assert.ok(text.startsWith("# Stariva — полный машиночитаемый корпус"));
+  assert.ok(text.includes("[/products.json](/products.json)"));
+  assert.ok(text.includes("## Карточки товаров"));
+  assert.ok(text.includes("### Абажур «Луна»"));
+  assert.ok(text.includes("### Абажур с нуля"));
+  assert.ok(text.includes("### Как выбрать абажур"));
+  assert.ok(text.includes("## Информационные страницы"));
+  assert.ok(text.includes("### О мастере"));
+  assert.ok(!text.includes("\n# Абажур «Луна»"));
 });
 
 test("section indexes use root-absolute machine-readable links", () => {

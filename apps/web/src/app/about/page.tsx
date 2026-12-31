@@ -12,7 +12,17 @@ export const metadata: Metadata = {
   title: "Обо мне — Ольга Карпычева, мастер макраме",
   description:
     "Меня зовут Ольга Карпычева. С 2018 года я плету макраме дома в Подмосковье — одежду, абажуры и декор из натурального хлопка.",
-  alternates: { canonical: `${BASE_URL}/about` },
+  alternates: {
+    canonical: `${BASE_URL}/about`,
+    types: {
+      "text/markdown": [
+        {
+          url: `${BASE_URL}/about/index.md`,
+          title: "О мастере Stariva — Markdown-версия",
+        },
+      ],
+    },
+  },
   openGraph: {
     ...SITE_OPEN_GRAPH,
     type: "profile",

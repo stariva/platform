@@ -8,10 +8,29 @@ import {
   serializeAttribution,
   touchFromUrl,
 } from "@/lib/campaign-attribution";
+import { markdownRewritePath } from "@/lib/llm-content-negotiation";
 
 /** Применяет защиту маршрутов и добавляет cookie UTM-атрибуции к ответу. */
 export function proxy(request: NextRequest) {
-  return rememberCampaign(request, guard(request));
+  return rememberCampaign(request, preferMarkdown(request) ?? guard(request));
+}
+
+/**
+ * Content negotiation для LLM-клиентов: при явном Accept: text/markdown
+ * отдаём существующее markdown-представление по тому же внешнему URL.
+ */
+function preferMarkdown(request: NextRequest): NextResponse | null {
+  if (!["GET", "HEAD"].includes(request.method)) return null;
+  const rewritePath = markdownRewritePath(
+    request.nextUrl.pathname,
+    request.headers.get("accept"),
+  );
+  if (!rewritePath) return null;
+  const url = request.nextUrl.clone();
+  url.pathname = rewritePath;
+  const response = NextResponse.rewrite(url);
+  response.headers.append("Vary", "Accept");
+  return response;
 }
 
 /**
@@ -75,6 +94,15 @@ export const config = {
     "/",
     "/a",
     "/sign-in",
+    "/blog/:path*",
+    "/catalog/:path*",
+    "/workshops/:path*",
+    "/about",
+    "/b2b",
+    "/designers",
+    "/resort",
+    "/partners",
+    "/photoshoots",
     // Любая страница, если в ссылке есть UTM-метка. Только литералы:
     // Next разбирает matcher статически, вычисленные значения игнорирует.
     {

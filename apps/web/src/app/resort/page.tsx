@@ -19,7 +19,17 @@ import { RESORT_PLACE_TYPES } from "./_data";
 export const metadata: Metadata = {
   title: "Макраме для баз отдыха и глэмпингов",
   description: `Абажуры, панно и кашпо из хлопка для баз отдыха, глэмпингов и загородных отелей: от 1 до ${MAX_ORDER_ITEMS} изделий, скидка ${BULK_DISCOUNT.percent}% от ${BULK_DISCOUNT.minItems} штук. Заказ по фото, без выезда, доставка по России.`,
-  alternates: { canonical: `${BASE_URL}/resort` },
+  alternates: {
+    canonical: `${BASE_URL}/resort`,
+    types: {
+      "text/markdown": [
+        {
+          url: `${BASE_URL}/resort/index.md`,
+          title: "Макраме для отелей и курортов — Markdown-версия",
+        },
+      ],
+    },
+  },
   openGraph: {
     ...SITE_OPEN_GRAPH,
     type: "website",

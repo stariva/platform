@@ -67,6 +67,34 @@ test("proxy remembers a visit from another site without UTM, but not own navigat
   assert.equal(internal.headers.get("set-cookie"), null);
 });
 
+test("proxy rewrites explicit markdown requests and leaves HTML requests alone", () => {
+  const markdown = proxy(
+    new NextRequest("https://stariva.ru/blog/test-post", {
+      headers: { accept: "text/html, text/markdown;q=0.9" },
+    }),
+  );
+  assert.equal(
+    markdown.headers.get("x-middleware-rewrite"),
+    "https://stariva.ru/blog/test-post/index.md",
+  );
+  assert.equal(markdown.headers.get("vary"), "Accept");
+
+  const html = proxy(
+    new NextRequest("https://stariva.ru/blog/test-post", {
+      headers: { accept: "text/html" },
+    }),
+  );
+  assert.equal(html.headers.get("x-middleware-rewrite"), null);
+
+  const post = proxy(
+    new NextRequest("https://stariva.ru/blog/test-post", {
+      method: "POST",
+      headers: { accept: "text/markdown" },
+    }),
+  );
+  assert.equal(post.headers.get("x-middleware-rewrite"), null);
+});
+
 test("proxy matcher skips own referer and accepts foreign hosts", async () => {
   const { config } = await import("./proxy");
   const entry = config.matcher.find(

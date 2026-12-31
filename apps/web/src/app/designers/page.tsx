@@ -20,7 +20,17 @@ export const metadata: Metadata = {
   title: "Дизайнерам интерьера — макраме для кафе, ресторанов и отелей",
   description:
     "Условия для дизайнеров интерьера: скидка с первого изделия, абажуры, панно и перегородки макраме под проект, расчёт для сметы за 2 рабочих дня и бриф онлайн.",
-  alternates: { canonical: `${BASE_URL}/designers` },
+  alternates: {
+    canonical: `${BASE_URL}/designers`,
+    types: {
+      "text/markdown": [
+        {
+          url: `${BASE_URL}/designers/index.md`,
+          title: "Stariva для дизайнеров — Markdown-версия",
+        },
+      ],
+    },
+  },
   openGraph: {
     ...SITE_OPEN_GRAPH,
     type: "website",

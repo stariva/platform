@@ -22,7 +22,17 @@ const B2B_MESSAGE =
 export const metadata: Metadata = {
   title: "Макраме для кафе, салона и гостевого дома",
   description: `Абажуры, панно и кашпо из хлопка для небольших заведений: от 1 до ${MAX_ORDER_ITEMS} изделий, скидка ${BULK_DISCOUNT.percent}% от ${BULK_DISCOUNT.minItems} штук. Без выезда и замеров — по фото, доставка по России.`,
-  alternates: { canonical: `${BASE_URL}/b2b` },
+  alternates: {
+    canonical: `${BASE_URL}/b2b`,
+    types: {
+      "text/markdown": [
+        {
+          url: `${BASE_URL}/b2b/index.md`,
+          title: "Макраме для бизнеса — Markdown-версия",
+        },
+      ],
+    },
+  },
   openGraph: {
     ...SITE_OPEN_GRAPH,
     type: "website",

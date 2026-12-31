@@ -13,7 +13,17 @@ export const metadata: Metadata = {
   title: "Платья макраме для фотосессий: Марокко, свадьба, море — Stariva",
   description:
     "Платья и туники макраме ручной работы для фотосессий в путешествиях и на свадьбах: Марокко, бохо-свадьба у моря, острова, пустыня. Подбор образа и пошив по меркам.",
-  alternates: { canonical: `${BASE_URL}/photoshoots` },
+  alternates: {
+    canonical: `${BASE_URL}/photoshoots`,
+    types: {
+      "text/markdown": [
+        {
+          url: `${BASE_URL}/photoshoots/index.md`,
+          title: "Макраме для фотосессий — Markdown-версия",
+        },
+      ],
+    },
+  },
   openGraph: {
     ...SITE_OPEN_GRAPH,
     type: "website",

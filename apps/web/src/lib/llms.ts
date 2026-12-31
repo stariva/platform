@@ -213,6 +213,11 @@ function articleMarkdownPath(post: BlogPost): string {
   return markdownPath(`/blog/${post.slug}`);
 }
 
+/** Опускает заголовки вставляемого документа на два уровня внутрь llms-full. */
+function nestMarkdown(markdown: string): string {
+  return markdown.replace(/^(#{1,4}) /gm, "##$1 ");
+}
+
 /** Корневой индекс по спецификации llms.txt v2: карта, а не полный текст сайта. */
 export function llmsTxt(): string {
   return `# Stariva
@@ -236,6 +241,7 @@ Base URL: ${SITE_URL}/
 - [workshops.json](/workshops.json): мастер-классы с ценами, уровнями, программой и материалами
 - [articles.json](/articles.json): индекс статей с датами, аннотациями и ссылками на markdown-версии
 - [sitemap.xml](/sitemap.xml): полный список публичных HTML-страниц сайта
+- [llms-full.txt](/llms-full.txt): единый большой markdown-корпус для ingestion в RAG/LLM
 
 ## Markdown-версии ключевых разделов
 
@@ -243,6 +249,12 @@ Base URL: ${SITE_URL}/
 - [Каталог](/catalog/index.md): разделы и товары со ссылками на markdown-карточки
 - [Мастер-классы](/workshops/index.md): каталог курсов со ссылками на markdown-карточки
 - [Блог](/blog/index.md): статьи о макраме, материалах, уходе и интерьере
+- [О мастере](/about/index.md): Ольга Карпычева, история и ценности бренда
+- [Для бизнеса](/b2b/index.md): условия заказов для кафе, салонов и гостевых домов
+- [Дизайнерам](/designers/index.md): скидки, спецификации, эскизы и процесс работы
+- [Отелям и курортам](/resort/index.md): серии изделий для загородных объектов
+- [Партнёрам](/partners/index.md): условия рекомендации и скидка клиентам
+- [Для фотосессий](/photoshoots/index.md): сценарии съёмок, сроки и подбор моделей
 
 ## Основные страницы
 
@@ -272,6 +284,70 @@ Base URL: ${SITE_URL}/
 - [Согласие на обработку персональных данных](/personal-data-consent): текст согласия
 - [Telegram мастера](${CONTACTS.telegramUrl}): ${CONTACTS.telegramHandle}, основной канал для индивидуальных вопросов
 - [WhatsApp мастера](${CONTACTS.whatsappUrl}): альтернативный канал связи
+`;
+}
+
+/**
+ * Единый корпус для ingestion в RAG/LLM. Это community-конвенция поверх
+ * llms.txt: файл намеренно большой, поэтому для обычной навигации важнее
+ * короткий /llms.txt и отдельные machine-readable endpoint'ы.
+ */
+export function llmsFullTxt(
+  products: Product[],
+  workshops: Workshop[],
+  posts: BlogPost[],
+  informationPages: string[] = [],
+): string {
+  const productSections = products
+    .map((product) => nestMarkdown(productMarkdown(product)))
+    .join("\n\n---\n\n");
+  const workshopSections = workshops
+    .map((workshop) => nestMarkdown(workshopMarkdown(workshop)))
+    .join("\n\n---\n\n");
+  const articleSections = posts
+    .map((post) => nestMarkdown(articleMarkdown(post)))
+    .join("\n\n---\n\n");
+  const informationSections = informationPages.length
+    ? `## Информационные страницы\n\n${informationPages
+        .map(nestMarkdown)
+        .join("\n\n---\n\n")}\n\n`
+    : "";
+
+  return `# Stariva — полный машиночитаемый корпус
+
+> Единый markdown-документ с обзором бренда, каталогом товаров, мастер-классами и статьями Stariva. Предназначен для ingestion в LLM/RAG, когда удобнее получить содержимое одним файлом. ${LANGUAGE_NOTE}
+
+Base URL: ${SITE_URL}/
+
+Для точечной работы используйте [/llms.txt](/llms.txt), [/products.json](/products.json), [/workshops.json](/workshops.json) и [/articles.json](/articles.json): они короче и позволяют не загружать весь корпус. Не выдумывайте цены, остатки, сроки и условия, которых нет в этом документе.
+
+## Обзор бренда
+
+${nestMarkdown(homeMarkdown())}
+
+${informationSections}## Индекс каталога
+
+${nestMarkdown(catalogIndexMarkdown(products))}
+
+## Карточки товаров
+
+${productSections}
+
+## Индекс мастер-классов
+
+${nestMarkdown(workshopsIndexMarkdown(workshops))}
+
+## Карточки мастер-классов
+
+${workshopSections}
+
+## Индекс статей
+
+${nestMarkdown(blogIndexMarkdown(posts))}
+
+## Статьи
+
+${articleSections}
 `;
 }
 
