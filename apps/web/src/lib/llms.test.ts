@@ -142,11 +142,18 @@ test("section indexes use root-absolute machine-readable links", () => {
 test("markdown headers expose llms discovery and HTML canonical", () => {
   const headers = new Headers(markdownHeaders(300, "/blog/test-post"));
   assert.equal(headers.get("content-type"), "text/markdown; charset=utf-8");
+  assert.equal(
+    headers.get("cache-control"),
+    "public, max-age=300, stale-while-revalidate=3600",
+  );
   assert.match(headers.get("link") ?? "", /<\/llms\.txt>; rel="describedby"/);
   assert.match(
     headers.get("link") ?? "",
     /<https:\/\/stariva\.ru\/blog\/test-post>; rel="canonical"/,
   );
+
+  const negotiated = new Headers(markdownHeaders(300, "/blog/test-post", true));
+  assert.equal(negotiated.get("cache-control"), "private, no-store");
 });
 
 test("product descriptions become clean markdown", () => {

@@ -2,6 +2,8 @@ import { test } from "bun:test";
 import assert from "node:assert/strict";
 import {
   acceptsMarkdown,
+  isMarkdownNegotiation,
+  MARKDOWN_NEGOTIATION_HEADER,
   markdownPathFor,
   markdownRewritePath,
 } from "./llm-content-negotiation";
@@ -43,4 +45,19 @@ test("rewrite requires a markdown accept header", () => {
     "/blog/post/index.md",
   );
   assert.equal(markdownRewritePath("/blog/post", "text/html"), null);
+});
+
+test("internal negotiation marker is explicit", () => {
+  assert.equal(
+    isMarkdownNegotiation(
+      new Request("https://stariva.ru/about/index.md", {
+        headers: { [MARKDOWN_NEGOTIATION_HEADER]: "1" },
+      }),
+    ),
+    true,
+  );
+  assert.equal(
+    isMarkdownNegotiation(new Request("https://stariva.ru/about/index.md")),
+    false,
+  );
 });

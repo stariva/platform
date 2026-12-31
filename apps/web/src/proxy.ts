@@ -8,11 +8,16 @@ import {
   serializeAttribution,
   touchFromUrl,
 } from "@/lib/campaign-attribution";
-import { markdownRewritePath } from "@/lib/llm-content-negotiation";
+import {
+  acceptsMarkdown,
+  MARKDOWN_NEGOTIATION_HEADER,
+  markdownPathFor,
+} from "@/lib/llm-content-negotiation";
 
 /** Применяет защиту маршрутов и добавляет cookie UTM-атрибуции к ответу. */
 export function proxy(request: NextRequest) {
-  return rememberCampaign(request, preferMarkdown(request) ?? guard(request));
+  const response = preferMarkdown(request) ?? guard(request);
+  return rememberCampaign(request, response);
 }
 
 /**
@@ -21,14 +26,16 @@ export function proxy(request: NextRequest) {
  */
 function preferMarkdown(request: NextRequest): NextResponse | null {
   if (!["GET", "HEAD"].includes(request.method)) return null;
-  const rewritePath = markdownRewritePath(
-    request.nextUrl.pathname,
-    request.headers.get("accept"),
-  );
-  if (!rewritePath) return null;
+  if (!acceptsMarkdown(request.headers.get("accept"))) return null;
+  const markdownPath = markdownPathFor(request.nextUrl.pathname);
+  if (!markdownPath) return null;
   const url = request.nextUrl.clone();
-  url.pathname = rewritePath;
-  const response = NextResponse.rewrite(url);
+  url.pathname = markdownPath;
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set(MARKDOWN_NEGOTIATION_HEADER, "1");
+  const response = NextResponse.rewrite(url, {
+    request: { headers: requestHeaders },
+  });
   response.headers.append("Vary", "Accept");
   return response;
 }

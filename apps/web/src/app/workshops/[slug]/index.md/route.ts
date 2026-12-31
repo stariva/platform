@@ -1,3 +1,4 @@
+import { isMarkdownNegotiation } from "@/lib/llm-content-negotiation";
 import {
   markdownHeaders,
   temporarilyUnavailable,
@@ -12,7 +13,7 @@ interface WorkshopMarkdownContext {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: WorkshopMarkdownContext,
 ) {
   const { slug } = await params;
@@ -24,6 +25,10 @@ export async function GET(
     return new Response("Workshop not found", { status: 404 });
   }
   return new Response(workshopMarkdown(workshop), {
-    headers: markdownHeaders(300, `/workshops/${workshop.slug}`),
+    headers: markdownHeaders(
+      300,
+      `/workshops/${workshop.slug}`,
+      isMarkdownNegotiation(request),
+    ),
   });
 }

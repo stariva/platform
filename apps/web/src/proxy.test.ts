@@ -78,6 +78,10 @@ test("proxy rewrites explicit markdown requests and leaves HTML requests alone",
     "https://stariva.ru/blog/test-post/index.md",
   );
   assert.equal(markdown.headers.get("vary"), "Accept");
+  assert.equal(
+    markdown.headers.get("x-middleware-request-x-stariva-markdown-negotiation"),
+    "1",
+  );
 
   const html = proxy(
     new NextRequest("https://stariva.ru/blog/test-post", {

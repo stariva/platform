@@ -34,6 +34,7 @@ const LANGUAGE_NOTE = "Основной язык сайта и данных — 
 export function markdownHeaders(
   maxAge = 3600,
   canonicalPath?: string,
+  contentNegotiated = false,
 ): HeadersInit {
   const links = [`</llms.txt>; rel="describedby"`];
   if (canonicalPath) {
@@ -41,7 +42,13 @@ export function markdownHeaders(
   }
   return {
     "Content-Type": "text/markdown; charset=utf-8",
-    "Cache-Control": `public, max-age=${maxAge}, stale-while-revalidate=3600`,
+    // HTML-страница и markdown живут на одном внешнем URL при rewrite из
+    // proxy. Next.js пока не даёт добавить Accept в Vary самой HTML-страницы,
+    // поэтому negotiated markdown нельзя класть в shared cache: иначе при
+    // игнорировании Vary браузер мог бы получить markdown вместо HTML.
+    "Cache-Control": contentNegotiated
+      ? "private, no-store"
+      : `public, max-age=${maxAge}, stale-while-revalidate=3600`,
     Link: links.join(", "),
   };
 }
@@ -269,11 +276,11 @@ Base URL: ${SITE_URL}/
 
 ## Услуги и аудитории
 
-- [B2B](/b2b): корпоративные заказы и подарки
+- [B2B](/b2b): абажуры, панно и кашпо для кафе, салонов и гостевых домов
 - [Дизайнерам интерьера](/designers): условия сотрудничества, бриф и скидки для проектов
-- [Отелям и курортам](/resort): декор и комплектация пространств
-- [Партнёрам](/partners): партнёрские форматы
-- [Фотосессии](/photoshoots): изделия и декор для съёмок
+- [Отелям и курортам](/resort): серии декора для баз отдыха, глэмпингов и загородных отелей
+- [Партнёрам](/partners): неформальная рекомендация со скидкой для клиентов
+- [Фотосессии](/photoshoots): одежда макраме для съёмок в путешествиях и на свадьбах
 - [Новогодние украшения](/novogodnie-ukrasheniya): сезонная коллекция
 - [Новогодние украшения для бизнеса](/novogodnie-ukrasheniya/dlya-biznesa): корпоративные новогодние заказы
 

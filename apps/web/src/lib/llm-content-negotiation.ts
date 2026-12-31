@@ -1,5 +1,16 @@
 const MARKDOWN_TYPES = new Set(["text/markdown", "text/x-markdown"]);
 
+/**
+ * Внутренний маркер rewrite из proxy. Пользователь может подделать его сам,
+ * но единственный эффект — более строгий no-store для markdown, поэтому это
+ * безопасно и не раскрывает дополнительные данные.
+ */
+export const MARKDOWN_NEGOTIATION_HEADER = "x-stariva-markdown-negotiation";
+
+export function isMarkdownNegotiation(request: Request): boolean {
+  return request.headers.get(MARKDOWN_NEGOTIATION_HEADER) === "1";
+}
+
 const EXACT_MARKDOWN_ROUTES = new Map([
   ["/", "/index.md"],
   ["/catalog", "/catalog/index.md"],

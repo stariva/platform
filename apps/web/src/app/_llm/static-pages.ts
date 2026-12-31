@@ -62,7 +62,12 @@ function bullets(items: readonly string[]): string {
 }
 
 function numbered(
-  items: readonly { title: string; body?: string; text?: string; desc?: string }[],
+  items: readonly {
+    title: string;
+    body?: string;
+    text?: string;
+    desc?: string;
+  }[],
 ): string {
   return items
     .map((item, index) => {

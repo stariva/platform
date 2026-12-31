@@ -1,4 +1,5 @@
 import { getProductBySlug } from "@/lib/catalog/service";
+import { isMarkdownNegotiation } from "@/lib/llm-content-negotiation";
 import {
   markdownHeaders,
   productMarkdown,
@@ -12,7 +13,7 @@ interface ProductMarkdownContext {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: ProductMarkdownContext,
 ) {
   const { category, slug } = await params;
@@ -27,6 +28,7 @@ export async function GET(
     headers: markdownHeaders(
       300,
       `/catalog/${product.category}/${product.slug}`,
+      isMarkdownNegotiation(request),
     ),
   });
 }

@@ -1,4 +1,5 @@
 import { getPostBySlug } from "@/lib/blog-data";
+import { isMarkdownNegotiation } from "@/lib/llm-content-negotiation";
 import { articleMarkdown, markdownHeaders } from "@/lib/llms";
 
 interface ArticleMarkdownContext {
@@ -6,7 +7,7 @@ interface ArticleMarkdownContext {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: ArticleMarkdownContext,
 ) {
   const { slug } = await params;
@@ -15,6 +16,10 @@ export async function GET(
     return new Response("Article not found", { status: 404 });
   }
   return new Response(articleMarkdown(post), {
-    headers: markdownHeaders(86400, `/blog/${post.slug}`),
+    headers: markdownHeaders(
+      86400,
+      `/blog/${post.slug}`,
+      isMarkdownNegotiation(request),
+    ),
   });
 }
